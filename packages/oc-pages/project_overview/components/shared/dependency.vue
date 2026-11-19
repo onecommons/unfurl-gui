@@ -66,6 +66,11 @@ export default defineComponent({
         hasRequirementsSetter() {
             return Array.isArray(this.$store._actions.setRequirementSelected)
         },
+        // Connect can show in the deployment editor, the one page that offers the cloudmap's services
+        wantsCloudmapConnections() {
+            return !this.readonly && !this.matchIsValid && this.$store.getters.getCurrentContext == 'template' &&
+                Array.isArray(this.$store._actions.fetchCloudmapConnections)
+        },
         requirementSatisfied() {
             return this.cardIsValid(this.dependency?.match)
         },
@@ -116,6 +121,14 @@ export default defineComponent({
             } else {
                 return null
             }
+        },
+    },
+    watch: {
+        wantsCloudmapConnections: {
+            immediate: true,
+            handler(wants: boolean) {
+                if(wants) this.$store.dispatch('fetchCloudmapConnections', {requirement: this.dependency})
+            },
         },
     },
     methods: {

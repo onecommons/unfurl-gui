@@ -829,14 +829,39 @@ const actions = {
         return true;
     },
 
-    async connectNodeResource({getters, state, rootGetters, commit, dispatch}: Context, {dependentName, dependentRequirement, externalResource, resource}: Json) {
+    async connectNodeResource({getters, state, rootGetters, commit, dispatch}: Context, {dependentName, dependentRequirement, externalResource, resource, cloudmapInstance}: Json) {
         const fieldsToReplace = {completionStatus: 'connected', _valid: true};
         const {environmentName} = state.lastFetchedFrom;
         const deploymentTemplateName = state.lastFetchedFrom.templateSlug
         let resourceTemplateNode
-        const localCopy = getters.dtResolveResourceTemplate(externalResource || resource?.name)
+        const localCopy = cloudmapInstance? null: getters.dtResolveResourceTemplate(externalResource || resource?.name)
+        let pushCopy = !localCopy && !shouldConnectWithoutCopy()
 
-        if(externalResource) {
+        if(cloudmapInstance) {
+            // listed by service, so another dashboard's deployment can share this one's name
+            const {_cloudmap, ...instance} = cloudmapInstance
+            let name = `__${instance.name}`
+            let existing = getters.dtResolveResourceTemplate(name)
+            for(let n = 2; existing && existing.imported != instance.imported; n++) {
+                name = `__${instance.name}${n}`
+                existing = getters.dtResolveResourceTemplate(name)
+            }
+            // the copy is what imports the service's node, so it's made whatever connectWithoutCopy says
+            pushCopy = !existing
+            resourceTemplateNode = existing || {
+                ...instance,
+                name,
+                dependentName,
+                dependentRequirement,
+                deploymentTemplateName,
+                directives: ['select'],
+                readonly: true,
+                _external: true,
+                // the server adds the `external` entry the import needs from this
+                _importinfo: {url: _cloudmap.ensemble},
+                __typename: 'ResourceTemplate',
+            }
+        } else if(externalResource) {
             const resourceTemplate = localCopy || rootGetters.lookupConnection(environmentName, externalResource);
 
             const name = localCopy || shouldConnectWithoutCopy()? externalResource: `__${externalResource}`
@@ -867,18 +892,16 @@ const actions = {
         } else if(resource) {
             resourceTemplateNode = {...resource, _external: !localCopy}
         } else {
-            throw new Error('connectNodeResource must be called with either "resource" or "externalResource" set')
+            throw new Error('connectNodeResource must be called with either "resource", "externalResource" or "cloudmapInstance" set')
         }
 
 
         // node might have already been created
-        if(! localCopy) {
-            if(!shouldConnectWithoutCopy()) {
-                commit(
-                    'pushPreparedMutation',
-                    () => [{typename: 'ResourceTemplate', patch: resourceTemplateNode, target: resourceTemplateNode.name}]
-                )
-            }
+        if(pushCopy) {
+            commit(
+                'pushPreparedMutation',
+                () => [{typename: 'ResourceTemplate', patch: resourceTemplateNode, target: resourceTemplateNode.name}]
+            )
         }
 
         if(!getters.getCardsStacked.find((card: Json) => card.name == resourceTemplateNode.name)) {
@@ -1685,6 +1708,11 @@ const getters = {
 
             if(environmentName) {
                 result.push(...rootGetters.getValidEnvironmentConnections(environmentName, requirement, getters.resolveResourceTypeFromAny))
+                // only the deployment editor connects them: it saves through /update_ensemble,
+                // which writes the `external` entry their import needs
+                if(state.context == 'template') {
+                    result.push(...rootGetters.getCloudmapConnections(requirement))
+                }
             }
 
 

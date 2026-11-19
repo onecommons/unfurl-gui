@@ -19,7 +19,7 @@ export const UPDATE_TYPE = {
 }
 
 const SECRET_DIRECTIVE = "get_env"
-const UNDERSCORE_PREFIX_WHITELIST = ['__typename', '_sourceinfo']
+const UNDERSCORE_PREFIX_WHITELIST = ['__typename', '_sourceinfo', '_importinfo']
 
 // The unfurl export JSON; typed loosely until the payload types exist.
 type Json = Record<string, any>

@@ -13,7 +13,8 @@ import {tryResolveDirective} from 'oc_vue_shared/lib'
 import {environmentVariableDependencies} from 'oc_vue_shared/lib/deployment-template'
 import {constraintTypeFromRequirement} from 'oc_vue_shared/lib/resource-template'
 import {deleteFiles} from 'oc_vue_shared/client_utils/commits'
-import { fetchTypeRepositories } from  'oc_vue_shared/client_utils/unfurl-server'
+import { fetchTypeRepositories, fetchCloudmapServices } from  'oc_vue_shared/client_utils/unfurl-server'
+import {cloudmapConnections} from 'oc_vue_shared/client_utils/cloudmap-services'
 import { localNormalize } from 'oc_vue_shared/lib/normalize'
 import {freeze} from 'oc_vue_shared/client_utils/misc'
 
@@ -47,6 +48,8 @@ interface State {
     additionalDashboardProviders: unknown[]
     repositoryDeploymentDependencies: string[]
     tempRepositories: Json[]
+    // instances of the cloudmap's services, per requirement type (fully qualified)
+    cloudmapConnections: Record<string, Json[]>
     defaults: Json | null
     projectPath: string | null
     ready: boolean
@@ -85,6 +88,7 @@ const state = (): State => ({
     additionalDashboardProviders: [],
     repositoryDeploymentDependencies: [],
     tempRepositories: [],
+    cloudmapConnections: {},
     defaults: null,
     projectPath: null,
     ready: false,
@@ -116,6 +120,10 @@ const mutations = {
 
     clearSaveEnvironmentHooks(state: State) {
         state.saveEnvironmentHooks = []
+    },
+
+    setCloudmapConnections(state: State, {type, instances}: {type: string, instances: Json[]}) {
+        state.cloudmapConnections = {...state.cloudmapConnections, [type]: instances}
     },
 
     setDeploymentPaths(state: State, deploymentPaths: DeployPath[]) {
@@ -487,6 +495,19 @@ const actions = {
         )
     },
 
+    // The cloudmap's services a requirement could connect to, once per type; a failed
+    // fetch commits nothing, so the next requirement of the type asks again.
+    async fetchCloudmapConnections({state, commit, rootGetters}: Context, {requirement}: {requirement: Parameters<typeof constraintTypeFromRequirement>[0]}) {
+        const type = cloudmapConnectionType(requirement, rootGetters)
+        if(!type || state.cloudmapConnections[type]) return
+        const response = await fetchCloudmapServices(type)
+        if(!response) return
+        const instances = cloudmapConnections(response, {requirementType: type, homeProjectPath: rootGetters.getHomeProjectPath})
+        const dictionary = state.resourceTypeDictionaries[rootGetters.getCurrentEnvironmentName] || {}
+        instances.forEach(instance => localNormalize(instance, 'ResourceTemplate', {ResourceType: dictionary}))
+        commit('setCloudmapConnections', {type, instances})
+    },
+
     async fetchProjectEnvironments({commit, rootGetters}: Context, options: {fullPath: string, branch?: string, setCurrentBranch?: boolean, includeDeployments?: boolean, only?: string}) {
         const {fullPath, branch, setCurrentBranch, includeDeployments, only} = {includeDeployments: true, ...options}
         let environments: Json[] = []
@@ -805,8 +826,18 @@ type EnvironmentGetters = Record<string, any>
 
 type Resolver = (typeName: string) => Json | null
 
+// the cloudmap matches type names exactly, and a requirement's may be unqualified
+function cloudmapConnectionType(requirement: Parameters<typeof constraintTypeFromRequirement>[0], rootGetters: any): string | undefined {
+    const constraintType = constraintTypeFromRequirement(requirement)
+    return constraintType && (rootGetters.resolveResourceTypeFromAny(constraintType)?.name || constraintType)
+}
+
 const getters = {
     getEnvironments: (state: State) => state.projectEnvironments,
+    getCloudmapConnections: (state: State, _: EnvironmentGetters, _a: unknown, rootGetters: any) => function(requirement: Parameters<typeof constraintTypeFromRequirement>[0]): Json[] {
+        const type = cloudmapConnectionType(requirement, rootGetters)
+        return cloneDeep((type && state.cloudmapConnections[type]) || [])
+    },
     lookupEnvironment: (state: State, getters: EnvironmentGetters) => function(name: string): Json | undefined {return [...getters.getEnvironments, state.defaults].find(envFilter(name))},
     getValidEnvironmentConnections: (state: State, getters: EnvironmentGetters, _: unknown, rootGetters: any) => function(environmentName: string, requirement: Parameters<typeof constraintTypeFromRequirement>[0], _resolver?: Resolver) {
         const resolver: Resolver = _resolver? _resolver: getters.environmentResolveResourceType.bind(getters, environmentName)

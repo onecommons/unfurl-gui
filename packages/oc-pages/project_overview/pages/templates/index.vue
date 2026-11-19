@@ -909,6 +909,9 @@ export default defineComponent({
       try {
         if(this.selectedServiceToConnect.__typename == 'Resource') {
             await this.connectNodeResource({ resource: this.selectedServiceToConnect, ...this.connectNodeResourceData });
+        } else if(this.selectedServiceToConnect._cloudmap) {
+            // passed whole: its name can repeat across dashboards
+            await this.connectNodeResource({ cloudmapInstance: this.selectedServiceToConnect, ...this.connectNodeResourceData });
         } else {
             const { name } = this.selectedServiceToConnect;
             await this.connectNodeResource({ externalResource: name, ...this.connectNodeResourceData });

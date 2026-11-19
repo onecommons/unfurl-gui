@@ -101,7 +101,8 @@ export default defineComponent({
                 this.ready = false
                 if(!val) return
                 const promises = val.map((typeOrTemplate: Record<string, any>) => {
-                    if(typeOrTemplate?.imported) {
+                    // a cloudmap service imports from another project's ensemble, with nothing here to fetch
+                    if(typeOrTemplate?.imported && !typeOrTemplate._cloudmap) {
                         return this.fetchDeploymentIfNeeded(typeOrTemplate)
                     }
                 })
@@ -118,7 +119,7 @@ export default defineComponent({
     <div v-if="ready" class="ci-table" role="grid">
         <div
             v-for="(resource) in validResourceTypes.filter(r => !!r)"
-            :key="resource.name"
+            :key="resource._cloudmap?.service || resource.name"
             class="gl-responsive-table-row oc_table_row"
         >
             <div class="table-section oc-table-section section-wrap gl-truncate section-30 align_left gl-flex gl-pl-2">

@@ -13,8 +13,9 @@ jest.mock('@gitlab/ui', () => new Proxy({}, {
 }))
 
 // an unmatched requirement on an editable card is the only branch that renders Connect
-function mountDependency({routerName, validConnections}) {
+function mountDependency({routerName, validConnections, readonly = false, actions = {}, context = 'template'}) {
     const store = new Vuex.Store({
+        actions,
         getters: {
             getValidConnections: () => () => validConnections,
             requirementMatchIsValid: () => () => false,
@@ -24,12 +25,14 @@ function mountDependency({routerName, validConnections}) {
             isMobileLayout: () => false,
             resolveResourceTypeFromAny: () => () => null,
             cardStatus: () => () => null,
+            getCurrentContext: () => context,
         },
     })
     return shallowMount(Dependency, {
         props: {
             card: {name: 'the_app'},
             dependency: {name: 'db', match: null, constraint: {name: 'db', resourceType: 'Store'}},
+            readonly,
         },
         global: {
             plugins: [store],
@@ -49,4 +52,16 @@ describe.each(['dashboard', 'overview'])('with no connections to look up, in the
 it('hides Connect in the dashboard when nothing can be connected', () => {
     expect(mountDependency({routerName: 'dashboard', validConnections: []}).vm.canConnectServices).toBe(false)
     expect(mountDependency({routerName: 'dashboard', validConnections: [{name: 'the_db'}]}).vm.canConnectServices).toBe(true)
+})
+
+it("asks for the cloudmap's services of a requirement Connect can show for", () => {
+    const fetchCloudmapConnections = jest.fn()
+    mountDependency({routerName: 'overview', validConnections: [], actions: {fetchCloudmapConnections}})
+    expect(fetchCloudmapConnections).toHaveBeenCalledWith(expect.anything(), {requirement: expect.objectContaining({name: 'db'})})
+
+    fetchCloudmapConnections.mockClear()
+    mountDependency({routerName: 'overview', validConnections: [], readonly: true, actions: {fetchCloudmapConnections}})
+    // the environment page saves through /update_environment, which can't import them
+    mountDependency({routerName: 'dashboard', validConnections: [], context: 'environment', actions: {fetchCloudmapConnections}})
+    expect(fetchCloudmapConnections).not.toHaveBeenCalled()
 })

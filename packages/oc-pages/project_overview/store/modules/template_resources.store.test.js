@@ -1,7 +1,8 @@
 // template_resources in a store with the real modules it works through
 // (blueprint, environments, deployments, updates, errors); only the network is mocked.
 import Vuex from 'vuex'
-import {unfurlServerExport, fetchTypeRepositories} from 'oc_vue_shared/client_utils/unfurl-server'
+import {unfurlServerExport, fetchTypeRepositories, fetchCloudmapServices} from 'oc_vue_shared/client_utils/unfurl-server'
+import cloudmapServices from 'oc_vue_shared/client_utils/cloudmap-services.fixture.json'
 import {fetchLastCommit} from 'oc_vue_shared/client_utils/projects'
 import templateResources from './template_resources'
 import blueprint from './project_application_blueprint'
@@ -13,6 +14,7 @@ import errors from 'oc_vue_shared/store_modules/errors'
 jest.mock('oc_vue_shared/client_utils/unfurl-server', () => ({
     ...jest.requireActual('oc_vue_shared/client_utils/unfurl-server'),
     unfurlServerExport: jest.fn(), fetchTypeRepositories: jest.fn(), unfurlServerUpdate: jest.fn(), awaitQueuedWrite: jest.fn(),
+    fetchCloudmapServices: jest.fn(),
 }))
 jest.mock('oc_vue_shared/client_utils/projects', () => ({
     ...jest.requireActual('oc_vue_shared/client_utils/projects'),
@@ -231,6 +233,84 @@ describe('creating a resource', () => {
         const store = await loadedStore()
         await expect(store.dispatch('connectNodeResource', {dependentName: 'the_app', dependentRequirement: 'cache'}))
             .rejects.toThrow('connectNodeResource must be called with either')
+    })
+})
+
+describe("connecting another dashboard's deployment from the cloudmap", () => {
+    const ODOO_ENSEMBLE = 'git://unfurl.cloud/feb20a/dashboard.git#:environments/aws/onecommons/blueprints/odoo/odoo-aws-1/ensemble.yaml'
+
+    async function storeWithServices() {
+        const store = await loadedStore({environment: {name: 'prod', connections: {}, instances: {}}})
+        fetchCloudmapServices.mockResolvedValue(cloudmapServices.labelledResponse)
+        const cache = store.getters.getDependencies('the_app')[1]
+        await store.dispatch('fetchCloudmapConnections', {requirement: cache})
+        const services = store.getters.getValidConnections('the_app', cache).filter(c => c._cloudmap)
+        return {store, services, service: services.find(s => s.name == 'odoo-aws-1__the_app')}
+    }
+
+    it("offers the services of a requirement's type, asked for once a type", async () => {
+        const {store, services} = await storeWithServices()
+        await store.dispatch('fetchCloudmapConnections', {requirement: store.getters.getDependencies('the_app')[1]})
+
+        expect(fetchCloudmapServices.mock.calls).toEqual([['Cache']])
+        // this store's home project isn't the fixture's, so home-odoo is another dashboard's too
+        expect(services.map(s => s.name)).toEqual(['home-odoo__the_app', 'odoo-aws-1__the_app'])
+    })
+
+    it('connects one as a copy importing its root node, sending the ensemble it imports from', async () => {
+        const {store, service} = await storeWithServices()
+        await store.dispatch('connectNodeResource', {dependentName: 'the_app', dependentRequirement: 'cache', cloudmapInstance: service})
+
+        expect(store.getters.getDependencies('the_app')[1]).toMatchObject({match: '__odoo-aws-1__the_app', completionStatus: 'connected'})
+        // as sent: the serializers run in normalizePatches, after prepared() returns
+        const patches = prepared(store)
+        store.commit('normalizePatches')
+        const ODOO = 'Odoo@unfurl.cloud/onecommons/blueprints/odoo'
+        expect(JSON.parse(JSON.stringify(patches.ResourceTemplate['__odoo-aws-1__the_app']))).toEqual({
+            __typename: 'ResourceTemplate',
+            name: '__odoo-aws-1__the_app',
+            title: 'Odoo',
+            type: ODOO,
+            directives: ['select'],
+            imported: 'odoo-aws-1:the_app',
+            metadata: {extends: [ODOO, 'Cache']},
+            _sourceinfo: {file: 'ensemble-template.yaml#spec/service_template', url: 'https://unfurl.cloud/onecommons/blueprints/odoo.git', incomplete: true},
+            _importinfo: {url: ODOO_ENSEMBLE},
+        })
+    })
+
+    it('offers none outside the deployment editor', async () => {
+        const {store} = await storeWithServices()
+        store.commit('setContext', 'environment')
+        expect(store.getters.getValidConnections('the_app', store.getters.getDependencies('the_app')[1]).filter(c => c._cloudmap)).toEqual([])
+    })
+
+    // the copy's type is a cloudmap stub, or nothing this page has loaded
+    it.each([['unresolved', false], ['an incomplete stub', true]])('renders the connected copy with its type %s', async (_, withStub) => {
+        const {store, service} = await storeWithServices()
+        if(withStub) {
+            const stub = {name: service.type, extends: [service.type, 'Cache'], _sourceinfo: {...service._sourceinfo}, implementations: ['connect', 'create'], directives: ['substitute'], inputsSchema: {}, requirements: []}
+            store.commit('setResourceTypeDictionary', {environment: 'prod', dict: {...store.state.environments.resourceTypeDictionaries.prod, [service.type]: stub}})
+        }
+        await store.dispatch('connectNodeResource', {dependentName: 'the_app', dependentRequirement: 'cache', cloudmapInstance: service})
+        const name = '__odoo-aws-1__the_app'
+        const g = store.getters
+
+        expect(g.requirementMatchIsValid(g.getDependencies('the_app')[1])).toBe(true)
+        expect(() => [g.cardIsValid(name), g.getCardType(name), g.resourceTemplateInputsSchema(name)]).not.toThrow()
+        expect(g.getCardsStacked.map(c => c.name)).toContain(name)
+    })
+
+    it("names the copy apart from another dashboard's deployment of the same name, and reuses its own", async () => {
+        const {store, service} = await storeWithServices()
+        const connect = cloudmapInstance => store.dispatch('connectNodeResource', {dependentName: 'the_app', dependentRequirement: 'cache', cloudmapInstance})
+        const other = {...service, imported: 'odoo-aws-1:the_app', _cloudmap: {...service._cloudmap, ensemble: 'git://example.com/other/dashboard.git#:environments/aws/x/odoo-aws-1/ensemble.yaml'}}
+        await connect(service)
+        await connect(service)
+        await connect({...other, imported: 'odoo-aws-1x:the_app'})
+
+        expect(Object.keys(prepared(store).ResourceTemplate).filter(name => name.startsWith('__odoo')).sort())
+            .toEqual(['__odoo-aws-1__the_app', '__odoo-aws-1__the_app2'])
     })
 })
 
