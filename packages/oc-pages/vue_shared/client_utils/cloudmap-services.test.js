@@ -10,7 +10,7 @@ const options = {requirementType: fixture.type, homeProjectPath: 'home/dashboard
 const odooInstance = {
     __typename: 'ResourceTemplate',
     name: 'odoo-aws-1__the_app',
-    title: 'Odoo',
+    title: 'Odoo (example.com/oodo)',
     type: ODOO,
     directives: ['select'],
     imported: 'odoo-aws-1:the_app',
@@ -34,6 +34,14 @@ it('reads the node name and status the analyzer is to record', () => {
 it("keeps the home project's services without its path", () => {
     expect(cloudmapConnections(fixture.response, {requirementType: fixture.type}).map(i => i.name))
         .toEqual(['home-odoo__the_app', 'odoo-aws-1__the_app'])
+})
+
+it("labels a service with no url output by its key as it is", () => {
+    const response = JSON.parse(JSON.stringify(fixture.response))
+    const services = response.result.services
+    services['ensemble-uri:odoo-aws-1'] = services['https://example.com/oodo']
+    delete services['https://example.com/oodo']
+    expect(cloudmapConnections(response, options).map(i => i.title)).toEqual(['Odoo (ensemble-uri:odoo-aws-1)'])
 })
 
 it('makes none from a missing response', () => {

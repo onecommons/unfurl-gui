@@ -269,7 +269,7 @@ describe("connecting another dashboard's deployment from the cloudmap", () => {
         expect(JSON.parse(JSON.stringify(patches.ResourceTemplate['__odoo-aws-1__the_app']))).toEqual({
             __typename: 'ResourceTemplate',
             name: '__odoo-aws-1__the_app',
-            title: 'Odoo',
+            title: 'Odoo (example.com/oodo)',
             type: ODOO,
             directives: ['select'],
             imported: 'odoo-aws-1:the_app',

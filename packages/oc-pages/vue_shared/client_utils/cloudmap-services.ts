@@ -72,6 +72,16 @@ function repositoryPath(repoUrl: string) {
     return repoUrl.replace(/^[a-z+]+:\/\/[^/]*\//, '').replace(/\.git$/, '')
 }
 
+// a service's key is its deployment's url output, or the ensemble's uri without one
+function displayUrl(url: string) {
+    try {
+        const {host, pathname} = new URL(url)
+        return host? `${host}${pathname}`.replace(/\/$/, ''): url
+    } catch {
+        return url
+    }
+}
+
 export function cloudmapConnections(
     response: CloudmapServicesResponse | undefined,
     {requirementType, homeProjectPath}: {requirementType: string, homeProjectPath?: string},
@@ -107,7 +117,8 @@ export function cloudmapConnections(
         const instance: CloudmapInstance = {
             __typename: 'ResourceTemplate',
             name: `${folder}__${node}`,
-            title: artifact?.metadata?.title || node,
+            // a blueprint's deployments share its title; the live service's address tells them apart
+            title: `${artifact?.metadata?.title || node} (${displayUrl(serviceUrl)})`,
             type: typeName,
             directives: ['select'],
             imported: `${folder}:${node}`,
