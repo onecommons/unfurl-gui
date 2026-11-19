@@ -55,7 +55,7 @@ at all.
 | `blueprints/aws__container-webapp__dockerhub.cy.js`         | dryrun, deploy | skip | skip | unknown |
 | `blueprints/aws__mediawiki__mariadb.cy.js`                  | dryrun, deploy | unknown | unknown | unknown |
 | `blueprints/aws__minecraft__minecraft.cy.js`                | dryrun, deploy | CI | pass 2026-09-15 | unknown |
-| `blueprints/aws__nestedcloud__nestedcloud.cy.js`            | dryrun, deploy | skip | skip | unknown |
+| `blueprints/aws__nestedcloud__nestedcloud.cy.js`            | dryrun, deploy | skip, failed 2026-11-19 | skip | unknown |
 | `blueprints/aws__nextcloud__floatingip.cy.js`               | dryrun, deploy | unknown | unknown | unknown |
 | `blueprints/aws__nextcloud__memorydb.cy.js`                 | dryrun, deploy | unknown | unknown | unknown |
 | `blueprints/aws__nextcloud__postgres.cy.js`                 | dryrun, deploy | unknown | unknown | unknown |
@@ -88,8 +88,8 @@ at all.
 | `blueprints/k8s__container-webapp5__container-webapp.cy.js` | dryrun, deploy | skip | skip | unknown |
 | `blueprints/k8s__ghost__ghost.cy.js`                        | dryrun, deploy | unknown | unknown | unknown |
 | `blueprints/k8s__wordpress__wordpress.cy.js`                | dryrun, deploy | unknown | blocked 2026-09-17 | unknown |
-| `deployments/clone-draft.cy.js`                             | dryrun, deploy | skip | skip | unknown |
-| `deployments/drafts.cy.js`                                  | dryrun, deploy | skip | skip | unknown |
+| `deployments/clone-draft.cy.js`                             | dryrun, deploy | skip, failed 2026-11-19 | skip | unknown |
+| `deployments/drafts.cy.js`                                  | dryrun, deploy | skip, failed 2026-11-19 | skip | unknown |
 | `deployments/index-table-actions.cy.js`                     | dryrun | n/a | pass 2026-09-16 | unknown |
 | `deployments/k8s-secondary-provider.cy.js`                  | dryrun, deploy | unknown | unknown | unknown |
 | `deployments/multiple-workflows.cy.js`                      | dryrun, deploy | unknown | unknown | unknown |
@@ -103,6 +103,19 @@ at all.
 | `yarn test:ufsv-patch`                                      | dryrun | unknown | n/a | n/a |
 
 ## Provenance of the dated cells
+
+- **standalone, 2026-11-19** -- three skipped specs, run with
+  `SPEC_SKIP_GLOBS='*container-webapp*'` against `unfurl serve --gui` on
+  `vue3`, with and without the `/types` fixes of that day. Each failed at the
+  same step both ways; no cause was established for any of them.
+
+  - `aws__nestedcloud__nestedcloud` never offers
+    `resource-selection-DiscourseApp`. That needs the AWS environment to exist
+    already: run first in its invocation, the spec fails earlier, at
+    `external-resource-tab-unfurl.nodes.DNSZone`.
+  - `drafts` never renders `card-self-hosted-mariadb`.
+  - `clone-draft` times out on both tests waiting for a
+    `Create New Environment` button.
 
 - **gdk, 2026-09-16** -- re-ran minecraft, `route_smoke`, `light_mode`,
   `visit_cloudchart` and `smorgasbord` against a rebuilt unfurl-server carrying
