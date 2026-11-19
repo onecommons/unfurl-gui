@@ -2,7 +2,7 @@
 // makes from a cloudmap's blueprint artifacts, built here from a /cloudmap response.
 // cloudmap-types.fixture.json holds that function's own output to check against.
 
-type TypeRefs = string | Record<string, unknown> | null | undefined
+export type TypeRefs = string | Record<string, unknown> | null | undefined
 
 interface CloudmapArtifact {
     instantiates?: Record<string, TypeRefs>
@@ -39,7 +39,7 @@ export interface CloudmapResourceType {
     metadata?: {components: string[]}
 }
 
-function typeRefNames(refs: TypeRefs): string[] {
+export function typeRefNames(refs: TypeRefs): string[] {
     if(!refs) return []
     if(typeof refs == 'string') return [refs]
     return Object.keys(refs).filter(name => name != 'metadata')
@@ -51,7 +51,7 @@ function unquote(s: string) {
 }
 
 // unfurl.repo.split_git_url: <repo url>#<revision>:<path>
-function splitGitUrl(url: string) {
+export function splitGitUrl(url: string) {
     const hash = url.indexOf('#')
     if(hash == -1) return {repoUrl: url, path: ''}
     const fragment = url.slice(hash + 1)

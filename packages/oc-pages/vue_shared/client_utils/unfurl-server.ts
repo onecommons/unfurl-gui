@@ -7,6 +7,7 @@ import {DEFAULT_UNFURL_SERVER_URL, shouldEncodePasswordsInExportUrl, unfurlServe
 import {cloudmapTypes} from './cloudmap-types';
 import _ from 'lodash'
 import type {CloudmapResponse, CloudmapResourceType} from './cloudmap-types';
+import type {CloudmapServicesResponse} from './cloudmap-services';
 import type {XhrResponse} from './crossorigin-xhr';
 import type {LastCommitResult} from './projects';
 
@@ -382,6 +383,20 @@ const CLOUDMAP_BLUEPRINT_TYPE = 'cloudmap.artifacts.tosca.ServiceTemplate'
 // must match SELECT in testing-shared/cloudmap-types-oracle.py
 const CLOUDMAP_SELECT = '/instantiates,/dependencies,/metadata/title,/metadata/description,/metadata/thumbnail_url,/name,/extends,/protocols'
 
+// what cloudmapConnections reads, across the service, instantiation and ensemble artifact;
+// must match SELECT in testing-shared/cloudmap-services-fixture.py
+const CLOUDMAP_SERVICES_SELECT = '/type,/status,/metadata/title,/metadata/description,/instantiated_by,/instantiated,/source,/instantiates'
+
+async function getCloudmap(query: string[]): Promise<unknown> {
+    const {projectPath, branch} = cloudmapSource()
+    const auth = await unfurlServerAuth({projectPath, defaultSendCredentials: 'public-aware'})
+    const response = await unfurlServerGet({projectPath, endpoint: '/cloudmap', branch, setCurrentBranch: false, query, ...auth})
+    if(response?.followed_truncated) {
+        console.warn('/cloudmap stopped following at its cap; some records may be missing', query)
+    }
+    return response
+}
+
 let cloudmapTypesPromise: Promise<Record<string, CloudmapResourceType>> | undefined
 
 // Once per page; a failure is retried by the next call, and leaves the types fetch without them.
@@ -389,23 +404,13 @@ function fetchCloudmapTypes() {
     if(!cloudmapTypesPromise) {
         cloudmapTypesPromise = (async () => {
             try {
-                const {projectPath, branch} = cloudmapSource()
-                const auth = await unfurlServerAuth({projectPath, defaultSendCredentials: 'public-aware'})
-                const response = await unfurlServerGet({
-                    projectPath, endpoint: '/cloudmap', branch, setCurrentBranch: false,
-                    query: [
-                        'kind=artifacts',
-                        `type=${encodeURIComponent(CLOUDMAP_BLUEPRINT_TYPE)}`,
-                        'follow=1000',
-                        'rels=instantiates,repository',
-                        `select=${encodeURIComponent(CLOUDMAP_SELECT)}`,
-                    ],
-                    ...auth,
-                }) as CloudmapResponse | undefined
-                if(response?.followed_truncated) {
-                    console.warn('/cloudmap stopped following at its cap; some cloudmap types may be missing')
-                }
-                return cloudmapTypes(response)
+                return cloudmapTypes(await getCloudmap([
+                    'kind=artifacts',
+                    `type=${encodeURIComponent(CLOUDMAP_BLUEPRINT_TYPE)}`,
+                    'follow=1000',
+                    'rels=instantiates,repository',
+                    `select=${encodeURIComponent(CLOUDMAP_SELECT)}`,
+                ]) as CloudmapResponse | undefined)
             } catch(e) {
                 console.warn('Could not fetch the cloudmap types', e)
                 cloudmapTypesPromise = undefined
@@ -414,6 +419,31 @@ function fetchCloudmapTypes() {
         })()
     }
     return cloudmapTypesPromise
+}
+
+const cloudmapServicesPromises: Record<string, Promise<CloudmapServicesResponse | undefined> | undefined> = {}
+
+// The services of `type` (a fully qualified name) and the instantiations that
+// made them, once per page per type; a failure answers nothing and is retried.
+export function fetchCloudmapServices(type: string) {
+    if(!cloudmapServicesPromises[type]) {
+        cloudmapServicesPromises[type] = (async () => {
+            try {
+                return await getCloudmap([
+                    'kind=services',
+                    `type=${encodeURIComponent(type)}`,
+                    'follow=1000',
+                    'rels=instantiated_by',
+                    `select=${encodeURIComponent(CLOUDMAP_SERVICES_SELECT)}`,
+                ]) as CloudmapServicesResponse | undefined
+            } catch(e) {
+                console.warn(`Could not fetch the cloudmap's services of ${type}`, e)
+                delete cloudmapServicesPromises[type]
+                return undefined
+            }
+        })()
+    }
+    return cloudmapServicesPromises[type]
 }
 
 export function repoToExportParams(repo: Repository): ExportParams | null {

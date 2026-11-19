@@ -123,7 +123,7 @@ describe('fetchTypeRepositories', () => {
     it('warns when /cloudmap stopped following at its cap', async () => {
         cloudmapResponse = cloudmapFixture.truncatedResponse
         await server.fetchTypeRepositories(repositories.slice(0, 1))
-        expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('stopped following at its cap'))
+        expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('stopped following at its cap'), expect.anything())
     })
 
     it('reads the cloudmap on the branch its setting names', async () => {
@@ -183,6 +183,37 @@ describe('fetchTypeRepositories', () => {
 
         expect(typesRequested()[0]).toContain('implementation_requirements=a&implementation_requirements=b')
         expect(typesRequested()[1]).toContain('implementation_requirements=c')
+    })
+})
+
+describe('fetchCloudmapServices', () => {
+    const TYPE = 'SoftwareService@unfurl.cloud/onecommons/std:generic_types'
+    let failing
+    beforeEach(() => {
+        failing = false
+        axios.get.mockImplementation(async () => {
+            if(failing) throw new Error('unavailable')
+            return {data: {result: {services: {}}}}
+        })
+        jest.spyOn(console, 'warn').mockImplementation(() => {})
+    })
+    afterEach(() => console.warn.mockRestore())
+
+    it('asks for the services of a type and what made them, once a page per type', async () => {
+        await Promise.all([server.fetchCloudmapServices(TYPE), server.fetchCloudmapServices(TYPE)])
+        await server.fetchCloudmapServices('Other@example.com/org/types')
+
+        expect(urlsRequested()).toHaveLength(2)
+        expect(urlsRequested()[0]).toContain(
+            `/cloudmap?auth_project=onecommons%2Fcloudmap&kind=services&type=${encodeURIComponent(TYPE)}&follow=1000&rels=instantiated_by&select=`)
+    })
+
+    it('answers nothing when /cloudmap fails, and asks again next time', async () => {
+        failing = true
+        expect(await server.fetchCloudmapServices(TYPE)).toBeUndefined()
+        failing = false
+        expect(await server.fetchCloudmapServices(TYPE)).toEqual({result: {services: {}}})
+        expect(urlsRequested()).toHaveLength(2)
     })
 })
 

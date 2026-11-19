@@ -1,0 +1,232 @@
+{
+  "labelledResponse": {
+    "followed": {
+      "artifacts": {
+        "git://unfurl.cloud/feb20a/dashboard.git#:environments/aws/onecommons/blueprints/odoo/odoo-aws-1/ensemble.yaml": {
+          "metadata": {
+            "title": "Odoo"
+          },
+          "type": {
+            "cloudmap.artifacts.unfurl.Ensemble": {
+              "version": 0.1
+            }
+          }
+        },
+        "git://unfurl.cloud/home/dashboard.git#:environments/aws/x/home-odoo/ensemble.yaml": {
+          "instantiates": {
+            "the_app": {
+              "Odoo@unfurl.cloud/onecommons/blueprints/odoo": null
+            }
+          },
+          "metadata": {
+            "title": "Odoo"
+          },
+          "type": {
+            "cloudmap.artifacts.unfurl.Ensemble": null
+          }
+        },
+        "git://unfurl.cloud/other/dashboard.git#:environments/gcp/y/broken/ensemble.yaml": {
+          "instantiates": {
+            "the_app": {
+              "Odoo@unfurl.cloud/onecommons/blueprints/odoo": null
+            }
+          },
+          "metadata": {
+            "title": "Odoo"
+          },
+          "type": {
+            "cloudmap.artifacts.unfurl.Ensemble": null
+          }
+        }
+      },
+      "instantiations": {
+        "git://unfurl.cloud/feb20a/dashboard.git#:environments/aws/onecommons/blueprints/odoo/odoo-aws-1/ensemble.yaml": {
+          "instantiated": {
+            "the_app": {
+              "https://example.com/oodo": null
+            }
+          },
+          "source": "git://unfurl.cloud/onecommons/blueprints/odoo.git#:ensemble-template.yaml%23spec/service_template",
+          "type": {
+            "cloudmap.artifacts.unfurl.Ensemble": null
+          }
+        },
+        "git://unfurl.cloud/home/dashboard.git#:environments/aws/x/home-odoo/ensemble.yaml": {
+          "instantiated": {
+            "https://example.com/home-odoo": null
+          },
+          "source": "git://unfurl.cloud/onecommons/blueprints/odoo.git#:ensemble-template.yaml%23spec/service_template",
+          "type": {
+            "cloudmap.artifacts.unfurl.Ensemble": null
+          }
+        },
+        "git://unfurl.cloud/other/dashboard.git#:environments/gcp/y/broken/ensemble.yaml": {
+          "instantiated": {
+            "https://example.com/broken": null
+          },
+          "source": "git://unfurl.cloud/onecommons/blueprints/odoo.git#:ensemble-template.yaml%23spec/service_template",
+          "type": {
+            "cloudmap.artifacts.unfurl.Ensemble": {
+              "status": "failed"
+            }
+          }
+        }
+      }
+    },
+    "result": {
+      "services": {
+        "https://example.com/broken": {
+          "instantiated_by": {
+            "git://unfurl.cloud/other/dashboard.git#:environments/gcp/y/broken/ensemble.yaml": null
+          },
+          "type": {
+            "Odoo@unfurl.cloud/onecommons/blueprints/odoo": null
+          }
+        },
+        "https://example.com/home-odoo": {
+          "instantiated_by": {
+            "git://unfurl.cloud/home/dashboard.git#:environments/aws/x/home-odoo/ensemble.yaml": null
+          },
+          "type": {
+            "Odoo@unfurl.cloud/onecommons/blueprints/odoo": null
+          }
+        },
+        "https://example.com/oodo": {
+          "instantiated_by": {
+            "git://unfurl.cloud/feb20a/dashboard.git#:environments/aws/onecommons/blueprints/odoo/odoo-aws-1/ensemble.yaml": null
+          },
+          "type": {
+            "Odoo@unfurl.cloud/onecommons/blueprints/odoo": {
+              "status": "present"
+            }
+          }
+        },
+        "https://example.com/orphan": {
+          "instantiated_by": {
+            "git://unfurl.cloud/other/dashboard.git#:environments/gcp/y/orphan/ensemble.yaml": null
+          },
+          "type": {
+            "Odoo@unfurl.cloud/onecommons/blueprints/odoo": null
+          }
+        }
+      }
+    }
+  },
+  "response": {
+    "followed": {
+      "artifacts": {
+        "git://unfurl.cloud/feb20a/dashboard.git#:environments/aws/onecommons/blueprints/odoo/odoo-aws-1/ensemble.yaml": {
+          "instantiates": {
+            "the_app": {
+              "Odoo@unfurl.cloud/onecommons/blueprints/odoo": null
+            }
+          },
+          "metadata": {
+            "title": "Odoo"
+          },
+          "type": {
+            "cloudmap.artifacts.unfurl.Ensemble": {
+              "version": 0.1
+            }
+          }
+        },
+        "git://unfurl.cloud/home/dashboard.git#:environments/aws/x/home-odoo/ensemble.yaml": {
+          "instantiates": {
+            "the_app": {
+              "Odoo@unfurl.cloud/onecommons/blueprints/odoo": null
+            }
+          },
+          "metadata": {
+            "title": "Odoo"
+          },
+          "type": {
+            "cloudmap.artifacts.unfurl.Ensemble": null
+          }
+        },
+        "git://unfurl.cloud/other/dashboard.git#:environments/gcp/y/broken/ensemble.yaml": {
+          "instantiates": {
+            "the_app": {
+              "Odoo@unfurl.cloud/onecommons/blueprints/odoo": null
+            }
+          },
+          "metadata": {
+            "title": "Odoo"
+          },
+          "type": {
+            "cloudmap.artifacts.unfurl.Ensemble": null
+          }
+        }
+      },
+      "instantiations": {
+        "git://unfurl.cloud/feb20a/dashboard.git#:environments/aws/onecommons/blueprints/odoo/odoo-aws-1/ensemble.yaml": {
+          "instantiated": {
+            "the_app": {
+              "https://example.com/oodo": null
+            }
+          },
+          "source": "git://unfurl.cloud/onecommons/blueprints/odoo.git#:ensemble-template.yaml%23spec/service_template",
+          "type": {
+            "cloudmap.artifacts.unfurl.Ensemble": null
+          }
+        },
+        "git://unfurl.cloud/home/dashboard.git#:environments/aws/x/home-odoo/ensemble.yaml": {
+          "instantiated": {
+            "https://example.com/home-odoo": null
+          },
+          "source": "git://unfurl.cloud/onecommons/blueprints/odoo.git#:ensemble-template.yaml%23spec/service_template",
+          "type": {
+            "cloudmap.artifacts.unfurl.Ensemble": null
+          }
+        },
+        "git://unfurl.cloud/other/dashboard.git#:environments/gcp/y/broken/ensemble.yaml": {
+          "instantiated": {
+            "https://example.com/broken": null
+          },
+          "source": "git://unfurl.cloud/onecommons/blueprints/odoo.git#:ensemble-template.yaml%23spec/service_template",
+          "type": {
+            "cloudmap.artifacts.unfurl.Ensemble": {
+              "status": "failed"
+            }
+          }
+        }
+      }
+    },
+    "result": {
+      "services": {
+        "https://example.com/broken": {
+          "instantiated_by": {
+            "git://unfurl.cloud/other/dashboard.git#:environments/gcp/y/broken/ensemble.yaml": null
+          },
+          "type": {
+            "Odoo@unfurl.cloud/onecommons/blueprints/odoo": null
+          }
+        },
+        "https://example.com/home-odoo": {
+          "instantiated_by": {
+            "git://unfurl.cloud/home/dashboard.git#:environments/aws/x/home-odoo/ensemble.yaml": null
+          },
+          "type": {
+            "Odoo@unfurl.cloud/onecommons/blueprints/odoo": null
+          }
+        },
+        "https://example.com/oodo": {
+          "instantiated_by": {
+            "git://unfurl.cloud/feb20a/dashboard.git#:environments/aws/onecommons/blueprints/odoo/odoo-aws-1/ensemble.yaml": null
+          },
+          "type": {
+            "Odoo@unfurl.cloud/onecommons/blueprints/odoo": null
+          }
+        },
+        "https://example.com/orphan": {
+          "instantiated_by": {
+            "git://unfurl.cloud/other/dashboard.git#:environments/gcp/y/orphan/ensemble.yaml": null
+          },
+          "type": {
+            "Odoo@unfurl.cloud/onecommons/blueprints/odoo": null
+          }
+        }
+      }
+    }
+  },
+  "type": "SoftwareService@unfurl.cloud/onecommons/std:generic_types"
+}
