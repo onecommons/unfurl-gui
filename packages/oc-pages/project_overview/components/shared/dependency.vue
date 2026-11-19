@@ -51,7 +51,8 @@ export default defineComponent({
 
         },
         validConnections() {
-            return this.getValidConnections(this.card.name, this.dependency)
+            // null when the card or the requirement's type doesn't resolve
+            return this.getValidConnections(this.card.name, this.dependency) || []
         },
         canConnectServices() {
             return (
