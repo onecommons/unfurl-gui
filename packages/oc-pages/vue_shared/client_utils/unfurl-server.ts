@@ -3,8 +3,10 @@ import { fetchUserAccessToken } from './user';
 import { fetchProjectInfo, getLastCommit, setLastCommit, discardQueuedWrite, getProjectCurrentBranch, setProjectCurrentBranch, getProjectDefaultBranch, setProjectDefaultBranch, createBranch } from "./projects";
 import { ensureWatching, beginWrite, endWrite } from './unfurl-server-events';
 import { XhrIFrame } from './crossorigin-xhr';
-import {DEFAULT_UNFURL_SERVER_URL, shouldEncodePasswordsInExportUrl, unfurlServerUrlOverride, alwaysSendLatestCommit, cloudmapRepo, lookupKey, setLocalStorageKey} from '../storage-keys';
+import {DEFAULT_UNFURL_SERVER_URL, shouldEncodePasswordsInExportUrl, unfurlServerUrlOverride, alwaysSendLatestCommit, cloudmapSource, lookupKey, setLocalStorageKey} from '../storage-keys';
+import {cloudmapTypes} from './cloudmap-types';
 import _ from 'lodash'
+import type {CloudmapResponse, CloudmapResourceType} from './cloudmap-types';
 import type {XhrResponse} from './crossorigin-xhr';
 import type {LastCommitResult} from './projects';
 
@@ -329,19 +331,16 @@ export async function unfurlServerExport({format, branch, projectPath, includeDe
 }
 
 const unfurlTypesResponsesCache: Record<string, Promise<ExportResponse | undefined> | undefined> = {}
-const constraintCombinationsWithCloudmap: Record<string, boolean> = {}
-// cloudmap: false skips the cloudmap the first repository would otherwise ask for
+// cloudmap: false leaves the cloudmap's types out of fetchTypeRepositories
 type TypesParams = {implementation_requirements?: string | string[], cloudmap?: boolean}
 
-export async function unfurlServerGetTypes({file, branch, projectPath, sendCredentials}: ExportParams, _params: TypesParams = {}, index?: number) {
+export async function unfurlServerGetTypes({file, branch, projectPath, sendCredentials}: ExportParams, _params: TypesParams = {}) {
     // TODO remove when unfurl server types supports params
     const params: Record<string, string | string[] | undefined> = {implementation_requirements: _params.implementation_requirements}
-    const skipCloudmap = _params.cloudmap === false
     // TODO don't split when it's working
     const sentFile = file?.split('#')[0]
 
-    // keyed apart, so a later request that would carry the cloudmap isn't answered without it
-    const cacheKey = JSON.stringify({branch, projectPath, file: sentFile, ...params, ...(skipCloudmap ? {cloudmap: false} : {})})
+    const cacheKey = JSON.stringify({branch, projectPath, file: sentFile, ...params})
     if (unfurlTypesResponsesCache[cacheKey]) {
         return await unfurlTypesResponsesCache[cacheKey]
     }
@@ -354,15 +353,6 @@ export async function unfurlServerGetTypes({file, branch, projectPath, sendCrede
         })
 
         const query: string[] = []
-
-        if(!skipCloudmap) {
-            const combinationKey = JSON.stringify(params)
-
-            if(!constraintCombinationsWithCloudmap[combinationKey] && index == 0) {
-                constraintCombinationsWithCloudmap[combinationKey] = true
-                query.push(`cloudmap=${cloudmapRepo()}`)
-            }
-        }
 
         if(sentFile) {
             query.push(`file=${encodeURIComponent(sentFile)}`)
@@ -385,6 +375,45 @@ export async function unfurlServerGetTypes({file, branch, projectPath, sendCrede
     unfurlTypesResponsesCache[cacheKey] = result
 
     return await result
+}
+
+const CLOUDMAP_BLUEPRINT_TYPE = 'cloudmap.artifacts.tosca.ServiceTemplate'
+// what cloudmapTypes reads, across the artifact, type and repository records;
+// must match SELECT in testing-shared/cloudmap-types-oracle.py
+const CLOUDMAP_SELECT = '/instantiates,/dependencies,/metadata/title,/metadata/description,/metadata/thumbnail_url,/name,/extends,/protocols'
+
+let cloudmapTypesPromise: Promise<Record<string, CloudmapResourceType>> | undefined
+
+// Once per page; a failure is retried by the next call, and leaves the types fetch without them.
+function fetchCloudmapTypes() {
+    if(!cloudmapTypesPromise) {
+        cloudmapTypesPromise = (async () => {
+            try {
+                const {projectPath, branch} = cloudmapSource()
+                const auth = await unfurlServerAuth({projectPath, defaultSendCredentials: 'public-aware'})
+                const response = await unfurlServerGet({
+                    projectPath, endpoint: '/cloudmap', branch, setCurrentBranch: false,
+                    query: [
+                        'kind=artifacts',
+                        `type=${encodeURIComponent(CLOUDMAP_BLUEPRINT_TYPE)}`,
+                        'follow=1000',
+                        'rels=instantiates,repository',
+                        `select=${encodeURIComponent(CLOUDMAP_SELECT)}`,
+                    ],
+                    ...auth,
+                }) as CloudmapResponse | undefined
+                if(response?.followed_truncated) {
+                    console.warn('/cloudmap stopped following at its cap; some cloudmap types may be missing')
+                }
+                return cloudmapTypes(response)
+            } catch(e) {
+                console.warn('Could not fetch the cloudmap types', e)
+                cloudmapTypesPromise = undefined
+                return {}
+            }
+        })()
+    }
+    return cloudmapTypesPromise
 }
 
 export function repoToExportParams(repo: Repository): ExportParams | null {
@@ -448,13 +477,15 @@ export async function fetchTypeRepositories(repositories: Repository[], params?:
         return true
     }
 
-    const typesDictionaries = await (Promise.all(
-        repositories
-            .filter(filterRepositories)
-            .map(repo => repoToExportParams(repo))
-            .filter((exportParams): exportParams is ExportParams => exportParams !== null)
-            .map((exportParams, i) => unfurlServerGetTypes(exportParams, params, i))
-    )) as ExportResponse[]
+    const exportParams = repositories
+        .filter(filterRepositories)
+        .map(repo => repoToExportParams(repo))
+        .filter((exportParams): exportParams is ExportParams => exportParams !== null)
+
+    const [typesDictionaries, cloudmapResourceTypes] = await Promise.all([
+        Promise.all(exportParams.map(p => unfurlServerGetTypes(p, params))) as Promise<ExportResponse[]>,
+        exportParams.length && params?.cloudmap !== false ? fetchCloudmapTypes() : {},
+    ])
 
     let nestedTemplatesByPrimary = {}
     // hopefully this won't hurt too badly if fetch results are small
@@ -466,8 +497,10 @@ export async function fetchTypeRepositories(repositories: Repository[], params?:
         // track all templates that might be copied for node substitution later
         nestedTemplatesByPrimary = Object.assign({}, ...typesDictionaries.map(groupTemplatesByPrimary))
 
-        typesDictionaries.forEach(td => {
-            Object.entries(td.ResourceType as typeof types).forEach(([key, value]) => {
+        typesDictionaries.forEach((td, i) => {
+            // over the first repository's types, as /types?cloudmap= merged them
+            const resourceTypes = i == 0 ? {...td.ResourceType, ...cloudmapResourceTypes} : td.ResourceType
+            Object.entries(resourceTypes as typeof types).forEach(([key, value]) => {
                 if(types[key] && value._sourceinfo?.incomplete) {
                     return
                 }

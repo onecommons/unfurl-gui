@@ -4,6 +4,7 @@
 
 jest.mock('~/lib/utils/axios_utils', () => ({__esModule: true, default: {get: jest.fn(), post: jest.fn()}}))
 jest.mock('./crossorigin-xhr', () => ({XhrIFrame: jest.fn()}))
+import cloudmapFixture from './cloudmap-types.fixture.json'
 
 // The module caches /types responses, the cloudmap combination and the health
 // check in module scope, so each test loads its own copy.
@@ -65,12 +66,23 @@ describe('fetchTypeRepositories', () => {
         },
     }
 
+    let cloudmapResponse
     beforeEach(() => {
+        cloudmapResponse = {result: {}}
         axios.get.mockImplementation(async url => {
+            if(url.includes('/cloudmap?')) {
+                if(cloudmapResponse instanceof Error) throw cloudmapResponse
+                return {data: cloudmapResponse}
+            }
             const project = decodeURIComponent(url.match(/auth_project=([^&]+)/)[1])
             return {data: typesFor[project]}
         })
+        jest.spyOn(console, 'warn').mockImplementation(() => {})
     })
+    afterEach(() => console.warn.mockRestore())
+
+    const typesRequested = () => urlsRequested().filter(url => url.includes('/types?'))
+    const cloudmapRequested = () => urlsRequested().filter(url => url.includes('/cloudmap?'))
 
     const repositories = [
         {url: 'https://gitlab.example/org/base#main'},
@@ -95,12 +107,37 @@ describe('fetchTypeRepositories', () => {
         }})
     })
 
-    it('asks for the cloudmap once, on the first repository', async () => {
-        await server.fetchTypeRepositories(repositories)
+    it('merges in the cloudmap types from one /cloudmap request a page, not from /types', async () => {
+        cloudmapResponse = cloudmapFixture.response
+        const {types} = await server.fetchTypeRepositories(repositories)
+        await server.fetchTypeRepositories(repositories.slice(0, 1), {implementation_requirements: 'x'})
 
-        const withCloudmap = urlsRequested().filter(url => url.includes('cloudmap='))
-        expect(withCloudmap).toEqual([expect.stringContaining('auth_project=org%2Fbase')])
-        expect(withCloudmap[0]).toContain('cloudmap=onecommons/cloudmap')
+        expect(typesRequested().filter(url => url.includes('cloudmap'))).toEqual([])
+        expect(cloudmapRequested()).toEqual([expect.stringContaining('auth_project=onecommons%2Fcloudmap')])
+        expect(cloudmapRequested()[0]).toContain(
+            'kind=artifacts&type=cloudmap.artifacts.tosca.ServiceTemplate&follow=1000&rels=instantiates,repository&select=')
+        expect(types).toMatchObject(cloudmapFixture.expected)
+        expect(types.Shared.from).toBe('base')
+    })
+
+    it('reads the cloudmap on the branch its setting names', async () => {
+        localStorage['unfurl_gui:cloudmapRepo'] = 'org/cloudmap#testing'
+        await server.fetchTypeRepositories(repositories.slice(0, 1))
+        expect(cloudmapRequested()[0]).toContain('/cloudmap?branch=testing&auth_project=org%2Fcloudmap&')
+    })
+
+    it('leaves the cloudmap out when the caller opts out', async () => {
+        await server.fetchTypeRepositories(repositories.slice(0, 1), {cloudmap: false})
+        expect(cloudmapRequested()).toEqual([])
+    })
+
+    it('keeps the types when /cloudmap fails, and asks again next time', async () => {
+        cloudmapResponse = new Error('unavailable')
+        const {types} = await server.fetchTypeRepositories(repositories.slice(0, 1))
+        await server.fetchTypeRepositories(repositories.slice(0, 1))
+
+        expect(Object.keys(types).sort()).toEqual(['Compute', 'Shared'])
+        expect(cloudmapRequested()).toHaveLength(2)
     })
 
     it('shares one request between concurrent fetches of the same repository', async () => {
@@ -108,7 +145,8 @@ describe('fetchTypeRepositories', () => {
             server.fetchTypeRepositories(repositories.slice(0, 1)),
             server.fetchTypeRepositories(repositories.slice(0, 1)),
         ])
-        expect(axios.get).toHaveBeenCalledTimes(1)
+        expect(typesRequested()).toHaveLength(1)
+        expect(cloudmapRequested()).toHaveLength(1)
     })
 
     it('keys the cache by the file it sends', async () => {
@@ -118,36 +156,27 @@ describe('fetchTypeRepositories', () => {
         // the server never sees what follows '#'
         await server.fetchTypeRepositories([{url, file: 'b.yaml#spec/service_template'}])
 
-        expect(urlsRequested()).toHaveLength(2)
-        expect(urlsRequested()[1]).toContain('file=b.yaml')
-    })
-
-    it('leaves the cloudmap off when the caller opts out, and caches that apart', async () => {
-        await server.fetchTypeRepositories(repositories.slice(0, 1), {cloudmap: false})
-        await server.fetchTypeRepositories(repositories.slice(0, 1))
-
-        expect(urlsRequested()).toHaveLength(2)
-        expect(urlsRequested()[0]).not.toContain('cloudmap=')
-        expect(urlsRequested()[1]).toContain('cloudmap=onecommons/cloudmap')
+        expect(typesRequested()).toHaveLength(2)
+        expect(typesRequested()[1]).toContain('file=b.yaml')
     })
 
     it('fetches only temporary repositories with tempOnly', async () => {
         await server.fetchTypeRepositories(repositories, {tempOnly: true})
-        expect(urlsRequested()).toEqual([expect.stringContaining('auth_project=org%2Fapp')])
+        expect(typesRequested()).toEqual([expect.stringContaining('auth_project=org%2Fapp')])
     })
 
     it('reuses a response for the same project, branch and params', async () => {
         await server.fetchTypeRepositories(repositories)
         await server.fetchTypeRepositories(repositories)
-        expect(axios.get).toHaveBeenCalledTimes(2)
+        expect(typesRequested()).toHaveLength(2)
     })
 
     it('passes implementation_requirements through and keys the cache by it', async () => {
         await server.fetchTypeRepositories(repositories.slice(0, 1), {implementation_requirements: ['a', 'b']})
         await server.fetchTypeRepositories(repositories.slice(0, 1), {implementation_requirements: 'c'})
 
-        expect(urlsRequested()[0]).toContain('implementation_requirements=a&implementation_requirements=b')
-        expect(urlsRequested()[1]).toContain('implementation_requirements=c')
+        expect(typesRequested()[0]).toContain('implementation_requirements=a&implementation_requirements=b')
+        expect(typesRequested()[1]).toContain('implementation_requirements=c')
     })
 })
 

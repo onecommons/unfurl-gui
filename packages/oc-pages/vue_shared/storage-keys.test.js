@@ -1,7 +1,7 @@
 import {
     HIDDEN_OPTION_KEYS, setLocalStorageKey, lookupKey, clearSettings, shouldEncodePasswordsInExportUrl,
     shouldConnectWithoutCopy, unfurlServerUrlOverride, unfurlServerUrlDev, alwaysSendLatestCommit,
-    defaultSeverityLevel, cloudmapRepo, useImportedStateOnBreakpointOrElse, hasMatchingStorage, clearMatchingStorage,
+    defaultSeverityLevel, cloudmapRepo, cloudmapSource, useImportedStateOnBreakpointOrElse, hasMatchingStorage, clearMatchingStorage,
 } from './storage-keys'
 
 beforeEach(() => {
@@ -46,6 +46,12 @@ describe('setting and looking up keys', () => {
     it('falls back to defaults', () => {
         expect(defaultSeverityLevel()).toBe('major')
         expect(cloudmapRepo()).toBe('onecommons/cloudmap')
+        expect(cloudmapSource()).toEqual({projectPath: 'onecommons/cloudmap'})
+    })
+
+    it('reads a branch after "#" in the cloudmap setting', () => {
+        setLocalStorageKey('cloudmapRepo', 'onecommons/cloudmap#testing')
+        expect(cloudmapSource()).toEqual({projectPath: 'onecommons/cloudmap', branch: 'testing'})
     })
 
     it('clears every hidden option', () => {

@@ -38,7 +38,7 @@ export const CONFIGURABLE_HIDDEN_OPTIONS: {key: string, label: string, placehold
     { key: 'defaultNamespace', label: "Use namespace instead of username" },
     { key: 'manualIncrementalDeploy', label: 'Allow manual incremental deploy', placeholder: 'false' },
     { key: 'azureCloudProvider', label: 'Show Azure as a cloud provider', placeholder: 'false' },
-    { key: 'cloudmapRepo', label: 'Use another cloudmap repo', placeholder: 'onecommons/cloudmap' },
+    { key: 'cloudmapRepo', label: 'Use another cloudmap repo', placeholder: 'onecommons/cloudmap[#branch]' },
 ]
 
 function isTruthyStorageValue(value: string | undefined) {
@@ -120,6 +120,12 @@ export function defaultSeverityLevel() {
 
 export function cloudmapRepo() {
     return lookupKey( HIDDEN_OPTION_KEYS.cloudmapRepo ) || 'onecommons/cloudmap'
+}
+
+// "<project>#<branch>"; without a branch the server reads the cloudmap's default one
+export function cloudmapSource(): {projectPath: string, branch?: string} {
+    const [projectPath, branch] = cloudmapRepo().split('#')
+    return branch ? {projectPath, branch} : {projectPath}
 }
 
 export function useImportedStateOnBreakpointOrElse<T>(breakpointName: string, cb: () => T): T | undefined {

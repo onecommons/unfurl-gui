@@ -1,0 +1,478 @@
+{
+  "expected": {
+    "LocalApp@git@example.com:org/sshfirst": {
+      "__typename": "ResourceType",
+      "_sourceinfo": {
+        "file": "ensemble-template.yaml",
+        "incomplete": true,
+        "url": "git@example.com:org/sshfirst.git"
+      },
+      "description": "A local app",
+      "directives": [
+        "substitute"
+      ],
+      "extends": [
+        "LocalApp@git@example.com:org/sshfirst",
+        "OtherLocal@git@example.com:org/sshfirst",
+        "unfurl.nodes.Installer@git@example.com:org/sshfirst",
+        "tosca.nodes.Root"
+      ],
+      "icon": "https://example.com/icon.png",
+      "implementations": [
+        "connect",
+        "create"
+      ],
+      "inputsSchema": {},
+      "metadata": {
+        "components": [
+          "PostgresDB@example.com/org/types"
+        ]
+      },
+      "name": "LocalApp@git@example.com:org/sshfirst",
+      "requirements": [],
+      "title": "Local App"
+    },
+    "MetaRef@example.com/org/refs": {
+      "__typename": "ResourceType",
+      "_sourceinfo": {
+        "file": "b.yaml",
+        "incomplete": true,
+        "url": "https://example.com/org/refs.git"
+      },
+      "description": "second",
+      "directives": [
+        "substitute"
+      ],
+      "extends": [
+        "MetaRef@example.com/org/refs"
+      ],
+      "implementations": [
+        "connect",
+        "create"
+      ],
+      "inputsSchema": {},
+      "name": "MetaRef@example.com/org/refs",
+      "requirements": [],
+      "title": "MetaRef"
+    },
+    "NoRepoApp@example.com/org/norepo": {
+      "__typename": "ResourceType",
+      "_sourceinfo": {
+        "file": "ensemble-template.yaml#spec/service_template",
+        "incomplete": true,
+        "url": "https://example.com/org/norepo.git#:ensemble-template.yaml%23spec/service_template"
+      },
+      "directives": [
+        "substitute"
+      ],
+      "extends": [
+        "NoRepoApp@example.com/org/norepo",
+        "BareBase@example.com/org/norepo.git/ensemble-template.yaml#spec/service_template",
+        "tosca.nodes.Root"
+      ],
+      "implementations": [
+        "connect",
+        "create"
+      ],
+      "inputsSchema": {},
+      "name": "NoRepoApp@example.com/org/norepo",
+      "requirements": [],
+      "title": "com/org/norepo"
+    },
+    "Odoo@unfurl.cloud/onecommons/blueprints/odoo": {
+      "__typename": "ResourceType",
+      "_sourceinfo": {
+        "file": "ensemble-template.yaml#spec/service_template",
+        "incomplete": true,
+        "url": "https://unfurl.cloud/onecommons/blueprints/odoo.git"
+      },
+      "directives": [
+        "substitute"
+      ],
+      "extends": [
+        "Odoo@unfurl.cloud/onecommons/blueprints/odoo",
+        "unfurl.nodes.SoftwareService@unfurl.cloud/onecommons/std:generic_types",
+        "SoftwareService@unfurl.cloud/onecommons/std:generic_types",
+        "SoftwareComponent@unfurl.cloud/onecommons/std:generic_types",
+        "tosca.nodes.Root",
+        "tosca.capabilities.Node",
+        "tosca.capabilities.Root"
+      ],
+      "implementations": [
+        "connect",
+        "create"
+      ],
+      "inputsSchema": {},
+      "metadata": {
+        "components": [
+          "PostgresDB@unfurl.cloud/onecommons/unfurl-types",
+          "unfurl.relationships.ConnectsTo.AWSAccount",
+          "unfurl.relationships.ConnectsTo.GoogleCloudProject"
+        ]
+      },
+      "name": "Odoo@unfurl.cloud/onecommons/blueprints/odoo",
+      "requirements": [],
+      "title": "Odoo"
+    },
+    "StringRef@example.com/org/refs": {
+      "__typename": "ResourceType",
+      "_sourceinfo": {
+        "file": "a.yaml",
+        "incomplete": true,
+        "url": "https://example.com/org/refs.git"
+      },
+      "directives": [
+        "substitute"
+      ],
+      "extends": [
+        "StringRef@example.com/org/refs"
+      ],
+      "implementations": [
+        "connect",
+        "create"
+      ],
+      "inputsSchema": {},
+      "name": "StringRef@example.com/org/refs",
+      "requirements": [],
+      "title": "StringRef"
+    }
+  },
+  "response": {
+    "followed": {
+      "repositories": {
+        "git://example.com/org/refs.git": {
+          "name": "refs",
+          "protocols": [
+            "https"
+          ]
+        },
+        "git://example.com/org/sshfirst.git": {
+          "name": "sshfirst",
+          "protocols": [
+            "ssh",
+            "https"
+          ]
+        },
+        "git://unfurl.cloud/onecommons/blueprints/odoo.git": {
+          "metadata": {
+            "description": "Odoo is a suite of business management software tools including CRM, e-commerce, billing, accounting, manufacturing, warehouse, project management, and inventory management. The Community version is a libre software, licensed under the GNU LGPLv3."
+          },
+          "name": "Odoo",
+          "protocols": [
+            "https",
+            "ssh"
+          ]
+        }
+      },
+      "types": {
+        "LocalApp": {
+          "extends": [
+            "LocalApp",
+            "OtherLocal",
+            "unfurl.nodes.Installer",
+            "tosca.nodes.Root"
+          ],
+          "metadata": {
+            "title": "Local App"
+          },
+          "name": "LocalApp"
+        },
+        "MetaRef@example.com/org/refs": {
+          "extends": [
+            "MetaRef@example.com/org/refs"
+          ],
+          "metadata": {
+            "title": "MetaRef"
+          },
+          "name": "MetaRef@example.com/org/refs"
+        },
+        "NoRepoApp@example.com/org/norepo": {
+          "extends": [
+            "NoRepoApp@example.com/org/norepo",
+            "BareBase",
+            "tosca.nodes.Root"
+          ],
+          "name": "NoRepoApp@example.com/org/norepo"
+        },
+        "Odoo@unfurl.cloud/onecommons/blueprints/odoo": {
+          "extends": [
+            "Odoo@unfurl.cloud/onecommons/blueprints/odoo",
+            "unfurl.nodes.SoftwareService@unfurl.cloud/onecommons/std:generic_types",
+            "SoftwareService@unfurl.cloud/onecommons/std:generic_types",
+            "SoftwareComponent@unfurl.cloud/onecommons/std:generic_types",
+            "tosca.nodes.Root",
+            "tosca.capabilities.Node",
+            "tosca.capabilities.Root"
+          ],
+          "metadata": {
+            "title": "Odoo"
+          },
+          "name": "Odoo@unfurl.cloud/onecommons/blueprints/odoo"
+        },
+        "StringRef@example.com/org/refs": {
+          "extends": [
+            "StringRef@example.com/org/refs"
+          ],
+          "metadata": {
+            "title": "StringRef"
+          },
+          "name": "StringRef@example.com/org/refs"
+        }
+      }
+    },
+    "result": {
+      "artifacts": {
+        "git://example.com/org/norepo.git#:ensemble-template.yaml%23spec/service_template": {
+          "instantiates": {
+            "app": {
+              "NoRepoApp@example.com/org/norepo": null
+            }
+          }
+        },
+        "git://example.com/org/refs.git#:a.yaml": {
+          "instantiates": {
+            "one": "StringRef@example.com/org/refs",
+            "three": {
+              "Missing@example.com/org/refs": null
+            },
+            "two": {
+              "MetaRef@example.com/org/refs": null,
+              "metadata": {
+                "note": "x"
+              }
+            }
+          }
+        },
+        "git://example.com/org/refs.git#:b.yaml": {
+          "instantiates": {
+            "again": {
+              "MetaRef@example.com/org/refs": null
+            }
+          },
+          "metadata": {
+            "description": "second"
+          }
+        },
+        "git://example.com/org/sshfirst.git#:ensemble-template.yaml": {
+          "dependencies": {
+            "db": {
+              "PostgresDB@example.com/org/types": null
+            },
+            "empty": null
+          },
+          "instantiates": {
+            "app": {
+              "LocalApp": null
+            }
+          },
+          "metadata": {
+            "description": "A local app",
+            "thumbnail_url": "https://example.com/icon.png"
+          }
+        },
+        "git://unfurl.cloud/onecommons/blueprints/odoo.git#:ensemble-template.yaml%23spec/service_template": {
+          "dependencies": {
+            "Database": {
+              "PostgresDB@unfurl.cloud/onecommons/unfurl-types": null
+            },
+            "aws": {
+              "unfurl.relationships.ConnectsTo.AWSAccount": null
+            },
+            "gcp": {
+              "unfurl.relationships.ConnectsTo.GoogleCloudProject": null
+            }
+          },
+          "instantiates": {
+            "the_app": {
+              "Odoo@unfurl.cloud/onecommons/blueprints/odoo": null
+            }
+          },
+          "metadata": {
+            "title": "Odoo"
+          }
+        }
+      }
+    }
+  },
+  "unrestrictedResponse": {
+    "followed": {
+      "artifacts": {
+        "git://unfurl.cloud/onecommons/blueprints/odoo.git#:.gitlab-ci.yml": {},
+        "git://unfurl.cloud/onecommons/blueprints/odoo.git#:unfurl.yaml": {},
+        "git://unfurl.cloud/onecommons/unfurl-types#v0.7.7:.": {},
+        "pkg:oci/odoo?repository_url=docker.io/bitnami/odoo&tag=latest": {
+          "metadata": {
+            "description": "Bitnami Secure Image for odoo"
+          }
+        }
+      },
+      "repositories": {
+        "git://unfurl.cloud/onecommons/blueprints/odoo.git": {
+          "metadata": {
+            "description": "Odoo is a suite of business management software tools including CRM, e-commerce, billing, accounting, manufacturing, warehouse, project management, and inventory management. The Community version is a libre software, licensed under the GNU LGPLv3."
+          },
+          "name": "Odoo",
+          "protocols": [
+            "https",
+            "ssh"
+          ]
+        }
+      },
+      "types": {
+        "LocalApp": {
+          "extends": [
+            "LocalApp",
+            "OtherLocal",
+            "unfurl.nodes.Installer",
+            "tosca.nodes.Root"
+          ],
+          "metadata": {
+            "title": "Local App"
+          },
+          "name": "LocalApp"
+        },
+        "MetaRef@example.com/org/refs": {
+          "extends": [
+            "MetaRef@example.com/org/refs"
+          ],
+          "metadata": {
+            "title": "MetaRef"
+          },
+          "name": "MetaRef@example.com/org/refs"
+        },
+        "NoRepoApp@example.com/org/norepo": {
+          "extends": [
+            "NoRepoApp@example.com/org/norepo",
+            "BareBase",
+            "tosca.nodes.Root"
+          ],
+          "name": "NoRepoApp@example.com/org/norepo"
+        },
+        "Odoo@unfurl.cloud/onecommons/blueprints/odoo": {
+          "extends": [
+            "Odoo@unfurl.cloud/onecommons/blueprints/odoo",
+            "unfurl.nodes.SoftwareService@unfurl.cloud/onecommons/std:generic_types",
+            "SoftwareService@unfurl.cloud/onecommons/std:generic_types",
+            "SoftwareComponent@unfurl.cloud/onecommons/std:generic_types",
+            "tosca.nodes.Root",
+            "tosca.capabilities.Node",
+            "tosca.capabilities.Root"
+          ],
+          "metadata": {
+            "title": "Odoo"
+          },
+          "name": "Odoo@unfurl.cloud/onecommons/blueprints/odoo"
+        },
+        "StringRef@example.com/org/refs": {
+          "extends": [
+            "StringRef@example.com/org/refs"
+          ],
+          "metadata": {
+            "title": "StringRef"
+          },
+          "name": "StringRef@example.com/org/refs"
+        },
+        "unfurl.relationships.ConnectsTo.AWSAccount": {
+          "extends": [
+            "unfurl.relationships.ConnectsTo.AWSAccount",
+            "unfurl.relationships.ConnectsTo.CloudAccount",
+            "unfurl.relationships.ConnectsTo.ComputeMachines",
+            "tosca.relationships.ConnectsTo",
+            "tosca.relationships.Root",
+            "unfurl.relationships.ConnectsTo.ObjectStorage"
+          ],
+          "metadata": {
+            "title": "AWSAccount"
+          },
+          "name": "unfurl.relationships.ConnectsTo.AWSAccount"
+        },
+        "unfurl.relationships.ConnectsTo.GoogleCloudProject": {
+          "extends": [
+            "unfurl.relationships.ConnectsTo.GoogleCloudProject",
+            "unfurl.relationships.ConnectsTo.CloudAccount",
+            "unfurl.relationships.ConnectsTo.ComputeMachines",
+            "tosca.relationships.ConnectsTo",
+            "tosca.relationships.Root"
+          ],
+          "metadata": {
+            "title": "GoogleCloudProject"
+          },
+          "name": "unfurl.relationships.ConnectsTo.GoogleCloudProject"
+        }
+      }
+    },
+    "result": {
+      "artifacts": {
+        "git://example.com/org/norepo.git#:ensemble-template.yaml%23spec/service_template": {
+          "instantiates": {
+            "app": {
+              "NoRepoApp@example.com/org/norepo": null
+            }
+          }
+        },
+        "git://example.com/org/refs.git#:a.yaml": {
+          "instantiates": {
+            "one": "StringRef@example.com/org/refs",
+            "three": {
+              "Missing@example.com/org/refs": null
+            },
+            "two": {
+              "MetaRef@example.com/org/refs": null,
+              "metadata": {
+                "note": "x"
+              }
+            }
+          }
+        },
+        "git://example.com/org/refs.git#:b.yaml": {
+          "instantiates": {
+            "again": {
+              "MetaRef@example.com/org/refs": null
+            }
+          },
+          "metadata": {
+            "description": "second"
+          }
+        },
+        "git://example.com/org/sshfirst.git#:ensemble-template.yaml": {
+          "dependencies": {
+            "db": {
+              "PostgresDB@example.com/org/types": null
+            },
+            "empty": null
+          },
+          "instantiates": {
+            "app": {
+              "LocalApp": null
+            }
+          },
+          "metadata": {
+            "description": "A local app",
+            "thumbnail_url": "https://example.com/icon.png"
+          }
+        },
+        "git://unfurl.cloud/onecommons/blueprints/odoo.git#:ensemble-template.yaml%23spec/service_template": {
+          "dependencies": {
+            "Database": {
+              "PostgresDB@unfurl.cloud/onecommons/unfurl-types": null
+            },
+            "aws": {
+              "unfurl.relationships.ConnectsTo.AWSAccount": null
+            },
+            "gcp": {
+              "unfurl.relationships.ConnectsTo.GoogleCloudProject": null
+            }
+          },
+          "instantiates": {
+            "the_app": {
+              "Odoo@unfurl.cloud/onecommons/blueprints/odoo": null
+            }
+          },
+          "metadata": {
+            "title": "Odoo"
+          }
+        }
+      }
+    }
+  }
+}
