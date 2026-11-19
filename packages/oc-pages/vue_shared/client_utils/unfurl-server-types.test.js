@@ -120,6 +120,12 @@ describe('fetchTypeRepositories', () => {
         expect(types.Shared.from).toBe('base')
     })
 
+    it('warns when /cloudmap stopped following at its cap', async () => {
+        cloudmapResponse = cloudmapFixture.truncatedResponse
+        await server.fetchTypeRepositories(repositories.slice(0, 1))
+        expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('stopped following at its cap'))
+    })
+
     it('reads the cloudmap on the branch its setting names', async () => {
         localStorage['unfurl_gui:cloudmapRepo'] = 'org/cloudmap#testing'
         await server.fetchTypeRepositories(repositories.slice(0, 1))

@@ -7,9 +7,10 @@ Run with the python unfurl is installed in:
         packages/oc-pages/vue_shared/client_utils/cloudmap-types.fixture.json
 
 `response` is what GET /cloudmap?kind=artifacts&type=<CloudBlueprint>
-&follow=..&rels=instantiates,repository&select=<SELECT> answers for the
-document, built from the server's own matcher, records and projection;
-`expected` is unfurl's own _get_cloudmap_types for the same document.
+&follow=1000&rels=instantiates,repository&select=<SELECT> answers for the
+document, from the handler's own matcher, walk and projection;
+`unrestrictedResponse` the same without `rels`, `truncatedResponse` with
+follow=3; `expected` is unfurl's own _get_cloudmap_types for the document.
 """
 
 import copy
@@ -90,41 +91,22 @@ def add_edge_cases(doc):
     return doc
 
 
-def response_for(doc):
-    db = CloudMapDB("cloudmap.yaml", doc, validate=False)
-    matcher = _record_matcher(doc.get("types") or {}, [EntitySchema.CloudBlueprint], [])
-    artifacts = {k: v for k, v in doc["artifacts"].items() if matcher(v)}
-    followed = {"types": {}, "repositories": {}}
-    for url in artifacts:
-        artifact = db.get_artifact(url)
-        repo = db.get_repository(url)
-        if repo:
-            followed["repositories"][repo.url] = repo.asdict()
-        for type_refs in artifact.instantiates.values():
-            for name in type_refs.types if type_refs else ():
-                cloud_type = db.get_type(name)
-                if cloud_type:
-                    followed["types"][name] = cloud_type.asdict()
-    select = _parse_select(SELECT)
-    return {
-        "result": _project_document({"artifacts": artifacts}, select),
-        "followed": _project_document(followed, select),
-    }
-
-
-def unrestricted_response_for(doc, follow=1000):
-    """What a server without `rels` answers: the whole walk, up to `follow` records."""
+def walked_response(doc, rels=None, follow=1000):
+    """GET /cloudmap's answer, from the handler's own matcher, walk and projection."""
     db = CloudMapDB("cloudmap.yaml", doc, validate=False)
     matcher = _record_matcher(doc.get("types") or {}, [EntitySchema.CloudBlueprint], [])
     artifacts = {k: v for k, v in doc["artifacts"].items() if matcher(v)}
     roots = [("artifacts", k) for k in artifacts]
     visitor = CollectVisitor(set(roots), follow)
-    walk_cloudmap_graph_from(db, visitor, roots)
+    walk_cloudmap_graph_from(db, visitor, roots, rels)
     select = _parse_select(SELECT)
-    return {
+    response = {
         "result": _project_document({"artifacts": artifacts}, select),
         "followed": _project_document(visitor.result, select),
     }
+    if visitor.truncated:
+        response["followed_truncated"] = True
+    return response
 
 
 def main(src, dest):
@@ -132,8 +114,9 @@ def main(src, dest):
         doc = add_edge_cases(yaml.load(f))
     expected = _get_cloudmap_types(CloudMapDB("cloudmap.yaml", copy.deepcopy(doc), validate=False))
     fixture = {
-        "response": response_for(copy.deepcopy(doc)),
-        "unrestrictedResponse": unrestricted_response_for(copy.deepcopy(doc)),
+        "response": walked_response(copy.deepcopy(doc), {"instantiates", "repository"}),
+        "unrestrictedResponse": walked_response(copy.deepcopy(doc)),
+        "truncatedResponse": walked_response(copy.deepcopy(doc), {"instantiates", "repository"}, follow=3),
         "expected": expected,
     }
     with open(dest, "w") as f:

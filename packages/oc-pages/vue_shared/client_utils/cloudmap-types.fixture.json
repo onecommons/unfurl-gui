@@ -294,12 +294,133 @@
       }
     }
   },
+  "truncatedResponse": {
+    "followed": {
+      "repositories": {
+        "git://unfurl.cloud/onecommons/blueprints/odoo.git": {
+          "metadata": {
+            "description": "Odoo is a suite of business management software tools including CRM, e-commerce, billing, accounting, manufacturing, warehouse, project management, and inventory management. The Community version is a libre software, licensed under the GNU LGPLv3."
+          },
+          "name": "Odoo",
+          "protocols": [
+            "https",
+            "ssh"
+          ]
+        }
+      },
+      "types": {
+        "LocalApp": {
+          "extends": [
+            "LocalApp",
+            "OtherLocal",
+            "unfurl.nodes.Installer",
+            "tosca.nodes.Root"
+          ],
+          "metadata": {
+            "title": "Local App"
+          },
+          "name": "LocalApp"
+        },
+        "Odoo@unfurl.cloud/onecommons/blueprints/odoo": {
+          "extends": [
+            "Odoo@unfurl.cloud/onecommons/blueprints/odoo",
+            "unfurl.nodes.SoftwareService@unfurl.cloud/onecommons/std:generic_types",
+            "SoftwareService@unfurl.cloud/onecommons/std:generic_types",
+            "SoftwareComponent@unfurl.cloud/onecommons/std:generic_types",
+            "tosca.nodes.Root",
+            "tosca.capabilities.Node",
+            "tosca.capabilities.Root"
+          ],
+          "metadata": {
+            "title": "Odoo"
+          },
+          "name": "Odoo@unfurl.cloud/onecommons/blueprints/odoo"
+        }
+      }
+    },
+    "followed_truncated": true,
+    "result": {
+      "artifacts": {
+        "git://example.com/org/norepo.git#:ensemble-template.yaml%23spec/service_template": {
+          "instantiates": {
+            "app": {
+              "NoRepoApp@example.com/org/norepo": null
+            }
+          }
+        },
+        "git://example.com/org/refs.git#:a.yaml": {
+          "instantiates": {
+            "one": "StringRef@example.com/org/refs",
+            "three": {
+              "Missing@example.com/org/refs": null
+            },
+            "two": {
+              "MetaRef@example.com/org/refs": null,
+              "metadata": {
+                "note": "x"
+              }
+            }
+          }
+        },
+        "git://example.com/org/refs.git#:b.yaml": {
+          "instantiates": {
+            "again": {
+              "MetaRef@example.com/org/refs": null
+            }
+          },
+          "metadata": {
+            "description": "second"
+          }
+        },
+        "git://example.com/org/sshfirst.git#:ensemble-template.yaml": {
+          "dependencies": {
+            "db": {
+              "PostgresDB@example.com/org/types": null
+            },
+            "empty": null
+          },
+          "instantiates": {
+            "app": {
+              "LocalApp": null
+            }
+          },
+          "metadata": {
+            "description": "A local app",
+            "thumbnail_url": "https://example.com/icon.png"
+          }
+        },
+        "git://unfurl.cloud/onecommons/blueprints/odoo.git#:ensemble-template.yaml%23spec/service_template": {
+          "dependencies": {
+            "Database": {
+              "PostgresDB@unfurl.cloud/onecommons/unfurl-types": null
+            },
+            "aws": {
+              "unfurl.relationships.ConnectsTo.AWSAccount": null
+            },
+            "gcp": {
+              "unfurl.relationships.ConnectsTo.GoogleCloudProject": null
+            }
+          },
+          "instantiates": {
+            "the_app": {
+              "Odoo@unfurl.cloud/onecommons/blueprints/odoo": null
+            }
+          },
+          "metadata": {
+            "title": "Odoo"
+          }
+        }
+      }
+    }
+  },
   "unrestrictedResponse": {
     "followed": {
       "artifacts": {
         "git://unfurl.cloud/onecommons/blueprints/odoo.git#:.gitlab-ci.yml": {},
         "git://unfurl.cloud/onecommons/blueprints/odoo.git#:unfurl.yaml": {},
         "git://unfurl.cloud/onecommons/unfurl-types#v0.7.7:.": {},
+        "git://unfurl.cloud/onecommons/unfurl-types.git#:.gitlab-ci.yml": {},
+        "git://unfurl.cloud/onecommons/unfurl-types.git#:dummy-ensemble.yaml": {},
         "pkg:oci/odoo?repository_url=docker.io/bitnami/odoo&tag=latest": {
           "metadata": {
             "description": "Bitnami Secure Image for odoo"
@@ -307,11 +428,31 @@
         }
       },
       "repositories": {
+        "git://example.com/org/refs.git": {
+          "name": "refs",
+          "protocols": [
+            "https"
+          ]
+        },
+        "git://example.com/org/sshfirst.git": {
+          "name": "sshfirst",
+          "protocols": [
+            "ssh",
+            "https"
+          ]
+        },
         "git://unfurl.cloud/onecommons/blueprints/odoo.git": {
           "metadata": {
             "description": "Odoo is a suite of business management software tools including CRM, e-commerce, billing, accounting, manufacturing, warehouse, project management, and inventory management. The Community version is a libre software, licensed under the GNU LGPLv3."
           },
           "name": "Odoo",
+          "protocols": [
+            "https",
+            "ssh"
+          ]
+        },
+        "git://unfurl.cloud/onecommons/unfurl-types.git": {
+          "name": "unfurl-types",
           "protocols": [
             "https",
             "ssh"
