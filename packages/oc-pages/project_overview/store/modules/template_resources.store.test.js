@@ -388,6 +388,21 @@ describe('environment lookups', () => {
     })
 })
 
+describe('fetching types for params', () => {
+    it('sends the params to the blueprint repositories as well as the environment', async () => {
+        const environment = {name: 'prod', connections: {}, instances: {}}
+        const store = await loadedStore({environment})
+        fetchTypeRepositories.mockClear()
+
+        await store.dispatch('fetchTypesForParams', {params: {implementation_requirements: ['P']}})
+
+        expect(fetchTypeRepositories.mock.calls.map(([, params]) => params)).toEqual([
+            {implementation_requirements: ['P']},
+            {implementation_requirements: ['P']},
+        ])
+    })
+})
+
 describe('auto-created dependencies', () => {
     // a required queue with one implementation that asks nothing of the user
     const withQueue = () => {

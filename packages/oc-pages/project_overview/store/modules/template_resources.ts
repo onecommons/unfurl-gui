@@ -686,8 +686,9 @@ const actions = {
             const fetchPromise = environmentName?
                 Promise.all([
                     dispatch('environmentFetchTypesWithParams', {environmentName, deploymentName, params}),
-                    // don't fetch blueprint if deployment is already created
-                    dispatch('blueprintFetchTypesWithParams', {...params, tempOnly: !!deploymentName})
+                    // every blueprint repository, even once the deployment exists: the
+                    // recursiveInstantiate after the initial load reads their nestedTemplatesByPrimary
+                    dispatch('blueprintFetchTypesWithParams', {params})
                 ]):
                 dispatch('blueprintFetchTypesWithParams', {params})
 
