@@ -474,7 +474,7 @@ const actions = {
                 const _extends = [st.name]
                 const implementations = ['create']
 
-                // the server takes more params than this module's signature names
+                // only implementation_requirements is sent: unfurlServerGetTypes drops the rest, which /types doesn't read yet
                 const params = {implementations, implementation_requirements, 'extends': _extends} as Parameters<typeof unfurlServerGetTypes>[1]
                 const fetchedTypes = (await unfurlServerGetTypes(exportParams as Parameters<typeof unfurlServerGetTypes>[0], params))!.ResourceType
 

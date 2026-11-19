@@ -330,49 +330,58 @@ export async function unfurlServerExport({format, branch, projectPath, includeDe
 
 const unfurlTypesResponsesCache: Record<string, Promise<ExportResponse | undefined> | undefined> = {}
 const constraintCombinationsWithCloudmap: Record<string, boolean> = {}
-export async function unfurlServerGetTypes({file, branch, projectPath, sendCredentials}: ExportParams, _params: {implementation_requirements?: string | string[]} = {}, index?: number) {
+// cloudmap: false skips the cloudmap the first repository would otherwise ask for
+type TypesParams = {implementation_requirements?: string | string[], cloudmap?: boolean}
+
+export async function unfurlServerGetTypes({file, branch, projectPath, sendCredentials}: ExportParams, _params: TypesParams = {}, index?: number) {
     // TODO remove when unfurl server types supports params
     const params: Record<string, string | string[] | undefined> = {implementation_requirements: _params.implementation_requirements}
+    const skipCloudmap = _params.cloudmap === false
+    // TODO don't split when it's working
+    const sentFile = file?.split('#')[0]
 
-    const cacheKey = JSON.stringify({branch, projectPath, ...params})
+    // keyed apart, so a later request that would carry the cloudmap isn't answered without it
+    const cacheKey = JSON.stringify({branch, projectPath, file: sentFile, ...params, ...(skipCloudmap ? {cloudmap: false} : {})})
     if (unfurlTypesResponsesCache[cacheKey]) {
         return await unfurlTypesResponsesCache[cacheKey]
     }
 
-    const auth = await unfurlServerAuth({
-        projectPath, sendCredentials,
-        defaultSendCredentials: 'public-aware',
-    })
+    // cached before the first await, so a concurrent request for the same key shares this one
+    const result = (async () => {
+        const auth = await unfurlServerAuth({
+            projectPath, sendCredentials,
+            defaultSendCredentials: 'public-aware',
+        })
 
-    const query: string[] = []
+        const query: string[] = []
 
-    if(!params.hasOwnProperty('cloudmap')) {
-        const combinationKey = JSON.stringify(params)
+        if(!skipCloudmap) {
+            const combinationKey = JSON.stringify(params)
 
-        if(!constraintCombinationsWithCloudmap[combinationKey] && index == 0) {
-            constraintCombinationsWithCloudmap[combinationKey] = true
-            query.push(`cloudmap=${cloudmapRepo()}`)
+            if(!constraintCombinationsWithCloudmap[combinationKey] && index == 0) {
+                constraintCombinationsWithCloudmap[combinationKey] = true
+                query.push(`cloudmap=${cloudmapRepo()}`)
+            }
         }
-    }
 
-    if(file) {
-        // TODO don't split when it's working
-        query.push(`file=${encodeURIComponent(file.split('#')[0])}`)
-    }
-
-    Object.entries(params).forEach(([key, value]) => {
-        if(value === undefined) return
-        if(Array.isArray(value)) {
-            value.forEach(v => query.push(`${key}=${encodeURIComponent(v)}`))
-        } else {
-            query.push(`${key}=${encodeURIComponent(value)}`)
+        if(sentFile) {
+            query.push(`file=${encodeURIComponent(sentFile)}`)
         }
-    })
 
-    const result = unfurlServerGet({
-        projectPath, endpoint: '/types', branch,
-        query, ...auth,
-    })
+        Object.entries(params).forEach(([key, value]) => {
+            if(value === undefined) return
+            if(Array.isArray(value)) {
+                value.forEach(v => query.push(`${key}=${encodeURIComponent(v)}`))
+            } else {
+                query.push(`${key}=${encodeURIComponent(value)}`)
+            }
+        })
+
+        return await unfurlServerGet({
+            projectPath, endpoint: '/types', branch,
+            query, ...auth,
+        })
+    })()
     unfurlTypesResponsesCache[cacheKey] = result
 
     return await result
@@ -431,7 +440,7 @@ function groupTemplatesByPrimary(typesExportDict: ExportResponse) {
 }
 
 // just assume all repositories are public forn now
-export async function fetchTypeRepositories(repositories: Repository[], params?: {tempOnly?: boolean, implementation_requirements?: string | string[]}) {
+export async function fetchTypeRepositories(repositories: Repository[], params?: TypesParams & {tempOnly?: boolean}) {
     const tempOnly = params?.tempOnly; delete params?.tempOnly
 
     function filterRepositories(repo: Repository) {

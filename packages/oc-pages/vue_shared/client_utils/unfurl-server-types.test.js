@@ -103,6 +103,34 @@ describe('fetchTypeRepositories', () => {
         expect(withCloudmap[0]).toContain('cloudmap=onecommons/cloudmap')
     })
 
+    it('shares one request between concurrent fetches of the same repository', async () => {
+        await Promise.all([
+            server.fetchTypeRepositories(repositories.slice(0, 1)),
+            server.fetchTypeRepositories(repositories.slice(0, 1)),
+        ])
+        expect(axios.get).toHaveBeenCalledTimes(1)
+    })
+
+    it('keys the cache by the file it sends', async () => {
+        const url = 'https://gitlab.example/org/base#main'
+        await server.fetchTypeRepositories([{url, file: 'a.yaml'}])
+        await server.fetchTypeRepositories([{url, file: 'b.yaml'}])
+        // the server never sees what follows '#'
+        await server.fetchTypeRepositories([{url, file: 'b.yaml#spec/service_template'}])
+
+        expect(urlsRequested()).toHaveLength(2)
+        expect(urlsRequested()[1]).toContain('file=b.yaml')
+    })
+
+    it('leaves the cloudmap off when the caller opts out, and caches that apart', async () => {
+        await server.fetchTypeRepositories(repositories.slice(0, 1), {cloudmap: false})
+        await server.fetchTypeRepositories(repositories.slice(0, 1))
+
+        expect(urlsRequested()).toHaveLength(2)
+        expect(urlsRequested()[0]).not.toContain('cloudmap=')
+        expect(urlsRequested()[1]).toContain('cloudmap=onecommons/cloudmap')
+    })
+
     it('fetches only temporary repositories with tempOnly', async () => {
         await server.fetchTypeRepositories(repositories, {tempOnly: true})
         expect(urlsRequested()).toEqual([expect.stringContaining('auth_project=org%2Fapp')])
