@@ -6,6 +6,8 @@ interface Gon {
   unfurl_gui?: boolean;
   /** path of the dashboard project; standalone uses a `local:` path or null */
   home_project?: string | null;
+  /** standalone only: where /cloudmap reads, each null left out of the request; false for no cloudmap */
+  cloudmap?: false | {auth_project: string | null, branch: string | null, file_path: string | null};
   working_dir_project?: string;
   gitlab_url?: string;
   relative_url_root?: string;

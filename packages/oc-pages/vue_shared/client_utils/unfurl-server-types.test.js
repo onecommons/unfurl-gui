@@ -18,6 +18,9 @@ beforeEach(() => {
     sessionStorage.clear()
     localStorage.clear()
     Object.assign(window.gon, {unfurl_gui: true, current_username: 'tester'})
+    delete window.gon.home_project
+    delete window.gon.cloudmap
+    delete window.$store
 })
 
 const urlsRequested = () => axios.get.mock.calls.map(([url]) => url)
@@ -108,12 +111,13 @@ describe('fetchTypeRepositories', () => {
     })
 
     it('merges in the cloudmap types from one /cloudmap request a page, not from /types', async () => {
+        window.$store = {getters: {getHomeProjectPath: 'tester/dashboard'}}
         cloudmapResponse = cloudmapFixture.response
         const {types} = await server.fetchTypeRepositories(repositories)
         await server.fetchTypeRepositories(repositories.slice(0, 1), {implementation_requirements: 'x'})
 
         expect(typesRequested().filter(url => url.includes('cloudmap'))).toEqual([])
-        expect(cloudmapRequested()).toEqual([expect.stringContaining('auth_project=onecommons%2Fcloudmap')])
+        expect(cloudmapRequested()).toEqual([expect.stringContaining('auth_project=tester%2Fdashboard')])
         expect(cloudmapRequested()[0]).toContain(
             'kind=artifacts&type=cloudmap.artifacts.tosca.ServiceTemplate&follow=1000&rels=instantiates,repository&select=')
         expect(types).toMatchObject(cloudmapFixture.expected)
@@ -124,6 +128,13 @@ describe('fetchTypeRepositories', () => {
         cloudmapResponse = cloudmapFixture.truncatedResponse
         await server.fetchTypeRepositories(repositories.slice(0, 1))
         expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('stopped following at its cap'), expect.anything())
+    })
+
+    it('asks nothing of a server without a cloudmap', async () => {
+        window.gon.cloudmap = false
+        const {types} = await server.fetchTypeRepositories(repositories.slice(0, 1))
+        expect(cloudmapRequested()).toEqual([])
+        expect(Object.keys(types).sort()).toEqual(['Compute', 'Shared'])
     })
 
     it('reads the cloudmap on the branch its setting names', async () => {
@@ -199,13 +210,28 @@ describe('fetchCloudmapServices', () => {
     })
     afterEach(() => console.warn.mockRestore())
 
+    // a standalone server with no upstream: gon.cloudmap's nulls name no project
     it('asks for the services of a type and what made them, once a page per type', async () => {
+        window.gon.cloudmap = {auth_project: null, branch: null, file_path: null}
         await Promise.all([server.fetchCloudmapServices(TYPE), server.fetchCloudmapServices(TYPE)])
         await server.fetchCloudmapServices('Other@example.com/org/types')
 
         expect(urlsRequested()).toHaveLength(2)
         expect(urlsRequested()[0]).toContain(
-            `/cloudmap?auth_project=onecommons%2Fcloudmap&kind=services&type=${encodeURIComponent(TYPE)}&follow=1000&rels=instantiated_by&select=`)
+            `/cloudmap?kind=services&type=${encodeURIComponent(TYPE)}&follow=1000&rels=instantiated_by&select=`)
+    })
+
+    it('answers empty, and asks nothing, when the server has no cloudmap', async () => {
+        window.gon.cloudmap = false
+        expect(await server.fetchCloudmapServices(TYPE)).toEqual({})
+        expect(await server.fetchCloudmapServices(TYPE)).toEqual({})
+        expect(urlsRequested()).toEqual([])
+    })
+
+    it("reads the dashboard's own cloudmap file when the standalone server names it", async () => {
+        window.gon.cloudmap = {auth_project: 'me/dashboard', branch: null, file_path: 'cloudmap.yaml'}
+        await server.fetchCloudmapServices(TYPE)
+        expect(urlsRequested()[0]).toMatch(/\/cloudmap\?auth_project=me%2Fdashboard&kind=services&.*&cloudmap_path=cloudmap\.yaml$/)
     })
 
     it('answers nothing when /cloudmap fails, and asks again next time', async () => {

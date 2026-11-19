@@ -46,12 +46,45 @@ describe('setting and looking up keys', () => {
     it('falls back to defaults', () => {
         expect(defaultSeverityLevel()).toBe('major')
         expect(cloudmapRepo()).toBe('onecommons/cloudmap')
-        expect(cloudmapSource()).toEqual({projectPath: 'onecommons/cloudmap'})
     })
 
     it('reads a branch after "#" in the cloudmap setting', () => {
         setLocalStorageKey('cloudmapRepo', 'onecommons/cloudmap#testing')
         expect(cloudmapSource()).toEqual({projectPath: 'onecommons/cloudmap', branch: 'testing'})
+    })
+
+    describe('where /cloudmap reads', () => {
+        afterEach(() => {
+            delete window.gon.home_project
+            delete window.gon.cloudmap
+            delete window.$store
+        })
+
+        it('is the dashboard the page acts on when served from GitLab', () => {
+            window.$store = {getters: {getHomeProjectPath: 'shared/testbed'}}
+            expect(cloudmapSource()).toEqual({projectPath: 'shared/testbed'})
+        })
+
+        it("is what the standalone server says, nulls left out", () => {
+            window.$store = {getters: {getHomeProjectPath: 'me/dashboard'}}
+            window.gon.cloudmap = {auth_project: null, branch: null, file_path: null}
+            expect(cloudmapSource()).toEqual({})
+            window.gon.cloudmap = {auth_project: 'me/dashboard', branch: null, file_path: 'cloudmap.yaml'}
+            expect(cloudmapSource()).toEqual({projectPath: 'me/dashboard', cloudmapPath: 'cloudmap.yaml'})
+        })
+
+        it('is nothing when the standalone server has no cloudmap, unless the setting names one', () => {
+            window.gon.cloudmap = false
+            expect(cloudmapSource()).toBeNull()
+            setLocalStorageKey('cloudmapRepo', 'onecommons/cloudmap#testing')
+            expect(cloudmapSource()).toEqual({projectPath: 'onecommons/cloudmap', branch: 'testing'})
+        })
+
+        it('is the setting when there is one', () => {
+            window.gon.cloudmap = {auth_project: 'me/dashboard', branch: null, file_path: 'cloudmap.yaml'}
+            setLocalStorageKey('cloudmapRepo', 'onecommons/cloudmap#testing')
+            expect(cloudmapSource()).toEqual({projectPath: 'onecommons/cloudmap', branch: 'testing'})
+        })
     })
 
     it('clears every hidden option', () => {

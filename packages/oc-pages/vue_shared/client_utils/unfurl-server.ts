@@ -203,7 +203,8 @@ async function unfurlServerGet({
         params.push(`private_token=${password}`)
     }
     if(branch) params.push(`branch=${branch}`)
-    params.push(`auth_project=${encodeURIComponent(projectPath)}`)
+    // only a /cloudmap read of the server's own cloudmap names no project
+    if(projectPath) params.push(`auth_project=${encodeURIComponent(projectPath)}`)
     for(const p of query) {
         if(p === undefined || p === null || p === '') continue
         params.push(p)
@@ -388,8 +389,12 @@ const CLOUDMAP_SELECT = '/instantiates,/dependencies,/metadata/title,/metadata/d
 const CLOUDMAP_SERVICES_SELECT = '/type,/status,/metadata/title,/metadata/description,/instantiated_by,/instantiated,/source,/instantiates'
 
 async function getCloudmap(query: string[]): Promise<unknown> {
-    const {projectPath, branch} = cloudmapSource()
+    const source = cloudmapSource()
+    // a server without a cloudmap: an empty answer, cached like any other
+    if(!source) return {}
+    const {projectPath = '', branch, cloudmapPath} = source
     const auth = await unfurlServerAuth({projectPath, defaultSendCredentials: 'public-aware'})
+    if(cloudmapPath) query = [...query, `cloudmap_path=${encodeURIComponent(cloudmapPath)}`]
     const response = await unfurlServerGet({projectPath, endpoint: '/cloudmap', branch, setCurrentBranch: false, query, ...auth})
     if(response?.followed_truncated) {
         console.warn('/cloudmap stopped following at its cap; some records may be missing', query)

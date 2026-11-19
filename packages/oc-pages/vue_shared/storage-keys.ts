@@ -122,10 +122,30 @@ export function cloudmapRepo() {
     return lookupKey( HIDDEN_OPTION_KEYS.cloudmapRepo ) || 'onecommons/cloudmap'
 }
 
-// "<project>#<branch>"; without a branch the server reads the cloudmap's default one
-export function cloudmapSource(): {projectPath: string, branch?: string} {
-    const [projectPath, branch] = cloudmapRepo().split('#')
-    return branch ? {projectPath, branch} : {projectPath}
+interface CloudmapSource {projectPath?: string, branch?: string, cloudmapPath?: string}
+
+// Where /cloudmap reads, anything absent left out of the request: the "Use another
+// cloudmap repo" setting, "<project>[#<branch>]", if set; else what the standalone
+// server puts in gon.cloudmap, null when it has no cloudmap; else, from GitLab, the
+// dashboard the page acts on, which the server reads as the default cloudmaps plus
+// what that dashboard submitted.
+export function cloudmapSource(): CloudmapSource | null {
+    const setting = lookupKey( HIDDEN_OPTION_KEYS.cloudmapRepo )
+    let source: Record<keyof CloudmapSource, string | null | undefined>
+    if(setting) {
+        const [projectPath, branch] = setting.split('#')
+        source = {projectPath, branch, cloudmapPath: null}
+    } else if(window.gon?.cloudmap === false) {
+        return null
+    } else if(window.gon?.cloudmap) {
+        const {auth_project, branch, file_path} = window.gon.cloudmap
+        source = {projectPath: auth_project, branch, cloudmapPath: file_path}
+    } else {
+        // the URL's dashboard, the deployment's, or else the user's own
+        const homeProjectPath = window.$store?.getters.getHomeProjectPath as string | null | undefined
+        source = {projectPath: homeProjectPath, branch: null, cloudmapPath: null}
+    }
+    return Object.fromEntries(Object.entries(source).filter(([, value]) => value)) as CloudmapSource
 }
 
 export function useImportedStateOnBreakpointOrElse<T>(breakpointName: string, cb: () => T): T | undefined {
