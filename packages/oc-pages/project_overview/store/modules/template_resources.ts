@@ -480,6 +480,13 @@ const actions = {
         deploymentName = deployment?.name || deploymentName
         const environmentName = deployment?._environment || getters.getCurrentEnvironment?.name
 
+        // a name no deployment of the home project has is an `external` ensemble
+        // (a cloudmap service's), with nothing here to fetch; getDeployments
+        // isn't loaded on the editor pages, the deploy paths are
+        if(deploymentName && !deployment && rootGetters.allDeploymentPaths && !rootGetters.lookupDeployPath(deploymentName, environmentName)) {
+            return
+        }
+
         let deploymentDict: Json | undefined
 
         function assignDeploymentDict() { deploymentDict = rootGetters.getDeploymentDictionary(deploymentName, environmentName) }

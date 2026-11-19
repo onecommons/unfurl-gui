@@ -16,7 +16,7 @@ export default defineComponent({
         GlPopover
     },
     computed: {
-        ...mapGetters(['getHomeProjectPath', 'lookupDeployment']),
+        ...mapGetters(['getHomeProjectPath', 'lookupDeployment', 'lookupDeployPath', 'allDeploymentPaths']),
         popoverId() {
             return `import-link-${this.card.name}`.replace(/[^\w-]/g, '-')
         },
@@ -39,7 +39,10 @@ export default defineComponent({
             return `${projectPathToHomeRoute(this.getHomeProjectPath)}/-/environments/${this.environmentName}`
         },
         show() {
-            return this.card?.imported && this.deploymentLink && this.deploymentTitle
+            // only a shared instance's __<environment>__<deployment>__<resource> name says
+            // where it's from; another project's ensemble has no deployment page here
+            return !!(this.card?.imported && this.resourceName && this.allDeploymentPaths &&
+                this.lookupDeployPath(this.deploymentName, this.environmentName))
         }
     }
 })

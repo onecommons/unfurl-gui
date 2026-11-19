@@ -403,6 +403,27 @@ describe('fetching types for params', () => {
     })
 })
 
+describe('fetching the deployment a template imports from', () => {
+    async function storeWithDeployPaths() {
+        const store = await loadedStore({environment: {name: 'prod', connections: {}, instances: {}}})
+        store.commit('setDeploymentPaths', [{name: 'environments/prod/org/wp/shop', environment: 'prod'}])
+        unfurlServerExport.mockClear()
+        return store
+    }
+
+    it("fetches one of the home project's deployments", async () => {
+        const store = await storeWithDeployPaths()
+        await store.dispatch('fetchDeploymentIfNeeded', {imported: 'shop:db'}).catch(() => {})
+        expect(unfurlServerExport).toHaveBeenCalledWith(expect.objectContaining({format: 'deployment'}))
+    })
+
+    it("leaves an import from another project's ensemble alone", async () => {
+        const store = await storeWithDeployPaths()
+        await store.dispatch('fetchDeploymentIfNeeded', {imported: 'odoo-aws-1:the_app'})
+        expect(unfurlServerExport).not.toHaveBeenCalled()
+    })
+})
+
 describe('auto-created dependencies', () => {
     // a required queue with one implementation that asks nothing of the user
     const withQueue = () => {

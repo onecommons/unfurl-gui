@@ -22,6 +22,9 @@ export default new Vuex.Store({
     lookupDeployment: () => (name, environment) => ({
       name, title: 'Gallery Deployment', _environment: environment
     }),
+    // import-link shows only for a deployment the home project has a path for
+    allDeploymentPaths: () => [],
+    lookupDeployPath: () => (name, environment) => ({name: `environments/${environment}/${name}`}),
     getCurrentNamespace: () => 'onecommons/blueprints',
     lookupVariableByEnvironment: () => () => null,
     getDeploymentTemplate: () => ({name: 'gallery-template'}),
