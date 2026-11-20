@@ -22,6 +22,19 @@ const DASHBOARD_DEST = Cypress.env('DASHBOARD_DEST')
 const PRIMARY = 1
 const HIDDEN = 2
 
+// Polls for a selector that may never match -- a requirement can be hidden --
+// re-opening requirement tabs, which re-render as templates are added
+function findEventually(selector, timeout = 4000, interval = 250) {
+  function poll(deadline) {
+    return cy.document({log: false}).then($doc => {
+      if($doc.querySelector(selector) || Date.now() > deadline) return
+      $doc.querySelectorAll('[data-testid^=tab-requirements-]').forEach(el => el.click())
+      return cy.wait(interval, {log: false}).then(() => poll(deadline))
+    })
+  }
+  return cy.wrap(null, {log: false}).then(() => poll(Date.now() + timeout))
+}
+
 function pseudorandomPassword() {
   return (Math.sqrt(Math.random()) * 100000000).toString(36) + (Math.sqrt(Math.random()) * 100000000).toString(36)
 }
@@ -281,8 +294,9 @@ Cypress.Commands.add('recreateDeployment', options => {
           createDependencyQs = createDependencyQs.join(', ')
 
           // the tab clicks above are only queued: checking as this loop runs sees
-          // the DOM from before them, without a hidden template's requirements
-          cy.document().then($doc => {
+          // the DOM from before them, without a hidden template's requirements.
+          // A host the GUI instantiates for a new template appears later still.
+          findEventually(createDependencyQs).then(() => cy.document()).then($doc => {
             let dependencyCreate = $doc.querySelector(createDependencyQs)
             if(!dependencyCreate) {
               cy.log(`Couldn't find create for ${template.name}.${dependency.name}, using '${createDependencyQs}' pretending hidden`)
