@@ -129,7 +129,8 @@ function normalizeUpdatedProperties(name: string, schema: Schema | undefined, pr
     }
     // this doesn't currently account for additional properties
     if(schema.type == 'object' && schema.properties) {
-        const innerProps = props[name]
+        // an unset object still has its sensitive properties' variables destroyed
+        const innerProps = props[name] ?? {}
         Object.entries(schema.properties).forEach(([name, schema]) => {
             normalizeUpdatedProperties(name, schema, innerProps, envvarPrefix, _pathComponents, env)
         })
