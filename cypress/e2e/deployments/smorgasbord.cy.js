@@ -212,9 +212,14 @@ describe('Smorgasbord blueprint test', () => {
 
         // What was entered must come back. Passwords are skipped: the server
         // stores a secret as a {get_env: <VAR>} reference. So are inputs left
-        // unset, which come back with their schema defaults.
+        // unset, which come back with their schema defaults. A type keeps its
+        // name, but Unfurl Cloud qualifies it by the deployment once saved.
         const differences = (entered, reloaded, path = '') => {
           if (entered === undefined || path.endsWith('.password') || entered?.name == 'password') return []
+          if (path.endsWith('.type') && typeof entered == 'string' && typeof reloaded == 'string') {
+            entered = entered.split('@')[0]
+            reloaded = reloaded.split('@')[0]
+          }
           if (JSON.stringify(entered) === JSON.stringify(reloaded)) return []
           if (entered && reloaded && typeof entered == 'object' && typeof reloaded == 'object') {
             return Object.keys(entered).flatMap(k => differences(entered[k], reloaded[k], `${path}.${k}`))
