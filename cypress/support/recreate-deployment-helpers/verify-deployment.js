@@ -120,7 +120,7 @@ function verifyDeployment({deployment, env, dnsZone, sub, expectExisting, verifi
       return cy.execLoud(
         _command,
         {failOnNonZeroExit: false, env: {FORCE_COLOR: 0}}
-      ).then(result => {console.log(result); return result.code == 0})
+      ).then(result => {console.log(result); return (result.exitCode ?? result.code) == 0}) // `code` before Cypress 15
     }, {timeout, interval})
   }
   routine({deployment, env, dnsZone, sub, cb}, verificationArgs)
