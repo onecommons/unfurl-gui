@@ -10,6 +10,11 @@ export TF_PLUGIN_CACHE_MAY_BREAK_LOCK_FILE="1"
 export UNFURL_LOGGING='trace'
 export UNFURL_HOME=''
 export UNFURL_SKIP_SAVE='never'
+# The project token a deploy job would have. A dry run never sends it, but
+# std's Unfurl DNS configurator asserts it is set.
+if [[ " $* " == *" --dryrun "* ]]; then
+  export UNFURL_PROJECT_TOKEN=${UNFURL_PROJECT_TOKEN:-dry-run-placeholder}
+fi
 
 pushd $DASHBOARD_DEST
 # When UNFURL_CMD is a `docker run` invocation, its `-w <dir>` flag was baked
