@@ -811,11 +811,22 @@ export default defineComponent({
       await this.triggerSave();
       if(this.hasCriticalErrors) return
 
-      const result = await this.deployInto({
-        ...this.deploymentParams,
-        forceCheck,
-        dryRun,
-      })
+      let result
+      try {
+        result = await this.deployInto({
+          ...this.deploymentParams,
+          forceCheck,
+          dryRun,
+        })
+      } catch(e) {
+        // triggerDeployment is debounced, which drops a rejection unseen
+        this.createError({
+          message: `Failed to deploy (${(e as Error).message})`,
+          context: (e as Error).message,
+          severity: 'critical'
+        })
+        return
+      }
 
       if(this.hasCriticalErrors) return
 
