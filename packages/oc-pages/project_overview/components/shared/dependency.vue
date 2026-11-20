@@ -244,6 +244,7 @@ export default defineComponent({
                     title="connect"
                     :aria-label="__(`connect`)"
                     type="button"
+                    :data-testid="`connect-dependency-${card._unmangled || card.name}.${dependency.name}`"
                     class="oc_requirements_actions"
                     :disabled="validConnections.length == 0"
                     @click.prevent="connectToResource(dependency)"
