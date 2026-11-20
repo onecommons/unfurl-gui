@@ -132,7 +132,7 @@ export default defineComponent({
         },
         // a resource type's own icon, when it has one
         ownIcon(): string | undefined {
-            return typeof this.type == 'object'? this.type.icon: undefined
+            return this.type && typeof this.type == 'object'? this.type.icon: undefined
         },
         customIcon() {
             return this.ownIcon || detectIconCustomSVG(this.name || this.type || this._env)
