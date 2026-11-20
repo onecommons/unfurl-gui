@@ -1,0 +1,136 @@
+# The cloudmap the e2e tests' `unfurl serve --gui` reads as its own:
+# testing-shared/unfurl-init-setup.sh copies it into the test project as
+# cloudmap.yaml, and with no upstream cloudmap server configured the server
+# answers the GUI's /cloudmap reads from it.
+#
+# The blueprints the nestedcloud specs nest (Cachet, Discourse, Nextcloud),
+# in the current format, from the `notable` records of the old-format
+# onecommons/cloudmap on unfurl.cloud.
+apiVersion: unfurl/v1.0.0
+kind: CloudMap
+repositories:
+  git://unfurl.cloud/onecommons/blueprints/cachet.git:
+    name: Cachet
+    path: onecommons/blueprints/cachet
+    protocols:
+    - https
+    - ssh
+    project_url: https://unfurl.cloud/onecommons/blueprints/cachet
+    metadata:
+      description: An open source status page system for everyone.
+      homepage_url: https://unfurl.cloud/onecommons/blueprints/cachet
+    default_branch: main
+  git://unfurl.cloud/onecommons/blueprints/discourse.git:
+    name: Discourse
+    path: onecommons/blueprints/discourse
+    protocols:
+    - https
+    - ssh
+    project_url: https://unfurl.cloud/onecommons/blueprints/discourse
+    metadata:
+      description: Discourse is the 100% open source discussion platform built for the next decade of
+        the internet. Use it as a mailing list, discussion forum, long-form chat room, and more!
+      homepage_url: https://unfurl.cloud/onecommons/blueprints/discourse
+    default_branch: main
+  git://unfurl.cloud/onecommons/blueprints/nextcloud.git:
+    name: Nextcloud
+    path: onecommons/blueprints/nextcloud
+    protocols:
+    - https
+    - ssh
+    project_url: https://unfurl.cloud/onecommons/blueprints/nextcloud
+    metadata:
+      description: A safe home for all your data. Access & share your files, calendars, contacts, mail
+        & more from any device, on your terms.
+      homepage_url: https://unfurl.cloud/onecommons/blueprints/nextcloud
+    default_branch: main
+artifacts:
+  git://unfurl.cloud/onecommons/blueprints/cachet.git#:ensemble-template.yaml%23spec/service_template:
+    type:
+      cloudmap.artifacts.tosca.ServiceTemplate:
+        version: '0.1'
+    instantiates:
+      the_app:
+        CachetApp@unfurl.cloud/onecommons/blueprints/cachet:
+    dependencies:
+      PostgresDB:
+        PostgresDB@unfurl.cloud/onecommons/std:generic_types:
+    metadata:
+      title: Cachet
+      version: '0.1'
+      description: An open source status page system for everyone.
+      thumbnail_url: https://unfurl.cloud/onecommons/blueprints/cachet/-/avatar
+  git://unfurl.cloud/onecommons/blueprints/discourse.git#:ensemble-template.yaml%23spec/service_template:
+    type:
+      cloudmap.artifacts.tosca.ServiceTemplate:
+        version: '0.1'
+    instantiates:
+      the_app:
+        DiscourseApp@unfurl.cloud/onecommons/blueprints/discourse:
+    dependencies:
+      PostgresDB:
+        PostgresDB@unfurl.cloud/onecommons/std:generic_types:
+      Redis:
+        Redis@unfurl.cloud/onecommons/std:generic_types:
+    metadata:
+      title: Discourse
+      version: '0.1'
+      description: Discourse is the 100% open source discussion platform built for the next decade of
+        the Internet. Use it as a mailing list, discussion forum, long-form chat room, and more!
+      thumbnail_url: https://unfurl.cloud/uploads/-/system/project/avatar/34/discourse.png
+  git://unfurl.cloud/onecommons/blueprints/nextcloud.git#:ensemble-template.yaml%23spec/service_template:
+    type:
+      cloudmap.artifacts.tosca.ServiceTemplate:
+        version: 0.1
+    instantiates:
+      the_app:
+        Nextcloud@unfurl.cloud/onecommons/blueprints/nextcloud:
+    metadata:
+      title: Nextcloud
+      version: 0.1
+      description: A safe home for all your data. Access & share your files, calendars, contacts, mail
+        & more from any device, on your terms.
+      thumbnail_url: https://unfurl.cloud/uploads/-/system/project/avatar/111/avatar.png
+types:
+  CachetApp@unfurl.cloud/onecommons/blueprints/cachet:
+    name: CachetApp@unfurl.cloud/onecommons/blueprints/cachet
+    kind: component
+    extends:
+    - CachetApp@unfurl.cloud/onecommons/blueprints/cachet
+    - unfurl.nodes.WebApp@unfurl.cloud/onecommons/std:generic_types
+    - WebApp@unfurl.cloud/onecommons/std:generic_types
+    - _ContainerAppBase@unfurl.cloud/onecommons/std:generic_types
+    - App@unfurl.cloud/onecommons/std:generic_types
+    - tosca.nodes.Root
+    - tosca.capabilities.Node
+    - tosca.capabilities.Root
+    metadata:
+      title: CachetApp
+  DiscourseApp@unfurl.cloud/onecommons/blueprints/discourse:
+    name: DiscourseApp@unfurl.cloud/onecommons/blueprints/discourse
+    kind: component
+    extends:
+    - DiscourseApp@unfurl.cloud/onecommons/blueprints/discourse
+    - unfurl.nodes.WebApp@unfurl.cloud/onecommons/std:generic_types
+    - WebApp@unfurl.cloud/onecommons/std:generic_types
+    - _ContainerAppBase@unfurl.cloud/onecommons/std:generic_types
+    - App@unfurl.cloud/onecommons/std:generic_types
+    - tosca.nodes.Root
+    - tosca.capabilities.Node
+    - tosca.capabilities.Root
+    metadata:
+      title: DiscourseApp
+  Nextcloud@unfurl.cloud/onecommons/blueprints/nextcloud:
+    name: Nextcloud@unfurl.cloud/onecommons/blueprints/nextcloud
+    kind: component
+    extends:
+    - Nextcloud@unfurl.cloud/onecommons/blueprints/nextcloud
+    - unfurl.nodes.WebApp@unfurl.cloud/onecommons/std:generic_types
+    - WebApp@unfurl.cloud/onecommons/std:generic_types
+    - _ContainerAppBase@unfurl.cloud/onecommons/std:generic_types
+    - App@unfurl.cloud/onecommons/std:generic_types
+    - tosca.nodes.Root
+    - tosca.capabilities.Node
+    - tosca.capabilities.Root
+    metadata:
+      title: Nextcloud

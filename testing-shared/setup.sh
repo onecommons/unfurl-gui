@@ -24,3 +24,6 @@ fi
 default_oc_url=https://unfurl.cloud
 # git remote add origin ${OC_URL:-$default_oc_url}/jest/dashboard
 cd $back
+
+# as in unfurl-init-setup.sh: the server's own cloudmap
+cp "${UFSV_CLOUDMAP:-testing-shared/fixtures/cloudmap.yaml}" "$UNFURL_SERVER_CWD/cloudmap.yaml"

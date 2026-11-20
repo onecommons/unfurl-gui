@@ -10,6 +10,10 @@ unfurl_cmd=${UNFURL_CMD:-unfurl}
 
 $unfurl_cmd init $UNFURL_SERVER_CWD
 
+# the server's own cloudmap: with no upstream cloudmap server configured, the
+# GUI's /cloudmap reads name no project and are answered from this file
+cp "${UFSV_CLOUDMAP:-testing-shared/fixtures/cloudmap.yaml}" "$UNFURL_SERVER_CWD/cloudmap.yaml"
+
 if [ -n "$UFSV_LOCAL" ]
 then
   # $UNFURL_SERVER_CWD-relative: cwd here is the checkout, not the project, so
