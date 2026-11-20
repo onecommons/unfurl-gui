@@ -280,82 +280,91 @@ Cypress.Commands.add('recreateDeployment', options => {
 
           createDependencyQs = createDependencyQs.join(', ')
 
-          let dependencyCreate = $document.querySelector(createDependencyQs)
-          if(!dependencyCreate) {
-            cy.log(`Couldn't find create for ${template.name}.${dependency.name}, using '${createDependencyQs}' pretending hidden`)
-            recreateTemplate(match, HIDDEN)
-            continue
-          }
-          if(
-            dependencyCreate &&
-            !dependencyCreate.offsetParent &&
-            $document.querySelector(`[data-testid=tab-extras-${template.name}]`)
-          ) {
-            cy.get(`[data-testid=tab-extras-${template.name}]`)
-              .each(el => el.click())
-            // .click() // this is even worse
-          }
+          // the tab clicks above are only queued: checking as this loop runs sees
+          // the DOM from before them, without a hidden template's requirements
+          cy.document().then($doc => {
+            let dependencyCreate = $doc.querySelector(createDependencyQs)
+            if(!dependencyCreate) {
+              cy.log(`Couldn't find create for ${template.name}.${dependency.name}, using '${createDependencyQs}' pretending hidden`)
+              recreateTemplate(match, HIDDEN)
+              return
+            }
+            if(
+              dependencyCreate &&
+              !dependencyCreate.offsetParent &&
+              $doc.querySelector(`[data-testid=tab-extras-${template.name}]`)
+            ) {
+              cy.get(`[data-testid=tab-extras-${template.name}]`)
+                .each(el => el.click())
+              // .click() // this is even worse
+            }
 
-          // todo: use test id instead of prev
-          cy.get(createDependencyQs)
-            .prev()
-            .invoke('attr', 'disabled')
-            .then((disabled) => {
-              // if button is enabled, and the env is provided, connects it
-              if (!disabled) {
-                cy.get(createDependencyQs)
-                  .prev()
-                  .click()
+            // todo: use test id instead of prev
+            cy.get(createDependencyQs)
+              .prev()
+              .invoke('attr', 'disabled')
+              .then((disabled) => {
+                // Connect where the fixture connected. A recording that created
+                // its DNS zone or mail server instead still connects to the ones
+                // the environment helpers set up; anything else it created, such
+                // as a WebApp a cloudmap service could fill, is created again.
+                const fixtureConnected = match.name.startsWith('__')
+                const environmentProvided = ['dns', 'mail'].includes(dependency.name)
+                if (!disabled && (fixtureConnected || environmentProvided)) {
+                  cy.get(createDependencyQs)
+                    .prev()
+                    .click()
 
-                // Connect to the resource the fixture recorded, so this asserts
-                // *what* was connected and not merely that something was. Which
-                // DNS provider the environment offers is configurable (see
-                // AWS_DNS_ZONE in cypress/plugins/index.js), so fall back to
-                // first-match rather than failing when it differs.
-                const recorded = match?.name?.replace(/^__/, '')
-                cy.get(`[data-testid^="resource-selection-"]`).then($candidates => {
-                  const exact = recorded
-                    ? $candidates.filter(`[data-testid="resource-selection-${recorded}"]`)
-                    : $candidates.filter(() => false)
-                  if(!exact.length && recorded) {
-                    // cy.task, not cy.log: a headless run never shows cy.log, and
-                    // a silent fallback is how this assertion stops meaning what
-                    // it looks like it means.
-                    cy.task('log', `[connect] no resource-selection-${recorded}; connecting to the first offered`, {log: false})
+                  // Connect to the resource the fixture recorded, so this asserts
+                  // *what* was connected and not merely that something was. Which
+                  // DNS provider the environment offers is configurable (see
+                  // AWS_DNS_ZONE in cypress/plugins/index.js), so fall back to
+                  // first-match rather than failing when it differs.
+                  const recorded = match?.name?.replace(/^__/, '')
+                  cy.get(`[data-testid^="resource-selection-"]`).then($candidates => {
+                    const exact = recorded
+                      ? $candidates.filter(`[data-testid="resource-selection-${recorded}"]`)
+                      : $candidates.filter(() => false)
+                    if(!exact.length && recorded) {
+                      // cy.task, not cy.log: a headless run never shows cy.log, and
+                      // a silent fallback is how this assertion stops meaning what
+                      // it looks like it means.
+                      cy.task('log', `[connect] no resource-selection-${recorded}; connecting to the first offered`, {log: false})
+                    }
+                    const fallback = USE_UNFURL_DNS
+                      ? $candidates
+                      : $candidates.not(`[data-testid="resource-selection-dns-zone"]`)
+                    cy.wrap((exact.length ? exact : fallback).first()).click()
+                  })
+
+                  cy.contains('button', 'Next').click()
+                } else {
+                  cy.get(createDependencyQs).click()
+
+                  // cy.get(`[data-testid="resource-selection-${match.type}"]`).click()
+                  // cy.get('[data-testid="create-resource-template-title"]')
+                  //   .invoke('val', '')
+                  //   .type(match.title)
+                  // cy.wait(500)
+                  // TODO try to make cypress less flakey without this
+                  const t = match.type.split('@').shift()
+                  const selectionVariants = [
+                    t,
+                    t.split('.').pop(),
+                  ].map(v => `[data-testid="resource-selection-${v}"]`)
+                  .join(', ')
+                  cy.get(selectionVariants).click()
+                  cy.wait(500)
+                  cy.get('[data-testid="create-resource-template-title"]')
+                    .invoke('val', '')
+                    .type(match.title)
+                  cy.contains('button', 'Next').click()
+                  if (!$document.querySelector(`[data-testid="card-${match.name}"]`)) {
+                    recreateTemplate(match)
                   }
-                  const fallback = USE_UNFURL_DNS
-                    ? $candidates
-                    : $candidates.not(`[data-testid="resource-selection-dns-zone"]`)
-                  cy.wrap((exact.length ? exact : fallback).first()).click()
-                })
-
-                cy.contains('button', 'Next').click()
-              } else {
-                cy.get(createDependencyQs).click()
-
-                // cy.get(`[data-testid="resource-selection-${match.type}"]`).click()
-                // cy.get('[data-testid="create-resource-template-title"]')
-                //   .invoke('val', '')
-                //   .type(match.title)
-                // cy.wait(500)
-                // TODO try to make cypress less flakey without this
-                const t = match.type.split('@').shift()
-                const selectionVariants = [
-                  t,
-                  t.split('.').pop(),
-                ].map(v => `[data-testid="resource-selection-${v}"]`)
-                .join(', ')
-                cy.get(selectionVariants).click()
-                cy.wait(500)
-                cy.get('[data-testid="create-resource-template-title"]')
-                  .invoke('val', '')
-                  .type(match.title)
-                cy.contains('button', 'Next').click()
-                if (!$document.querySelector(`[data-testid="card-${match.name}"]`)) {
-                  recreateTemplate(match)
                 }
-              }
-            })
+              })
+          })
         }
       })
     }
