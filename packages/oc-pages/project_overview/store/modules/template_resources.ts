@@ -297,8 +297,9 @@ const actions = {
                         name = `${name}-${dateSuffix()}`
                     }
 
+                    // deep: normalizing writes into its dependencies, which are the store's
                     matchedNested = {
-                        ...matchedNested,
+                        ...cloneDeep(matchedNested),
                         _unmangled: nameUnmangled,
                         name,
                         metadata: {created_by: 'unfurl-gui'}
