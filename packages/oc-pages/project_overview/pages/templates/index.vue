@@ -5,6 +5,7 @@ import { mapState, mapGetters, mapActions, mapMutations } from 'vuex';
 import { FLASH_TYPES } from 'oc_vue_shared/client_utils/oc-flash';
 import { projectPathToHomeRoute } from 'oc_vue_shared/client_utils/dashboard';
 import _ from 'lodash'
+import type {LocationQueryRaw} from '@gitlab/vue-router-vue3'
 import { __ } from '~/locale';
 import OcCard from '../../components/shared/oc_card.vue';
 import OcList from '../../components/shared/oc_list.vue';
@@ -673,6 +674,9 @@ export default defineComponent({
 
           const query = {...this.$route.query}
           delete query.ts
+          // by name: a location carrying $route.path resolves to that path decoded,
+          // so a dashboard such as user/dashboard spans segments no route matches
+          const hrefWith = (q: LocationQueryRaw) => this.$router.resolve({name: this.$route.name!, params: this.$route.params, query: q}).href
 
           if(this.commitBranch != this.defaultEditBranch) {
             query.branch = this.commitBranch
@@ -689,11 +693,11 @@ export default defineComponent({
                 `application-blueprint-project-path:${projectPath}`,
                 'unfurl-gui-mr'
               ]
-              const dest = window.location.origin + this.$router.resolve({...this.$route, query}).href
+              const dest = window.location.origin + hrefWith(query)
               const description = [
                   `[Edit Deployment Draft 🖊](${dest})`,
                   '\n',
-                  `Your Deployment Template will be available as [${this.$route.params.slug}](${window.location.origin}${this.$router.resolve({...this.$route, query: {...query, branch: undefined}}).href}) when it's been merged.`
+                  `Your Deployment Template will be available as [${this.$route.params.slug}](${window.location.origin}${hrefWith({...query, branch: undefined})}) when it's been merged.`
               ].join('\n')
 
               try {
@@ -724,7 +728,7 @@ export default defineComponent({
           }
 
           if(redirect) {
-            window.location.href = this.$router.resolve({...this.$route, query}).href
+            window.location.href = hrefWith(query)
           }
           //window.location.href = `/${this.project.globalVars.projectPath}#${slugify(this.$route.query.fn)}`
         } else {
