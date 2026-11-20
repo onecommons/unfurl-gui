@@ -43,7 +43,8 @@ async function login(gitlabURL, gitlabUsername, gitlabPassword, impersonate, for
   }
 
   let impersonateUser
-  if(result && (impersonateUser = impersonate || process.env.OC_IMPERSONATE)) {
+  // false: stay the user who logged in, whatever OC_IMPERSONATE says
+  if(result && impersonate !== false && (impersonateUser = impersonate || process.env.OC_IMPERSONATE)) {
     const adminUserPage = `${process.env.UNFURL_CLOUD_SERVER || process.env.OC_URL}/admin/users/${impersonateUser}`
     const authenticity_token = extractCsrf((await axios.get(adminUserPage)).data)
 

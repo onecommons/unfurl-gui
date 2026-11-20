@@ -7,7 +7,12 @@ const login = require('./shared/login.js')
 
 async function addProjectMember(o) {
   const {username, project, accessLevel} = o
-  await login()
+  // as the given user, e.g. the project's owner, rather than the admin;
+  // impersonating takes the admin
+  const asUser = o['login-username']
+  if(!(await login(undefined, asUser, o['login-password'], asUser? false: undefined))) {
+    throw new Error(`Could not log in as ${asUser || process.env.OC_USERNAME}`)
+  }
 
 
   const matchingUsers = (await axios.get(`${process.env.UNFURL_CLOUD_SERVER || process.env.OC_URL}/-/autocomplete/users.json?search=${username}`)).data
@@ -15,7 +20,16 @@ async function addProjectMember(o) {
   const user_id = `${matchingUsers.find(u => u.username == username).id}` // ffs gitlab
 
   const url = `${process.env.UNFURL_CLOUD_SERVER || process.env.OC_URL}/${project}/-/project_members`
-  const page = (await axios.get(url)).data
+  // a dashboard made by signing up is imported in a worker after create-user
+  // returns, and until then its pages are not found
+  let membersPage
+  for(let attempt = 0; attempt < 30; attempt++) {
+    membersPage = await axios.get(url)
+    if(membersPage.status < 400) break
+    await new Promise(resolve => setTimeout(resolve, 2000))
+  }
+  if(membersPage.status >= 400) throw new Error(`${url} answered ${membersPage.status}`)
+  const page = membersPage.data
   const authenticity_token = extractCsrf(page)
 
 
@@ -61,6 +75,7 @@ async function tryMain() {
     await main()
   } catch(e) {
     console.error(e.message)
+    process.exit(1)
   }
 }
 

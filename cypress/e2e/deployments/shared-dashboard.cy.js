@@ -6,6 +6,24 @@ const BASE_TIMEOUT = Cypress.env('BASE_TIMEOUT')
 const GCP_DNS_ZONE = Cypress.env('GCP_DNS_ZONE')
 const INTEGRATION_TEST_ARGS = Cypress.env('INTEGRATION_TEST_ARGS')
 const DASHBOARD_DEST = Cypress.env('DASHBOARD_DEST')
+const DRYRUN = Cypress.env('DRYRUN')
+const OC_URL = Cypress.env('OC_URL')
+const GENERATED_PASSWORD = Cypress.env('GENERATED_PASSWORD')
+// With admin credentials each user is impersonated; without them (Unfurl
+// Cloud, whose dashboards only signing up creates) each signs up with the
+// run's password and logs in as themself.
+const ADMIN = Cypress.env('OC_USERNAME') && Cypress.env('OC_PASSWORD')
+
+function loginAs(username) {
+  if(ADMIN) cy.login(Cypress.env('OC_USERNAME'), Cypress.env('OC_PASSWORD'), username)
+  else cy.login(username, GENERATED_PASSWORD)
+}
+
+// the dashboard's owner adds the member when there is no admin to
+function addMember(username, owner) {
+  const asOwner = ADMIN? '': ` --login-username ${owner} --login-password ${GENERATED_PASSWORD}`
+  cy.execLoud(`./scripts/src/add-project-member.js --username ${username} --project ${owner}/dashboard --accessLevel 30${asOwner}`)
+}
 
 describe('Shared dashboard test', () => {
   const baseTitle = 'shared-dashboard-env'
@@ -38,20 +56,17 @@ describe('Shared dashboard test', () => {
   it('Can create a draft from another user', () => {
     const usernameA = `shared-dashboard-user-${suffix}A`
     const usernameB = `shared-dashboard-user-${suffix}B`
-    if(INTEGRATION_TEST_ARGS.dashboardRepo) {
-      cy.execLoud(`yarn create-user --username ${usernameA} --dashboard ${INTEGRATION_TEST_ARGS.dashboardRepo}`)
-      cy.execLoud(`yarn create-user --username ${usernameB} --dashboard ${INTEGRATION_TEST_ARGS.dashboardRepo}`)
-    } else {
-      cy.execLoud(`yarn create-user --username ${usernameA}`)
-      cy.execLoud(`yarn create-user --username ${usernameB}`)
-    }
-    cy.execLoud(`./scripts/src/add-project-member.js --username ${usernameB} --project ${USERNAME}/dashboard --accessLevel 30`)
-    cy.execLoud(`./scripts/src/add-project-member.js --username ${usernameB} --project ${usernameA}/dashboard --accessLevel 30`)
+    const password = ADMIN? '': ` --password ${GENERATED_PASSWORD}`
+    const dashboard = INTEGRATION_TEST_ARGS.dashboardRepo? ` --dashboard ${INTEGRATION_TEST_ARGS.dashboardRepo}`: ''
+    cy.execLoud(`yarn create-user --username ${usernameA}${password}${dashboard}`)
+    cy.execLoud(`yarn create-user --username ${usernameB}${password}${dashboard}`)
+    addMember(usernameB, USERNAME)
+    addMember(usernameB, usernameA)
 
     // usernameB is now a member of multiple other users' dashboards
 
     cy.logout()
-    cy.login(Cypress.env('OC_USERNAME'), Cypress.env('OC_PASSWORD'), usernameB)
+    loginAs(usernameB)
     cy.recreateDeployment({
       fixture: FIXTURE,
       env: environmentName,
@@ -59,40 +74,35 @@ describe('Shared dashboard test', () => {
       shouldSave: true,
     })
 
+    // back to the owner, whose dashboard the hooks before the next test write to
+    cy.logout()
+    loginAs(USERNAME)
   })
 
   it('Can deploy the draft', () => {
-
-    // cy.logout()    // gitlab is a piece of work
-    // cy.clearCookies() // doesn't work?
-    // cy.clearAllCookies() // not until cypress 12
-
-    cy.getCookies().then(cookies => {
-      cookies.forEach(cookie => cy.clearCookie(cookie.name, {domain: cookie.domain}))
-    })
-
-    cy.getCookies().should('be.empty') // doesn't work?
-    cy.visit('/users/sign_in')
-
-    cy.login(Cypress.env('OC_USERNAME'), Cypress.env('OC_PASSWORD'), USERNAME)
-    cy.contains('Merge Request').click()
-    cy.contains('[Draft]').click()
-    cy.get('[data-testid="removeWipButton"]').click()
+    cy.visit(`${OC_URL}/${USERNAME}/dashboard/-/merge_requests`)
+    cy.contains('a', '[Draft]').click()
+    cy.get('[data-testid="mark-as-ready-button"]').click()
     cy.wait(BASE_TIMEOUT / 2)
     cy.get('[data-testid="merge-button"]').click()
-    cy.contains('[data-qa-selector="mr_widget_content"]', 'Merged').should('exist')
+    cy.contains('[data-testid="mr-widget-content"]', 'Merged').should('exist')
     cy.wait(BASE_TIMEOUT) // this is stupidly slow for some reason
-    cy.get('[data-qa-selector="description_content"]').within(() => {
+    cy.get('[data-testid="description-content"]').within(() => {
       cy.contains('a', slugify(deploymentTitle)).click()
     })
     cy.wait(BASE_TIMEOUT / 2)
-    cy.get('[data-testid="deploy-button"]').should('be.disabled')
-    cy.get('[data-testid="tab-inputs-self-hosted-postgresdb"]').click()
-    cy.contains('button', 'Generate').click()
-
-    cy.wait(BASE_TIMEOUT / 2)
-
-    cy.get('[data-testid="deploy-button"]').click()
+    // the merged deployment is exported cold
+    cy.get('[data-testid="deploy-button"]', {timeout: BASE_TIMEOUT * 4}).should('not.be.disabled')
+    if(DRYRUN) {
+      // as recreateDeployment does
+      cy.get('[data-testid="deploy-options"] [data-testid="base-dropdown-toggle"]').click()
+      cy.get('[data-testid="toggle-dry-run"]').check({force: true})
+      // closed first: a click while it is open only closes it
+      cy.get('body').type('{esc}')
+    }
+    cy.get('[data-testid="deploy-button"]:not([disabled])').click()
+    // what deploy() does before anything else, so a lost click fails here
+    cy.contains('Starting deployment').should('exist')
     cy.wait(BASE_TIMEOUT / 2)
 
     cy.contains('a', 'Console').should('exist')
