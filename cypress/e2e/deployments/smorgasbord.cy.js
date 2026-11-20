@@ -190,12 +190,13 @@ describe('Smorgasbord blueprint test', () => {
 
       cy.get('[data-testid="save-draft-btn"]').click()
 
-      // Saving navigates with window.location.href. Assert the durable outcome
-      // (we landed on the draft route) rather than the flash: the flash is
-      // transient -- main.vue deletes sessionStorage.oc_flash once it renders
-      // it -- and element queries yield null while cypress re-attaches after
-      // that navigation.
-      cy.url().should('include', 'deployment-drafts')
+      // Saving navigates with window.location.href. Not the flash, which
+      // main.vue deletes once rendered, and not the drafts route, which the
+      // editor is on before saving: a finished save drops `ts` from the URL.
+      // The reload makes the store the server's.
+      cy.url().should('not.include', 'ts=')
+      cy.reload()
+      cy.get('[data-testid="card-the_app"]').should('exist')
 
       cy.withStore().then(store => {
         const newState = JSON.parse(
@@ -209,24 +210,20 @@ describe('Smorgasbord blueprint test', () => {
         // expect(currentState.the_app.properties.find(p => p.name == 'text'))
         //   .to.deep.equal(newState.the_app.properties.find(p => p.name == 'text'))
 
-        // The two sensitive properties are excluded rather than compared. A
-        // draft save does not replace a generated secret with its
-        // {get_env: <VAR>} reference -- the literal stays in the store -- so
-        // comparing them asserts nothing about the round-trip and only
-        // restates the FIXME above. Measured identical on standalone and on a
-        // fork, so it is not migration-specific; what a *commit* (rather than
-        // a draft) writes is the open question, and is not this spec's.
-        const withoutSecrets = state => {
-          const copy = JSON.parse(JSON.stringify(state))
-          const props = copy.the_app?.properties || []
-          const pw = props.find(p => p.name == 'password')
-          if(pw) pw.value = '<excluded>'
-          const oiPw = props.find(p => p.name == 'object_inputs')
-          if(oiPw?.value?.password !== undefined) oiPw.value.password = '<excluded>'
-          return copy
+        // What was entered must come back. Passwords are skipped: the server
+        // stores a secret as a {get_env: <VAR>} reference. So are inputs left
+        // unset, which come back with their schema defaults.
+        const differences = (entered, reloaded, path = '') => {
+          if (entered === undefined || path.endsWith('.password') || entered?.name == 'password') return []
+          if (JSON.stringify(entered) === JSON.stringify(reloaded)) return []
+          if (entered && reloaded && typeof entered == 'object' && typeof reloaded == 'object') {
+            return Object.keys(entered).flatMap(k => differences(entered[k], reloaded[k], `${path}.${k}`))
+          }
+          return [`${path}: ${JSON.stringify(entered)} -> ${JSON.stringify(reloaded)}`]
         }
-
-        expect(withoutSecrets(currentState)).to.deep.equal(withoutSecrets(newState))
+        const changed = differences(currentState.the_app, newState.the_app, 'the_app')
+        // chai truncates an array in its message
+        if (changed.length) throw new Error(`saved and reloaded differ:\n${changed.join('\n')}`)
       })
     })
   })
