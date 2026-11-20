@@ -80,12 +80,10 @@ function validateGCPEnvironment(filePath=GOOGLE_APPLICATION_CREDENTIALS) {
 
 function authenticateGCP(filePath=GOOGLE_APPLICATION_CREDENTIALS, click=true) {
   cy.contains('button', 'Upload Service Account Key', {timeout: BASE_TIMEOUT * 2}).click()
-  cy.getInputOrTextarea('[type="file"]').attachFile({
-    encoding: 'utf-8',
-    filePath,
-    lastModified: new Date().getTime(),
-    force: true
-  })
+  // the file's bytes, not attachFile's: from Cypress 15 an explicit encoding
+  // yields the JSON as a string, which attachFile stringifies again
+  cy.fixture(filePath, null).as('gcpKey')
+  cy.getInputOrTextarea('[type="file"]').selectFile('@gcpKey', {force: true})
   // the zone list is a GlCollapsibleListbox now: 15.11's dropdown/* components,
   // which rendered the options as buttons, went with the cluster pages
   cy.get('[data-testid="gcp-zone-dropdown"] [data-testid="base-dropdown-toggle"]').click()
