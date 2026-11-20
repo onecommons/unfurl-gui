@@ -632,19 +632,29 @@ describeAwaitQueued('awaitQueuedWrite holds until the queued write commits', () 
         expect(getLastCommit(TEST_PROJECT, TEST_BRANCH).commit).toBe('commit-B')
     })
 
-    test('reports a batch that committed nothing rather than returning happily', async () => {
+    test('reports a write the server left uncommitted in a dirty working copy', async () => {
         setLastCommit(TEST_PROJECT, TEST_BRANCH, {commit: 'commit-A', queueid: 7, when: '2026-05-14T00:00:00.000Z'})
 
         axios.get.mockImplementation((url) => {
             if (url.includes('/repository/branches')) return Promise.resolve(mockBranchesResponse('commit-A'))
-            // a no-op batch answers 200 with the commit we sent; the queueid
-            // resolves immediately off the self-reference, so nothing here
-            // looks wrong except that the commit did not move
-            return Promise.resolve({data: {...mockExportResponse().data, latest_commit: 'commit-A'}})
+            // the batch answered 200 and the queueid resolved; only the
+            // export's -dirty says the write never reached a commit
+            return Promise.resolve({data: {...mockExportResponse().data, latest_commit: 'commit-A-dirty'}})
         })
 
         await expect(awaitQueuedWrite(TEST_PROJECT, TEST_BRANCH, {intervalMs: 0}))
             .rejects.toThrow('committed nothing')
+    })
+
+    test('resolves when a write changed nothing, so the commit did not move', async () => {
+        setLastCommit(TEST_PROJECT, TEST_BRANCH, {commit: 'commit-A', queueid: 7, when: '2026-05-14T00:00:00.000Z'})
+
+        axios.get.mockImplementation((url) => {
+            if (url.includes('/repository/branches')) return Promise.resolve(mockBranchesResponse('commit-A'))
+            return Promise.resolve({data: {...mockExportResponse().data, latest_commit: 'commit-A'}})
+        })
+
+        await expect(awaitQueuedWrite(TEST_PROJECT, TEST_BRANCH, {intervalMs: 0})).resolves.toBe('commit-A')
     })
 
     test('gives up at the deadline rather than waiting forever', async () => {

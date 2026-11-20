@@ -587,25 +587,17 @@ export async function awaitQueuedWrite(projectPath: string, branch?: string, {ti
             })
             const after = data?.latest_commit ?? null
             /*
-             * Waiting on the queueid is necessary but not sufficient. A batch
-             * that commits nothing answers 200 with the commit we sent, and the
-             * queueid resolves immediately, so the wait succeeds and reports
-             * nothing wrong -- from the queue's side the batch really did
-             * finish. The caller then pins a pipeline to a SHA that predates
-             * its own write. An unmoved commit is the only signal, so say so
-             * here rather than let it surface as a job that cannot find its
-             * deployment directory.
-             *
-             * Two causes, per unfurl-4a: the patch changed nothing on disk, or
-             * the server's working copy was already dirty on entry -- which it
-             * logs as "local repository at <path> was dirty, not committing or
-             * pushing" and then reports success anyway. The second is sticky:
-             * once dirty, every later write silently no-commits.
+             * Waiting on the queueid is necessary but not sufficient: a batch
+             * the server could not commit, because its working copy was
+             * already dirty, still answers 200 and resolves the queueid. The
+             * export says so by appending "-dirty" to latest_commit. A clean,
+             * unmoved commit is different -- the patch changed nothing, as
+             * when an unchanged draft is saved before deploying -- and the
+             * branch already holds everything written.
              */
-            if(after && before.commit && after == before.commit) {
+            if(after?.endsWith('-dirty')) {
                 throw new Error(
-                    `the server reported success but committed nothing (still ${after.slice(0, 8)}). ` +
-                    'Either the patch changed nothing, or the server\'s working copy was dirty -- ' +
+                    `the server's working copy has uncommitted changes, so it committed nothing (${after.slice(0, 8)}) -- ` +
                     'check its log for "was dirty, not committing or pushing".'
                 )
             }
