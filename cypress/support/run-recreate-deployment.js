@@ -22,6 +22,17 @@ const DASHBOARD_DEST = Cypress.env('DASHBOARD_DEST')
 const PRIMARY = 1
 const HIDDEN = 2
 
+// One native click on the element as it is now. An optional requirement's
+// row keeps re-rendering on the Extras tab, so cy's click, which waits for a
+// stable element, times out on it.
+function clickNow(selector, pick = el => el) {
+  cy.document({log: false}).then($doc => {
+    const el = $doc.querySelector(selector)
+    expect(el, selector).to.exist
+    pick(el).click()
+  })
+}
+
 // Polls for a selector that may never match -- a requirement can be hidden --
 // re-opening the tabs it can render under, which re-render as templates are
 // added: requirements, or for an optional one the lazy Extras tab
@@ -330,9 +341,7 @@ Cypress.Commands.add('recreateDeployment', options => {
                 const fixtureConnected = match.name.startsWith('__')
                 const environmentProvided = ['dns', 'mail'].includes(dependency.name)
                 if (!disabled && (fixtureConnected || environmentProvided)) {
-                  cy.get(createDependencyQs)
-                    .prev()
-                    .click()
+                  clickNow(createDependencyQs, el => el.previousElementSibling)
 
                   // Connect to the resource the fixture recorded, so this asserts
                   // *what* was connected and not merely that something was. Which
@@ -353,12 +362,15 @@ Cypress.Commands.add('recreateDeployment', options => {
                     const fallback = USE_UNFURL_DNS
                       ? $candidates
                       : $candidates.not(`[data-testid="resource-selection-dns-zone"]`)
-                    cy.wrap((exact.length ? exact : fallback).first()).click()
+                    // by testid, queried again: the dialog re-renders, detaching the
+                    // element found above
+                    const chosen = (exact.length ? exact : fallback).first().attr('data-testid')
+                    cy.get(`[data-testid="${chosen}"]`).click()
                   })
 
                   cy.contains('button', 'Next').click()
                 } else {
-                  cy.get(createDependencyQs).click()
+                  clickNow(createDependencyQs)
 
                   // cy.get(`[data-testid="resource-selection-${match.type}"]`).click()
                   // cy.get('[data-testid="create-resource-template-title"]')
