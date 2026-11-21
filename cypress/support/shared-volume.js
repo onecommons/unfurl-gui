@@ -1,6 +1,7 @@
 import {dashboardPath} from './dashboard-path'
 const DASHBOARD_DEST = Cypress.env('DASHBOARD_DEST')
 const BASE_TIMEOUT = Cypress.env('BASE_TIMEOUT')
+const DRYRUN = Cypress.env('DRYRUN')
 
 export function deploymentNames(...titles) {
   const descriminator =  Date.now().toString(36).slice(4) + Math.random().toString(36).slice(4)
@@ -29,7 +30,8 @@ export function deploySharedVolume1(dep, fixture, cardTestId) {
     cy.wait(BASE_TIMEOUT / 2)
   })
 
-  cy.undeploy(dep)
+  // teardown has no dry run: under DRYRUN its job would run for real
+  cy.undeploy(dep, {verify: !DRYRUN})
 }
 
 export function deploySharedVolume2(dep1, dep2, fixture, cardTestId) {
@@ -47,7 +49,8 @@ export function deploySharedVolume2(dep1, dep2, fixture, cardTestId) {
 
   cy.get(`[data-testid="${cardTestId}"]`).within(() => {
     cy.contains("button", "Shared").scrollIntoView().click()
-    cy.contains("button", "Stop sharing").click()
+    // the dropdown item can sit under the page footer, like the Share one above
+    cy.contains("button", "Stop sharing").click({force: true})
     cy.contains("button", "Share").should('exist')
   })
 
