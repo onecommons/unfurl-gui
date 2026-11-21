@@ -22,6 +22,10 @@ pushd $DASHBOARD_DEST
 # carry into the container. Rewrite `-w <dir>` so the container's cwd matches
 # the shell's, so relative path args (e.g. the deployment dir) resolve correctly.
 adjusted_cmd=$(echo "$cmd" | sed -E "s| -w [^ ]+| -w $(pwd)|")
-# Tee output to /tmp/dryrun-unfurl.log so it can be tailed live during the test.
-$adjusted_cmd $@ 2>&1 | tee /tmp/dryrun-unfurl.log
+# One log per run, named for the spec and deployment cypress passes in
+# RUN_UNFURL_LOG_NAME; /tmp/dryrun-unfurl.log points at the latest, to tail live.
+log_name=$(printf '%s' "${RUN_UNFURL_LOG_NAME:-run}" | tr -c 'A-Za-z0-9._-' '-')
+log_file="/tmp/dryrun-unfurl-${log_name}-$(date +%Y%m%dT%H%M%S).log"
+ln -sf "$log_file" /tmp/dryrun-unfurl.log
+$adjusted_cmd $@ 2>&1 | tee "$log_file"
 popd

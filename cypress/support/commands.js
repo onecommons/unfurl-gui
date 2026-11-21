@@ -93,11 +93,20 @@ function getInputOrTextarea(selector) {
   return cy.get(`input${selector}, textarea${selector}, ${selector} input`)
 }
 
+// The tail only: a trace-logged dry run can print tens of megabytes, and
+// cy.task hangs passing that to the terminal. run-unfurl.sh keeps the whole
+// output in /tmp/dryrun-unfurl-<spec>-<deployment>-<time>.log.
+const EXEC_LOG_TAIL = 200000
+const tail = text => text && text.length > EXEC_LOG_TAIL
+  ? `[... ${text.length - EXEC_LOG_TAIL} characters cut]\n${text.slice(-EXEC_LOG_TAIL)}`
+  : text
+
 function execLoud(...args) {
   return cy.exec(...args).then(async result => {
-    console.log(result)
-    cy.task('log', `[${args[0]}][stdout]\n${result.stdout}`)
-    cy.task('error', `[${args[0]}][stderr]\n${result.stderr}`)
+    // not the result itself: browser console output is forwarded to the terminal too
+    console.log(args[0], {exitCode: result.exitCode ?? result.code, stdout: result.stdout?.length, stderr: result.stderr?.length})
+    cy.task('log', `[${args[0]}][stdout]\n${tail(result.stdout)}`)
+    cy.task('error', `[${args[0]}][stderr]\n${tail(result.stderr)}`)
     return cy.wrap(result)
   })
 }

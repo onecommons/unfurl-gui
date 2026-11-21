@@ -23,16 +23,18 @@ const PRIMARY = 1
 const HIDDEN = 2
 
 // Polls for a selector that may never match -- a requirement can be hidden --
-// re-opening requirement tabs, which re-render as templates are added
+// re-opening the tabs it can render under, which re-render as templates are
+// added: requirements, or for an optional one the lazy Extras tab
 function findEventually(selector, timeout = 4000, interval = 250) {
-  function poll(deadline) {
+  const tabs = ['[data-testid^=tab-requirements-]', '[data-testid^=tab-extras-]']
+  function poll(deadline, attempt) {
     return cy.document({log: false}).then($doc => {
       if($doc.querySelector(selector) || Date.now() > deadline) return
-      $doc.querySelectorAll('[data-testid^=tab-requirements-]').forEach(el => el.click())
-      return cy.wait(interval, {log: false}).then(() => poll(deadline))
+      $doc.querySelectorAll(tabs[attempt % tabs.length]).forEach(el => el.click())
+      return cy.wait(interval, {log: false}).then(() => poll(deadline, attempt + 1))
     })
   }
-  return cy.wrap(null, {log: false}).then(() => poll(Date.now() + timeout))
+  return cy.wrap(null, {log: false}).then(() => poll(Date.now() + timeout, 0))
 }
 
 function pseudorandomPassword() {
@@ -241,6 +243,9 @@ Cypress.Commands.add('recreateDeployment', options => {
               if(!el) {
                 cy.log(`Could not find ${property.name} on ${template.name}`)
                 cy.log(`Used selector ${q}`)
+              } else if (inputType == 'enum') {
+                // a native <select>, for a property with valid_values
+                cy.get(q).select(String(value))
               } else if (inputType == 'boolean') {
                 cy.getInputOrTextarea(q).then($input => {
                   if($input.prop('checked') != !!value) {
@@ -441,7 +446,8 @@ Cypress.Commands.add('recreateDeployment', options => {
 
           cy.execLoud(`./testing-shared/run-unfurl.sh deploy --dryrun --use-environment ${deployment._environment} --approve --jobexitcode error ${deploymentDir}`, {
             timeout: BASE_TIMEOUT * 100,  // unfurl isn't known to hang, so we can wait a long time
-            failOnNonZeroExit: false // we'll fail later when we check the status - this is better for the log
+            failOnNonZeroExit: false, // we'll fail later when we check the status - this is better for the log
+            env: {RUN_UNFURL_LOG_NAME: `${Cypress.spec.name}-${deployment.name}`},
           })
         })
         // The deploy CLI writes lastJob to ensemble.yaml without committing.
@@ -449,6 +455,9 @@ Cypress.Commands.add('recreateDeployment', options => {
         // bypasses its cache for `-dirty`-suffixed latest_commit values, so a
         // plain reload picks up the post-deploy state without any cache POST.
         cy.reload()
+        // withStore waits for the environments; the deployment fills in after
+        cy.withStore()
+        cy.waitUntil(() => cy.window().then(win => !!win.$store.getters.getDeployment), {timeout: BASE_TIMEOUT * 2, interval: 500})
         cy.withStore((store) => {
           const deployment = store.getters.getDeployment
           expect(deployment.status).to.equal(1)
