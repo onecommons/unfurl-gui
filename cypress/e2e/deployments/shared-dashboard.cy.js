@@ -17,6 +17,9 @@ const ADMIN = Cypress.env('OC_USERNAME') && Cypress.env('OC_PASSWORD')
 function loginAs(username) {
   if(ADMIN) cy.login(Cypress.env('OC_USERNAME'), Cypress.env('OC_PASSWORD'), username)
   else cy.login(username, GENERATED_PASSWORD)
+  // signing in loads no page, and the support hooks take the csrf token and
+  // gon.home_project from the one that is loaded
+  cy.visit(`${OC_URL}/${username}/dashboard`)
 }
 
 // the dashboard's owner adds the member when there is no admin to
@@ -85,7 +88,8 @@ describe('Shared dashboard test', () => {
     cy.get('[data-testid="mark-as-ready-button"]').click()
     cy.wait(BASE_TIMEOUT / 2)
     cy.get('[data-testid="merge-button"]').click()
-    cy.contains('[data-testid="mr-widget-content"]', 'Merged').should('exist')
+    // the widget polls, and can take a while to report the merge
+    cy.contains('[data-testid="mr-widget-content"]', 'Merged', {timeout: BASE_TIMEOUT * 4}).should('exist')
     cy.wait(BASE_TIMEOUT) // this is stupidly slow for some reason
     cy.get('[data-testid="description-content"]').within(() => {
       cy.contains('a', slugify(deploymentTitle)).click()
