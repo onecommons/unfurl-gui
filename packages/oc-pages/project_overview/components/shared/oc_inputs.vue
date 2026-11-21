@@ -196,6 +196,10 @@ export default defineComponent({
         const testid = this.inputTestid([...namePath, name])
 
         if(currentValue.sensitive && !this.userCanEdit) return null
+        // user_settable but not for the GUI to show: its default is often a
+        // server-side expression the export drops, so the field would render
+        // empty and required and block deploy
+        if(currentValue.visibility == 'hidden') return null
 
         if(!currentValue.type) {
           currentValue.type = 'string'

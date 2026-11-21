@@ -25,3 +25,16 @@ it('reports each field by its own validity', async () => {
 
     expect(self.updateFieldValidation.mock.calls).toEqual([['first', 'error'], ['second', 'valid']])
 })
+
+// A hidden property is often required with a server-side default the export
+// drops; rendered, it would sit empty and fail validation, blocking deploy.
+it('leaves hidden properties out of the form', () => {
+    const self = {inputTestid: name => name.join('.'), userCanEdit: true}
+    const fields = OcInputs.methods.convertProperties.call(self, {
+        shown: {type: 'string'},
+        disk_size: {type: 'number', required: true, visibility: 'hidden'},
+    })
+
+    expect(fields.shown).toBeTruthy()
+    expect(fields.disk_size).toBeNull()
+})
