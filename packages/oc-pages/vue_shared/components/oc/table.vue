@@ -152,7 +152,10 @@ function* expandRows(fields: TableField[], children: Row[], _depth = 0, parent: 
 
       parentRow._span = span;
       for(const child of parentRow._children){
-        child._parent = parentRow;
+        // not enumerable: gl-table deep-compares old and new rows (looseEqual
+        // on its computedItems), and a back link makes that recurse forever
+        // when a reload rebuilds equal rows
+        Object.defineProperty(child, '_parent', {value: parentRow, enumerable: false, writable: true, configurable: true})
       }
 
       yield parentRow
