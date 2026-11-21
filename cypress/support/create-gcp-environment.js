@@ -46,15 +46,13 @@ function createGCPEnvironment({environmentName, shouldCreateExternalResource, sh
       authenticateGCP()
 
       validateGCPEnvironment()
+      // still on the environment's page, which the external resources need
+      environmentCreated = true
     }
-    environmentCreated = true
   })
 
   // create external resource
-  // The external-resource (DNS/mail) flow is GUI-only; standalone has no
-  // "Add External Resource" UI. Specs that only exercise the deployment form
-  // do not need it.
-  if (shouldCreateExternalResource && !STANDALONE_UNFURL) {
+  if (shouldCreateExternalResource) {
     cy.whenInstancesAbsent(environmentName, () => {
       environmentCreated || cy.visit(dashboardPath(`/-/environments/${environmentName}`))
       if(shouldCreateDNS) {

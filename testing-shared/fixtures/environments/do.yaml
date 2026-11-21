@@ -1,0 +1,16 @@
+environments:
+  do:
+    connections:
+      primary_provider:
+        # std's type, which is what the GUI creates and blueprints declare as their cloud
+        type: ConnectsTo.DigitalOceanEnvironment
+        properties:
+          # a dry run never calls DigitalOcean; set a real token in secrets or local config to deploy
+          DIGITALOCEAN_TOKEN: cypress-placeholder-not-a-secret
+          default_region: nyc3
+    repositories:
+      std:
+        url: https://unfurl.cloud/onecommons/std.git
+    imports:
+    - file: digitalocean/compute.yaml
+      repository: std

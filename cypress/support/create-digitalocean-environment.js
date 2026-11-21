@@ -11,6 +11,7 @@ const AWS_DNS_TYPE = Cypress.env('AWS_DNS_TYPE')
 const AWS_DEFAULT_REGION = Cypress.env('AWS_DEFAULT_REGION')
 const USERNAME = Cypress.env('OC_IMPERSONATE')
 const DASHBOARD_DEST = Cypress.env('DASHBOARD_DEST')
+const STANDALONE_UNFURL = Cypress.env('STANDALONE_UNFURL')
 
 const createEnvironmentButton = () => cy.contains('button', 'Create New Environment', {timeout: BASE_TIMEOUT * 2})
 const ENVIRONMENT_NAME_INPUT = '[data-testid="environment-name-input"]'
@@ -46,6 +47,21 @@ Cypress.Commands.add('createDigitalOceanEnvironment', (options) => {
   let environmentCreated
 
   cy.whenEnvironmentAbsent(environmentName, () => {
+    if(STANDALONE_UNFURL) {
+      // there is no environment-creation UI standalone; write the environment
+      // into the dashboard project directly, as createGCPEnvironment does
+      const UNFURL_TEST_TMPDIR = Cypress.env('UNFURL_TEST_TMPDIR')
+      cy.execLoud(`testing-shared/ufhome-add-environment.sh do "${UNFURL_TEST_TMPDIR}/ufsv" "${environmentName}"`)
+      cy.window().then(win => {
+        cy.request({
+          method: 'POST',
+          url: `/clear_project_file_cache?auth_project=${win.gon.home_project}`
+        })
+      })
+      cy.reload()
+      return
+    }
+
     cy.visit(dashboardPath(`/-/environments`))
     createEnvironmentButton().click()
     cy.digitalOceanCompleteEnvironmentDialog({environmentName})
