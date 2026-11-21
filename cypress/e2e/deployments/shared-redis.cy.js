@@ -1,8 +1,9 @@
 import {deploymentFixturePath} from '../../support/deployment-fixture'
+import {dashboardPath} from '../../support/dashboard-path'
 const FIXTURE = deploymentFixturePath('gcp__nextcloud__fullsh')
 const USERNAME = Cypress.env('OC_IMPERSONATE')
-const DASHBOARD_DEST = Cypress.env('DASHBOARD_DEST')
 const BASE_TIMEOUT = Cypress.env('BASE_TIMEOUT')
+const DRYRUN = Cypress.env('DRYRUN')
 
 function deploymentName(baseTitle) {
   return `Cy ${baseTitle} ${Date.now().toString(36).slice(4) + Math.random().toString().slice(-4)}`
@@ -29,7 +30,7 @@ describe('Shared redis', () => {
       skipTeardown: true
     })
 
-    cy.visit(`/${DASHBOARD_DEST}/-/deployments?show=running`)
+    cy.visit(dashboardPath(`/-/deployments?show=running`))
 
     cy.contains("a", dep1).click()
 
@@ -44,6 +45,7 @@ describe('Shared redis', () => {
       title: dep2
     })
 
-    cy.undeploy(dep1)
+    // teardown has no dry run: under DRYRUN its job would run for real
+    cy.undeploy(dep1, {sharedResource: 'Self-hosted Redis', verify: !DRYRUN})
   })
 })
