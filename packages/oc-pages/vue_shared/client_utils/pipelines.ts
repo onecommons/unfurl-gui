@@ -59,17 +59,13 @@ export async function triggerAtomicDeployment(projectPath: string, {ref, schedul
 }) {
     const _ref = ref || await getOrFetchDefaultBranch(encodeURIComponent(projectPath))
 
-    const members = (await axios.get(`/api/v4/projects/${encodeURIComponent(projectPath)}/members`))?.data || []
-    const bot_id = members.find((m: {name: string, id: number}) => m.name == 'UNFURL_PROJECT_TOKEN')?.id
-
-    if(!bot_id) throw new Error('Could not get bot ID of UNFURL_PROJECT_TOKEN for atomic deployment')
-
     return (await axios.post(
         `/${projectPath}/-/deployments/new`,
         {
             pipeline: {ref: _ref, variables_attributes: variables},
+            // no bot_id: the server runs the pipeline as the dashboard's
+            // UNFURL_PROJECT_TOKEN bot, which it looks up itself
             deployment: {
-                bot_id,
                 schedule,
                 project_dependencies: dependencies
             },

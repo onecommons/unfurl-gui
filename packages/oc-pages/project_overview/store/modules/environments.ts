@@ -373,7 +373,8 @@ const actions = {
             commit(
                 'createError',
                 {
-                    message: `Failed to trigger deployment (${(e as Error).message})`,
+                    // the server's reason, e.g. "no UNFURL_PROJECT_TOKEN bot", rather than the bare status
+                    message: `Failed to trigger deployment (${(e as {response?: {data?: {message?: string}}}).response?.data?.message || (e as Error).message})`,
                     context: {
                         projectPath: rootGetters.getHomeProjectPath,
                         variables: deployVariables,

@@ -101,22 +101,16 @@ describe('triggering pipelines', () => {
         expect(vars.DEPLOY_PATH.value).toBe('p')
     })
 
-    it('schedules an atomic deployment as the project bot', async () => {
-        axios.get.mockResolvedValue({data: [{name: 'someone', id: 1}, {name: 'UNFURL_PROJECT_TOKEN', id: 42}]})
+    it('schedules an atomic deployment without naming a bot', async () => {
         axios.post.mockResolvedValue({data: {ok: true}})
 
         await expect(triggerAtomicDeployment('org/dash', {variables: [{key: 'A'}], dependencies: {x: 1}})).resolves.toEqual({ok: true})
 
-        expect(axios.get).toHaveBeenCalledWith('/api/v4/projects/org%2Fdash/members')
+        expect(axios.get).not.toHaveBeenCalledWith('/api/v4/projects/org%2Fdash/members')
         expect(axios.post).toHaveBeenCalledWith('/org/dash/-/deployments/new', {
             pipeline: {ref: 'main', variables_attributes: [{key: 'A'}]},
-            deployment: {bot_id: 42, schedule: 'now', project_dependencies: {x: 1}},
+            deployment: {schedule: 'now', project_dependencies: {x: 1}},
         })
-    })
-
-    it('refuses an atomic deployment without the project bot', async () => {
-        axios.get.mockResolvedValue({data: []})
-        await expect(triggerAtomicDeployment('org/dash', {})).rejects.toThrow('Could not get bot ID')
     })
 })
 
