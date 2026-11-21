@@ -432,7 +432,6 @@ beforeEach(() => {
     if(UNFURL_CLOUDMAP_PATH) {
       win.sessionStorage['unfurl_gui:cloudmapRepo'] = UNFURL_CLOUDMAP_PATH
     }
-    win.sessionStorage['unfurl-trace'] = 't'
   })
 
 })
