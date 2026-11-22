@@ -167,10 +167,16 @@ export const receiveEnvironmentsSuccess = ({ commit }, environments) => {
   commit(types.RECEIVE_ENVIRONMENTS_SUCCESS, environments);
 };
 
-export const fetchEnvironments = ({ dispatch, state }) => {
+export const fetchEnvironments = ({ dispatch, state, rootGetters }) => {
+  // The fork renders the project id only on a page loaded at an environment's
+  // own url; reached by navigating within the dashboard there is none, and the
+  // request went to /projects/undefined/environments. The API takes the path.
+  const projectId = state.projectId || rootGetters?.getHomeProjectPath;
+  if (!projectId) return Promise.resolve();
+
   dispatch('requestEnvironments');
 
-  return Api.environments(state.projectId)
+  return Api.environments(projectId)
     .then((res) => {
       dispatch('receiveEnvironmentsSuccess', prepareEnvironments(res.data));
     })
