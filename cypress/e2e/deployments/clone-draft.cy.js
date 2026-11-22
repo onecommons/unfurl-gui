@@ -40,7 +40,9 @@ function shouldDeploy(deploymentTemplateTitle) {
     // cy.verifyDeployment({deployment, env, dnsZone, sub: subdomain, expectExisting, verificationRoutine}, options.verificationArgs || {})
 
     // teardown has no dry run: under DRYRUN its job would run for real
-    cy.undeploy(deploymentTemplateTitle, {verify: !DRYRUN})
+    // waited for even unverified: the next test edits this dashboard, and a
+    // save made while the teardown job commits to it is refused
+    cy.undeploy(deploymentTemplateTitle, {verify: !DRYRUN, waitForJob: true})
   })
 }
 

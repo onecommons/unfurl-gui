@@ -3,8 +3,11 @@ const DASHBOARD_DEST = Cypress.env('DASHBOARD_DEST')
 import slugify from '../../packages/oc-pages/vue_shared/slugify'
 import {dashboardPath} from './dashboard-path'
 function undeploy(deploymentTitle, _options) {
-  const {verify, sharedResource} = Object.assign({
+  const {verify, sharedResource, waitForJob} = Object.assign({
     verify: true,
+    // without verifying it, still let the teardown job finish: it commits to
+    // the dashboard, and a save made meanwhile is refused as a stale write
+    waitForJob: false,
     // title of a shared resource the deployment holds: teardown then warns
     // and asks for "Undeploy Anyway" instead of "Confirm"
     sharedResource: null,
@@ -20,6 +23,10 @@ function undeploy(deploymentTitle, _options) {
     cy.contains('button', 'Confirm').click()
   }
   cy.url({timeout: 20000}).should('include', slugify(deploymentTitle))
+
+  if(!verify && waitForJob) {
+    cy.withJob(job => cy.withCompletedJob(job, () => {}))
+  }
 
   if(verify) {
     cy.withJob(job => {
