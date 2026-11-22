@@ -83,17 +83,18 @@ const mutations = {
 // A deploy records its pipeline in the deploy path as it is triggered, and the
 // page it lands on lists the jobs straight away, often before GitLab has
 // created the pipeline's job. Ask again for a while rather than show a
-// deployment with no job until the page is reloaded.
+// deployment with no job until the page is reloaded. Counted per pipeline: one
+// whose retries are spent never got a job, and is reported as before.
 const PENDING_JOB_RETRIES = 10
 const PENDING_JOB_RETRY_MS = 3000
-let pendingJobRetries = 0
+const pendingJobRetries: Record<string, number> = {}
 let pendingJobTimer: ReturnType<typeof setTimeout> | null = null
 
 const actions = {
     populateDeploymentItems({getters, rootGetters, commit, dispatch}: ActionContext<State, any>, items: DashboardItem[]) {
         const dict: State['deploymentItems'] = {}
         const errors: Record<string, boolean> = {}
-        let jobPending = false
+        const pendingPipelineIds = new Set<string>()
         for(const item of items) {
             let itemKey
             try {
@@ -116,8 +117,9 @@ const actions = {
 
 
                     const newest: DeploymentItemContext['pipeline'] = _.last(context.deployPath?.pipelines)
-                    const newestPending = !!newest && !window.gon.unfurl_gui && !getters.jobByPipelineId(newest.id)
-                    if(newestPending) jobPending = true
+                    const newestPending = !!newest && !window.gon.unfurl_gui && !getters.jobByPipelineId(newest.id) &&
+                        (pendingJobRetries[newest.id] || 0) < PENDING_JOB_RETRIES
+                    if(newestPending) pendingPipelineIds.add(String(newest.id))
 
                     if((context.deployPath?.pipelines?.length || 0) > 0 && !pipeline) {
                         if(newestPending) {
@@ -160,10 +162,8 @@ const actions = {
         }
         commit('setDeploymentItems', dict)
 
-        if(!jobPending) {
-            pendingJobRetries = 0
-        } else if(!pendingJobTimer && pendingJobRetries < PENDING_JOB_RETRIES) {
-            pendingJobRetries++
+        if(pendingPipelineIds.size && !pendingJobTimer) {
+            for(const id of pendingPipelineIds) pendingJobRetries[id] = (pendingJobRetries[id] || 0) + 1
             pendingJobTimer = setTimeout(async () => {
                 pendingJobTimer = null
                 try {

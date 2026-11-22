@@ -192,6 +192,24 @@ describe('the deployment-info store', () => {
         }
     })
 
+    it('reports a pipeline whose job never appears once its retries are spent', async () => {
+        jest.useFakeTimers()
+        try {
+            const ctx = {...context({pipelines: [{id: 4}]}), dispatch: jest.fn()}
+            for(let attempt = 0; attempt < 10; attempt++) {
+                actions.populateDeploymentItems(ctx, items)
+                await jest.runOnlyPendingTimersAsync()
+            }
+            expect(ctx.commit).not.toHaveBeenCalledWith('createError', expect.anything(), expect.anything())
+
+            actions.populateDeploymentItems(ctx, items)
+            expect(ctx.commit).toHaveBeenCalledWith('createError', expect.objectContaining({message: expect.stringContaining('Active pipeline expected')}), {root: true})
+            expect(jest.getTimerCount()).toBe(0)
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
     it('indexes the jobs list by pipeline', async () => {
         graphqlClient.query.mockResolvedValue({data: {project: {pipelines: {nodes: [
             {id: 'gid://gitlab/Ci::Pipeline/5', jobs: {nodes: [{id: 'gid://gitlab/Ci::Build/50', status: 'RUNNING'}]}},
