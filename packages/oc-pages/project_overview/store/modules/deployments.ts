@@ -191,6 +191,27 @@ const actions = {
 
         const deploymentDir = getDeploymentDir(deployPathName, newDeploymentName)
 
+        // A new deployment is created with create_ensemble, which takes its
+        // environment and blueprint from deploymentParams -- set only by the
+        // blueprint editor. Without them the server writes its bare skeleton:
+        // no blueprint include, no deployment_blueprint, so the clone listed
+        // with no title and "__primary" as its application.
+        const dt = Object.values(deploymentObj.DeploymentTemplate)[0] as Json
+        const projectPath: string | undefined = dt?.projectPath
+        let projectUrl: string | null = null
+        if(projectPath?.startsWith('remote:')) {
+            projectUrl = projectPath.replace('remote:', '')
+        } else if(projectPath && !projectPath.startsWith('local:')) {
+            projectUrl = `${window.gon.gitlab_url || 'https://unfurl.cloud'}/${projectPath}.git`
+        }
+        commit('setDeploymentParams', {
+            environmentName: targetEnvironmentName,
+            projectUrl,
+            deployPath: deploymentDir,
+            deploymentName: newDeploymentName,
+            deploymentBlueprint: dt?.source,
+        }, {root: true})
+
         //commit('useBaseState', {}, {root: true})
         commit('setCommitMessage', `Clone into ${newDeploymentName}`)
         commit('setUpdateObjectProjectPath', rootGetters.getHomeProjectPath, {root:true})

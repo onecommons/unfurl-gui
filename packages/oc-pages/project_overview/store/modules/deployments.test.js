@@ -244,6 +244,27 @@ describe('cloning a deployment', () => {
         expect(ctx.dispatch).toHaveBeenCalledWith('createDeploymentPathPointer', expect.objectContaining({environment: 'staging', deploymentDir: 'environments/staging/my-copy'}))
     })
 
+    // create_ensemble takes these from deploymentParams, which only the
+    // blueprint editor set: without them the server wrote its bare skeleton,
+    // and the clone had no blueprint, no title and "__primary" as its app
+    it('creates the clone against its blueprint', async () => {
+        shareEnvironmentVariables.mockResolvedValue({transferredVariables: []})
+        const withBlueprint = source()
+        Object.assign(withBlueprint.DeploymentTemplate.app, {source: 'azure', projectPath: 'org/bp'})
+        window.gon = {gitlab_url: 'https://gitlab.example'}
+        const ctx = context({...deploymentsStore.state(), deployments: [withBlueprint]}, rootGetters)
+
+        await actions.cloneDeployment(ctx, {deployment: 'app', environment: 'prod', newDeploymentTitle: 'My Copy', targetEnvironment: {name: 'staging'}})
+
+        expect(committed(ctx, 'setDeploymentParams')).toEqual([{
+            environmentName: 'staging',
+            projectUrl: 'https://gitlab.example/org/bp.git',
+            deployPath: 'environments/staging/my-copy',
+            deploymentName: 'my-copy',
+            deploymentBlueprint: 'azure',
+        }])
+    })
+
     it('picks a fresh name when the title is taken or missing', async () => {
         shareEnvironmentVariables.mockResolvedValue({transferredVariables: []})
         const ctx = context({...deploymentsStore.state(), deployments: [source()]}, rootGetters)
