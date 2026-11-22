@@ -1,6 +1,6 @@
 <script lang="ts">
 import * as routes from '../router/constants'
-import { FLASH_TYPES } from 'oc_vue_shared/client_utils/oc-flash'
+import createFlash, { FLASH_TYPES } from 'oc_vue_shared/client_utils/oc-flash'
 import {mapActions, mapGetters, mapMutations} from 'vuex'
 import DashboardBreadcrumbs from '../components/dashboard-breadcrumbs.vue'
 import {GlFormInput, GlButton, GlIcon, GlTabs, GlModal, GlPopover} from '@gitlab/ui'
@@ -55,6 +55,7 @@ export default defineComponent({
     },
     computed: {
         ...mapGetters([
+            'recreatedEnvironments',
             'lookupEnvironment',
             'environmentLookupDiscoverable',
             'environmentResourceTypeDict',
@@ -358,6 +359,7 @@ export default defineComponent({
 
             this.savingProvider = false
             await this.freshState()
+            this.offerCredentialsIfRecreated()
         },
         // The base state the next save diffs against, rebuilt from what is
         // loaded. Sound only while that is authoritative -- freshState has just
@@ -379,6 +381,23 @@ export default defineComponent({
             await this.useProjectState({root})
             this.useBaseState(root)
         },
+        // GitLab had no record of this environment (deleted there, or a creation
+        // that failed halfway) and the save recreated it. Its provider list is
+        // back, but aws and gcp also kept their account in a row that went with
+        // the record, so send those to their credentials panel.
+        offerCredentialsIfRecreated() {
+            if(!this.recreatedEnvironments.includes(this.environmentName)) return
+            const panel = this.primaryProviderSetupPanel
+            createFlash({
+                message: panel
+                    ? `GitLab had no record of ${this.environmentName}, so it was recreated. Re-enter its ${panel.toUpperCase()} credentials.`
+                    : `GitLab had no record of ${this.environmentName}, so it was recreated.`,
+                type: FLASH_TYPES.WARNING,
+            })
+            if(panel) {
+                this.$router.push({...this.$route, query: {...this.$route.query, provider: panel, editProvider: null}})
+            }
+        },
         // Runs after deployment-resources has committed. It re-reads rather
         // than reloading the document, and rather than reseeding from
         // `this.environment`: that is the snapshot freshState took, so anything
@@ -394,6 +413,7 @@ export default defineComponent({
         async onSaveTemplate() {
             await this.ocFetchEnvironments({fullPath: this.getHomeProjectPath})
             await this.freshState()
+            this.offerCredentialsIfRecreated()
         },
         async onProviderSetupSaved(provider: string) {
             // the blueprint overview page a redirect returns to preselects the

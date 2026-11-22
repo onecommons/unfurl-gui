@@ -475,8 +475,9 @@ function decodeProviderString(s: string | null) {
     return s && decodeURIComponent((new URL(s)).pathname.slice(1)).split(',')
 }
 
-export async function declareAvailableProviders(projectPath: string, environmentName: string, providerTypes: string[]) {
-    if(window.gon.unfurl_gui) return
+// true when GitLab had no record of the environment and this created one
+export async function declareAvailableProviders(projectPath: string, environmentName: string, providerTypes: string[]): Promise<boolean> {
+    if(window.gon.unfurl_gui) return false
 
     const providers: (string | undefined)[] = _.uniqWith(providerTypes.map(lookupCloudProviderAlias), _.isEqual)
 
@@ -484,17 +485,20 @@ export async function declareAvailableProviders(projectPath: string, environment
         throw new Error(`Set up cloud providers: unknown provider types among ${JSON.stringify(providerTypes)}`)
     }
 
-    const environmentId = await gitlabEnvironmentId(projectPath, environmentName)
-    if (!_.isNumber(environmentId)) {
-        throw new Error(`Set up cloud providers: could not lookup environment ID for ${environmentName} in ${projectPath}`)
+    const external_url = encodeProviderString(providers as string[])
+    const environments = `/api/v4/projects/${encodeURIComponent(projectPath)}/environments`
+    // by name rather than from the cached list, which is one unrefreshed page
+    const environmentId = await lookupEnvironmentId(projectPath, environmentName)
+    if(environmentId == -1) {
+        // An unfurl environment can outlive its GitLab record -- deleted in
+        // GitLab, or a creation that failed halfway -- and then no provider
+        // change could ever be recorded. The record is only a name and this url.
+        await axios.post(environments, {name: environmentName, external_url})
+        return true
     }
 
-    await axios.put(
-        `/api/v4/projects/${encodeURIComponent(projectPath)}/environments/${environmentId}`,
-        {
-            external_url: encodeProviderString(providers as string[])
-        }
-    )
+    await axios.put(`${environments}/${environmentId}`, {external_url})
+    return false
 }
 
 class DashboardProviders {

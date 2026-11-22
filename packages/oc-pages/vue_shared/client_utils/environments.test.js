@@ -289,9 +289,9 @@ describe('declareAvailableProviders', () => {
         axios.get.mockResolvedValue({data: [{name: 'prod', id: 5}]})
         axios.put.mockResolvedValue({})
 
-        await envs.declareAvailableProviders('org/dash', 'prod', [
+        await expect(envs.declareAvailableProviders('org/dash', 'prod', [
             'unfurl.relationships.ConnectsTo.AWSAccount', 'unfurl.relationships.ConnectsTo.AWSAccount@x',
-        ])
+        ])).resolves.toBe(false)
 
         const [url, body] = axios.put.mock.calls[0]
         expect(url).toBe('/api/v4/projects/org%2Fdash/environments/5')
@@ -316,10 +316,16 @@ describe('declareAvailableProviders', () => {
             .rejects.toThrow('unknown provider types')
     })
 
-    it('refuses an environment it cannot find', async () => {
-        axios.get.mockResolvedValue({data: []})
-        await expect(envs.declareAvailableProviders('org/dash', 'prod', ['unfurl.relationships.ConnectsTo.AWSAccount']))
-            .rejects.toThrow('could not lookup environment ID for prod')
+    // an unfurl environment whose GitLab record is gone (root/dashboard's aws3)
+    it('creates the GitLab environment when there is none', async () => {
+        axios.get.mockResolvedValue({data: [{name: 'prod-2', id: 7}]})
+        axios.post.mockResolvedValue({})
+        await expect(envs.declareAvailableProviders('org/dash', 'prod', ['unfurl.relationships.ConnectsTo.AWSAccount'])).resolves.toBe(true)
+        expect(axios.put).not.toHaveBeenCalled()
+        const [url, body] = axios.post.mock.calls[0]
+        expect(url).toBe('/api/v4/projects/org%2Fdash/environments')
+        expect(body.name).toBe('prod')
+        expect(decodeURIComponent(new URL(body.external_url).pathname.slice(1))).toBe('unfurl.relationships.ConnectsTo.AWSAccount')
     })
 })
 

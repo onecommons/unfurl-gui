@@ -865,6 +865,7 @@ interface State {
     env: Record<string, unknown>
     isCommitting: boolean
     useBaseState: boolean
+    recreatedEnvironments: string[]
 }
 
 type Context = ActionContext<State, any>
@@ -884,12 +885,15 @@ const state = (): State => ({
     updateType: null,
     env: {},
     isCommitting: false,
-    useBaseState: false
+    useBaseState: false,
+    recreatedEnvironments: [],
 })
 
 const getters = {
     getPreparedMutations(state: State) { return state.preparedMutations },
     getAccumulator(state: State) { return state.accumulator },
+    // environments the last save found missing from GitLab and recreated
+    recreatedEnvironments(state: State) { return state.recreatedEnvironments },
     getPatches(state: State) { return state.patches },
     hasPreparedMutations(state: State) { return state.preparedMutations.length > state.effectiveFirstMutation },
     safeToNavigateAway(state: State, getters: {hasPreparedMutations: boolean}) { return !getters.hasPreparedMutations && !state.isCommitting},
@@ -1029,6 +1033,9 @@ const mutations = {
     },
     clientDisregardUncommitted(state: State) {
         state.effectiveFirstMutation = state.preparedMutations.length
+    },
+    setRecreatedEnvironments(state: State, names: string[]) {
+        state.recreatedEnvironments = names
     },
     setIsCommitting(state: State, isCommitting: boolean) {
         state.isCommitting = isCommitting
@@ -1182,9 +1189,11 @@ const actions = {
             }
 
             // TODO be more selective about which patches to run this on
+            const declared = patch
+                .filter(p => p.__typename == 'DeploymentEnvironment' && p.name != 'defaults' && p.connections?.primary_provider)
+            commit('setRecreatedEnvironments', [])
             sync = Promise.all(
-                patch
-                    .filter(p => p.__typename == 'DeploymentEnvironment' && p.name != 'defaults' && p.connections?.primary_provider)
+                declared
                     .map(p => declareAvailableProviders(
                         projectPath,
                         p.name,
@@ -1192,7 +1201,9 @@ const actions = {
                         [p.connections.primary_provider].concat((Object.values(p.connections) as Json[]).filter(conn => conn.name != 'primary_provider'))
                             .map((provider: Json) => provider.type)
                     ))
-            ).catch(e => {
+            ).then(recreated => {
+                commit('setRecreatedEnvironments', declared.filter((_p, i) => recreated[i]).map(p => p.name))
+            }).catch(e => {
                 // The write goes ahead regardless, so failing the save here
                 // would misreport it. Only the GitLab environment's provider
                 // record is missing.

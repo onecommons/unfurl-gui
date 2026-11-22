@@ -112,3 +112,20 @@ it('names the provider from the environment before its card type resolves', asyn
     wrapper.vm.environment = {primary_provider: {type: 'unfurl.relationships.ConnectsTo.AWSAccount@unfurl.cloud/onecommons/std'}}
     expect(wrapper.vm.cloudProviderDisplayName).toBe('Amazon Web Services')
 })
+
+describe('after a save that recreated the GitLab environment', () => {
+    it.each([['aws', 'aws'], ['digitalocean', null]])('for %s', (_provider, panel) => {
+        jest.spyOn(Environment.computed, 'primaryProviderSetupPanel').mockReturnValue(panel)
+        jest.spyOn(Environment.computed, 'recreatedEnvironments').mockReturnValue(['aws'])
+        const wrapper = mountEnvironment({isMobileLayout: false, userCanEdit: true})
+        wrapper.vm.offerCredentialsIfRecreated()
+        const push = wrapper.vm.$router.push
+        if(panel) {
+            // the account row went with the GitLab record: re-enter it
+            expect(push).toHaveBeenCalledWith(expect.objectContaining({query: {provider: 'aws', editProvider: null}}))
+        } else {
+            // nothing but the provider list was lost, and that is back
+            expect(push).not.toHaveBeenCalled()
+        }
+    })
+})

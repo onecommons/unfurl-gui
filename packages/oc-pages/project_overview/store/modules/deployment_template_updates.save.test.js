@@ -52,6 +52,13 @@ describe('saving an environment', () => {
         expect(ctx.commit).not.toHaveBeenCalledWith('createError', expect.anything(), expect.anything())
     })
 
+    it('remembers an environment GitLab had no record of', async () => {
+        declareAvailableProviders.mockResolvedValue(true)
+        const ctx = context()
+        await sendUpdateSubrequests(ctx)
+        expect(ctx.commit).toHaveBeenCalledWith('setRecreatedEnvironments', ['prod'])
+    })
+
     // the write has gone through by then, so the save must not fail with it
     it('reports a refused provider record without failing the save', async () => {
         declareAvailableProviders.mockRejectedValue(new Error('403 Forbidden'))
