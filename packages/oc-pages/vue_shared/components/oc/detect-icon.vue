@@ -124,7 +124,10 @@ export default defineComponent({
                 env = this.lookupEnvironment(this.env)
             }
             else env = this.env
-            return env?.primary_provider?._localTypeName || 'self-hosted'
+            // .type until the provider is normalized: it names the provider just
+            // as well, and without it the icon showed self-hosted first
+            const provider = env?.primary_provider
+            return provider?._localTypeName || provider?.type || 'self-hosted'
 
         },
         detectedIcon() {

@@ -104,7 +104,11 @@ export default defineComponent({
         },
         cloudProviderDisplayName() {
             // NOTE: hardcoded names
-            return cloudProviderFriendlyName(this.primaryProvider?._localTypeName) || __('Generic')
+            // The card's type resolves only after /types, seconds in; until then
+            // the export's own type names the provider, else "Self-Hosted" showed
+            const type = this.primaryProvider?._localTypeName || this.environment?.primary_provider?.type
+            if(!type && this.refreshing) return ''
+            return cloudProviderFriendlyName(type) || __('Generic')
         },
         cardsAreValid() {
             for(const card of this.getCardsStacked) {

@@ -105,3 +105,10 @@ it('disables adding an external resource while the page refreshes', async () => 
     await new Promise(resolve => setTimeout(resolve))
     expect(button().attributes('disabled')).toBeUndefined()
 })
+
+// the card's type resolves only after /types; "Self-Hosted" showed until then
+it('names the provider from the environment before its card type resolves', async () => {
+    const wrapper = mountEnvironment({isMobileLayout: false, userCanEdit: true})
+    wrapper.vm.environment = {primary_provider: {type: 'unfurl.relationships.ConnectsTo.AWSAccount@unfurl.cloud/onecommons/std'}}
+    expect(wrapper.vm.cloudProviderDisplayName).toBe('Amazon Web Services')
+})
