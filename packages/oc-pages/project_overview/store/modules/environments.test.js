@@ -176,6 +176,13 @@ describe('getters', () => {
         expect(g.allDeploymentPaths).toHaveLength(2)
     })
 
+    // deploymentPaths is not in the initial state: both threw before the first load
+    it('finds no deploy path before environments load', () => {
+        const g = gettersOf({...state(), deploymentPaths: undefined})
+        expect(g.lookupDeployPath('app', 'dev')).toBeUndefined()
+        expect(g.hasDeployPathKey('environments/dev/app')).toBe(false)
+    })
+
     it('reads variables, falling back to the shared scope', () => {
         const g = gettersOf(state())
         expect(g.lookupVariableByEnvironment('ONLY_PROD', {name: 'prod'})).toBe('p')

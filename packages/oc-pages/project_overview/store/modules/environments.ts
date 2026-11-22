@@ -965,7 +965,7 @@ const getters = {
         return function(deploymentName: string, environmentName: string): DeployPath | undefined {
             const re = (new RegExp(`(/|^)${deploymentName}$`))
 
-            const matchingSuffix = state.deploymentPaths!.filter(dp => re.test(dp.name))
+            const matchingSuffix = (state.deploymentPaths ?? []).filter(dp => re.test(dp.name))
             const prefix = `environments/${environmentName}`
 
             return matchingSuffix.find(dp => dp.name?.startsWith(prefix)) || matchingSuffix[0]
@@ -980,7 +980,7 @@ const getters = {
     },
     hasDeployPathKey(state: State) {
         return function(key: string) {
-            return state.deploymentPaths!.some(dp => dp.name == key)
+            return (state.deploymentPaths ?? []).some(dp => dp.name == key)
         }
     },
     lookupVariableByEnvironment(state: State) {
