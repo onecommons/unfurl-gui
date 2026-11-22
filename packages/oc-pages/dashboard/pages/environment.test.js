@@ -1,5 +1,5 @@
 import {shallowMount} from '@vue/test-utils'
-import {h} from 'vue'
+import {h, reactive} from 'vue'
 import Environment from './environment.vue'
 
 // @gitlab/ui ships untransformed esm that jest does not transpile out of
@@ -31,8 +31,10 @@ const DeploymentResources = {
 }
 const GlButton = {name: 'GlButton', props: ['disabled'], render() { return h('button', {disabled: this.disabled}, slot(this.$slots.default)) }}
 
-function mountEnvironment({isMobileLayout, userCanEdit, currentTab = 0}) {
+function mountEnvironment({isMobileLayout, userCanEdit, currentTab = 0, extraGetters = {}}) {
     const getters = {
+        isCommitting: false,
+        ...extraGetters,
         isMobileLayout,
         userCanEdit,
         getCardsStacked: [],
@@ -41,19 +43,24 @@ function mountEnvironment({isMobileLayout, userCanEdit, currentTab = 0}) {
         getHomeProjectPath: 'org/dash',
         providerTypesForEnvironment: () => [],
     }
+    // reactive, as the store's are: the page's computeds read through them
+    const live = reactive(getters)
     const $store = {
-        getters: new Proxy(getters, {has: () => true, get: (t, name) => name in t ? t[name] : () => null}),
+        getters: new Proxy(live, {has: () => true, get: (t, name) => name in t ? t[name] : () => null}),
         state: {},
         dispatch: jest.fn(),
         commit: jest.fn(),
     }
-    return shallowMount(Environment, {
+    const wrapper = shallowMount(Environment, {
         data: () => ({currentTab}),
         global: {
             mocks: {$store, $route: {params: {name: 'aws'}, query: {}}, $router: {push: jest.fn()}},
             stubs: {DeploymentResources, GlButton, OcPropertiesList: true},
         },
     })
+    // set through this: a write through the proxy above skips reactivity
+    wrapper.getters = live
+    return wrapper
 }
 
 function addButtons(wrapper, where) {
@@ -128,4 +135,25 @@ describe('after a save that recreated the GitLab environment', () => {
             expect(push).not.toHaveBeenCalled()
         }
     })
+})
+
+// A refresh clears prepared mutations and reseeds: started mid-commit it threw
+// "Cannot update projectPath while committing" and dropped what was just added
+it('waits for a save in flight before refreshing', async () => {
+    const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
+    Environment.methods.freshState.mockRestore()
+    const load = jest.spyOn(Environment.methods, 'loadFreshState').mockResolvedValue()
+    const wrapper = mountEnvironment({isMobileLayout: false, userCanEdit: true})
+    await pause(0)
+    load.mockClear() // created()'s own refresh
+
+    wrapper.getters.isCommitting = true
+    const refresh = wrapper.vm.freshState()
+    await pause(300)
+    expect(load).not.toHaveBeenCalled()
+    expect(wrapper.vm.saveStatus).toBe('disabled')
+
+    wrapper.getters.isCommitting = false
+    await refresh
+    expect(load).toHaveBeenCalledTimes(1)
 })

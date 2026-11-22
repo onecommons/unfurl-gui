@@ -61,6 +61,7 @@ export default defineComponent({
             'environmentResourceTypeDict',
             'getHomeProjectPath',
             'hasPreparedMutations',
+            'isCommitting',
             'isMobileLayout',
             'getCardsStacked',
             'getPrimaryCard',
@@ -124,6 +125,8 @@ export default defineComponent({
         },
         saveStatus() {
             if(!this.userCanEdit || this.showingPublicCloudTab) return 'hidden'
+
+            if(this.refreshing > 0) return 'disabled'
 
             if(!this.cardsAreValid) {
                 return 'disabled'
@@ -327,6 +330,17 @@ export default defineComponent({
             this.scrollToProvider(slugify(title))
         },
         async onSaveProviderTemplate() {
+            // a refresh from the start, not only once freshState runs: the
+            // re-read before it is seconds long, and an add or a save made
+            // then collided with it
+            this.refreshing++
+            try {
+                await this.afterProviderSaved()
+            } finally {
+                this.refreshing--
+            }
+        },
+        async afterProviderSaved() {
             // Close before the round-trip, not after: leaving the modal up while
             // the save and re-read complete reads as a hang, and it covers the
             // tabs underneath. The flag suppresses the watcher's refresh while
@@ -411,8 +425,13 @@ export default defineComponent({
         // template binding happens to pass -- which is how the reload used to
         // fire on every save from that binding.
         async onSaveTemplate() {
-            await this.ocFetchEnvironments({fullPath: this.getHomeProjectPath})
-            await this.freshState()
+            this.refreshing++
+            try {
+                await this.ocFetchEnvironments({fullPath: this.getHomeProjectPath})
+                await this.freshState()
+            } finally {
+                this.refreshing--
+            }
             this.offerCredentialsIfRecreated()
         },
         async onProviderSetupSaved(provider: string) {
@@ -496,9 +515,18 @@ export default defineComponent({
         async freshState() {
             this.refreshing++
             try {
+                // It clears prepared mutations and reseeds the base state: mid-
+                // commit that threw "Cannot update projectPath while committing"
+                // and dropped what the user had just added.
+                await this.untilNotCommitting()
                 await this.loadFreshState()
             } finally {
                 this.refreshing--
+            }
+        },
+        async untilNotCommitting() {
+            for(let waited = 0; this.isCommitting && waited < 60000; waited += 100) {
+                await new Promise(resolve => setTimeout(resolve, 100))
             }
         },
 

@@ -897,6 +897,7 @@ const getters = {
     getPatches(state: State) { return state.patches },
     hasPreparedMutations(state: State) { return state.preparedMutations.length > state.effectiveFirstMutation },
     safeToNavigateAway(state: State, getters: {hasPreparedMutations: boolean}) { return !getters.hasPreparedMutations && !state.isCommitting},
+    isCommitting(state: State) { return state.isCommitting },
     isCommittedName(state: State) { return function(typename: string, name: string) {return state.committedNames.includes(`${typename}.${name}`)}},
     // CRITICAL: ensure this is called
     getCommitBranch(state: State) { return state.commitBranch}

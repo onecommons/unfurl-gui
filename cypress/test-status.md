@@ -93,13 +93,13 @@ at all.
 | `deployments/cloudmap-connect.cy.js`                        | dryrun | CI | pass 2026-11-19 | unknown |
 | `deployments/drafts.cy.js`                                  | dryrun, deploy | pass 2026-11-21 | skip | unknown |
 | `deployments/index-table-actions.cy.js`                     | dryrun | n/a | pass 2026-09-16 | unknown |
-| `deployments/k8s-secondary-provider.cy.js`                  | dryrun, deploy | unknown | pass 2026-11-22 (dryrun; k8s parts not exercised, see notes) | unknown |
+| `deployments/k8s-secondary-provider.cy.js`                  | dryrun, deploy | unknown | pass 2026-11-22 (dryrun, unfurl 245d61a5: k8s host now dry-run) | unknown |
 | `deployments/multiple-workflows.cy.js`                      | dryrun, deploy | pass 2026-11-22 (needs unfurl aa2c4a38) | failed 2026-11-22: first deploy refused as a stale write (deferred) | unknown |
 | `deployments/nested-tabs.cy.js`                             | dryrun, deploy | pass 2026-11-21 | unknown | unknown |
 | `deployments/node-filter.cy.js`                             | dryrun, deploy | pass 2026-11-21 | unknown | unknown |
 | `deployments/shared-dashboard.cy.js`                        | dryrun, deploy | n/a | pass 2026-11-20 | unknown |
 | `deployments/shared-redis.cy.js`                            | dryrun, deploy | n/a | pass 2026-11-22 | unknown |
-| `deployments/shared-volume-aws.cy.js`                       | dryrun, deploy | n/a | pass 2026-11-21 (dryrun) | unknown |
+| `deployments/shared-volume-aws.cy.js`                       | dryrun, deploy | n/a | pass 2026-11-22 (dryrun) | unknown |
 | `deployments/shared-volume-gcp.cy.js`                       | dryrun, deploy | n/a | pass 2026-11-20 | unknown |
 | `deployments/smorgasbord.cy.js`                             |  | CI | pass 2026-11-19 | unknown |
 | `yarn test:ufsv-patch`                                      | dryrun | unknown | n/a | n/a |
@@ -134,8 +134,11 @@ at all.
     configure is planned ("render waiting for dependents") but needs the
     database's address, which a dry run never produces, so unfurl drops it
     without reporting it (summary: 0 blocked, 0 skipped) and the app and
-    container go with it. Other dry runs do follow dependents; this one
-    cannot exercise Kubernetes, with or without credentials. Passes 2/2
+    container go with it. The skip was unfurl's
+    DslMethodConfigurator.can_dry_run answering before the method ran
+    (fixed in unfurl 245d61a5): with that image the job dry-runs the host
+    (kompose convert, waiting for the Cloud SQL address from its
+    dryrun_outputs) and the Ingress, Service and Deployment it generates. Passes 2/2
     since (one earlier run failed in `withJob`, the dashboard never showing
     the job; not reproduced, cause unknown).
   - `drafts` (standalone): passes with `setResourceTemplateTitle` (a title
