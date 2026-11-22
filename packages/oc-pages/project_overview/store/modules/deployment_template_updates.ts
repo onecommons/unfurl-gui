@@ -1235,11 +1235,16 @@ const actions = {
             patch,
             commitMessage: state.commitMessage ?? undefined,
             variables
-        }).catch((e: Error & {response?: {data?: unknown}}) => {
+        }).catch((e: Error & {response?: {status?: number, data?: unknown}}) => {
+            // a 409 is a write on a stale base (another tab, or a save made
+            // since this page loaded): the server's wording names no remedy
+            const remedy = e.response?.status == 409
+                ? ': the dashboard has changed since this page loaded. Reload the page and try again'
+                : ''
             commit(
                 'createError',
                 {
-                    message: `Failed to commit update to ${path} (${e.message})`,
+                    message: `Failed to commit update to ${path}${remedy} (${e.message})`,
                     // The server's body *is* the context. Nesting it under
                     // `response` put `details` a level below where the errors
                     // store looks for it, so a python traceback rendered as

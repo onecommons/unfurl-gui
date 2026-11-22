@@ -2,7 +2,7 @@
 import {defineComponent} from 'vue'
 import { GlModal, GlModalDirective, GlSkeletonLoader, GlFormGroup, GlFormInput } from '@gitlab/ui';
 import { mapState, mapGetters, mapActions, mapMutations } from 'vuex';
-import { FLASH_TYPES } from 'oc_vue_shared/client_utils/oc-flash';
+import { FLASH_TYPES, hideFlash } from 'oc_vue_shared/client_utils/oc-flash';
 import { projectPathToHomeRoute } from 'oc_vue_shared/client_utils/dashboard';
 import _ from 'lodash'
 import type {LocationQueryRaw} from '@gitlab/vue-router-vue3'
@@ -797,19 +797,26 @@ export default defineComponent({
     triggerDeployment: _.debounce(function(this: {deploy(options: DeployOptions): Promise<void>}, options: DeployOptions) { return this.deploy(options) }, 250),
 
     async deploy({forceCheck, dryRun}: DeployOptions): Promise<void> {
-      this.createFlash({
+      const starting = await this.createFlash({
         message: __('Starting deployment...'),
         type: FLASH_TYPES.SUCCESS,
         duration: this.durationOfAlerts,
       });
 
       this.startedTriggeringDeployment = true;
+      // Every way out short of leaving the page: the button stayed disabled
+      // and "Starting deployment..." up beside the error, which read as a hang
+      // with no way to retry.
+      const giveUp = () => {
+        hideFlash(starting ?? undefined)
+        this.startedTriggeringDeployment = false
+      }
       const name = this.$route.query.fn;
       this.setUpdateType('deployment')
       this.setCommitMessage(`Trigger deployment of ${name}`)
 
       await this.triggerSave();
-      if(this.hasCriticalErrors) return
+      if(this.hasCriticalErrors) return giveUp()
 
       let result
       try {
@@ -825,13 +832,13 @@ export default defineComponent({
           context: (e as Error).message,
           severity: 'critical'
         })
-        return
+        return giveUp()
       }
 
-      if(this.hasCriticalErrors) return
+      if(this.hasCriticalErrors) return giveUp()
 
       // a deployment hook cancelled it
-      if(result === false) return
+      if(result === false) return giveUp()
 
       const {pipelineData} = result
 
@@ -844,7 +851,7 @@ export default defineComponent({
 
       this.dataWritten = true
 
-      if(this.hasCriticalErrors) return
+      if(this.hasCriticalErrors) return giveUp()
 
       window.location.href = `${projectPathToHomeRoute(this.getHomeProjectPath)}/-/deployments/${this.$route.params.environment}/${this.$route.params.slug}?show=console`
     },
