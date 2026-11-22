@@ -409,7 +409,10 @@ Cypress.Commands.add('recreateDeployment', options => {
                   cy.setResourceTemplateTitle(match.title)
                   cy.contains('button', 'Next').click()
                   if (!$document.querySelector(`[data-testid="card-${match.name}"]`)) {
-                    recreateTemplate(match)
+                    // the page names what it creates by slugify(title), which turns
+                    // the fixture's host-for-container_service into ...-service
+                    const created = slugify(match.title)
+                    recreateTemplate(created && created != match.name ? {...match, name: created} : match)
                   }
                 }
               })

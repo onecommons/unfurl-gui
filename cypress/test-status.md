@@ -87,7 +87,7 @@ at all.
 | `blueprints/gcp__openvscode-server__openvscode-server.cy.js`| dryrun, deploy | unknown | unknown | unknown |
 | `blueprints/k8s__container-webapp5__container-webapp.cy.js` | dryrun, deploy | skip | skip | unknown |
 | `blueprints/k8s__ghost__ghost.cy.js`                        | dryrun, deploy | unknown | unknown | unknown |
-| `blueprints/k8s__wordpress__wordpress.cy.js`                | dryrun, deploy | unknown | failed 2026-11-22: no `card-host-for-container_service` | unknown |
+| `blueprints/k8s__wordpress__wordpress.cy.js`                | dryrun, deploy | unknown | failed 2026-11-22: GUI part passes; dry-run deploy blocked in unfurl (Unfurl DNS zone needs the Ingress IP) | unknown |
 | `deployments/blueprint-deployment-count.cy.js`              | dryrun | n/a | pass 2026-11-21 | unknown |
 | `deployments/clone-draft.cy.js`                             | dryrun, deploy | skip, failed 2026-11-19 | pass 2026-11-21 (dryrun) | unknown |
 | `deployments/cloudmap-connect.cy.js`                        | dryrun | CI | pass 2026-11-19 | unknown |
@@ -394,6 +394,13 @@ at all.
   in parallel and passes (with unfurl aa2c4a38, the readonly-manifest save
   fix). On gdk the first draft's deploy is refused as a stale write (409
   "stale queueid": its base predates the second draft's save).
+
+  Later on 2026-11-22 the k8s__wordpress GUI part passed once the recreate
+  helper followed the page's slugify(title) name for the host it creates
+  (host-for-container_service -> host-for-container-service). The deploy job
+  (unfurl 245d61a5, which now dry-runs the k8s host) is then blocked:
+  unfurl_dns_zone's record needs the host's Ingress load-balancer IP, the host
+  requires the zone first, and a dry run never produces the IP.
 
   **Before that, `k8s__wordpress__wordpress` could not pass on this instance** and the spec is
   not at fault: `onecommons/blueprints` has only `minecraft` seeded, and there
