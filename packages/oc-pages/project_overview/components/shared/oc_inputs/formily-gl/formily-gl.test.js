@@ -12,7 +12,9 @@ jest.mock('@gitlab/ui', () => ({
     GlFormCheckbox: {props: ['checked'], render(h) { return h('input', {attrs: {type: 'checkbox'}}) }},
     GlButton: {render(h) { return h('button', {on: this.$listeners}, this.$slots.default) }},
     GlIcon: {props: ['name'], render(h) { return h('span', {attrs: {'data-icon': this.name}}) }},
-    GlPopover: {render(h) { return h('div', {class: 'stub-popover'}, this.$slots.default) }}
+    GlPopover: {render(h) {
+        return h('div', {class: 'stub-popover', attrs: {'data-show': String(!!this.$attrs.show), 'data-triggers': this.$attrs.triggers}}, this.$slots.default)
+    }}
 }))
 
 import { createForm } from '@formily/core'
@@ -99,6 +101,36 @@ describe('FormItem', () => {
             'x-decorator-props': {tooltip: {render: h => h('b', 'help')}}
         }))
         expect(with_.find('.formily-element-form-item-label-tooltip').exists()).toBe(true)
+    })
+})
+
+describe('FormItem validation feedback', () => {
+    const minimum = () => textField({type: 'number', minimum: 2000, 'x-validator': [{minimum: 2000}]})
+
+    // upstream's click-triggered el-popover stayed open after tabbing away;
+    // without this the only sign of the error was a disabled deploy button
+    it('keeps the error open on a field the user changed', async () => {
+        const {form, wrapper} = mountForm(minimum())
+        const field = form.query('text').take()
+        field.onInput(1999)
+        // rejects with the errors -- the case under test
+        await field.validate().catch(() => {})
+        await wrapper.vm.$nextTick()
+
+        const popover = wrapper.find('.stub-popover')
+        expect(popover.text()).toContain('2000')
+        expect(popover.attributes('data-show')).toBe('true')
+        expect(popover.attributes('data-triggers')).toBe('manual')
+    })
+
+    it('leaves an untouched field\'s error to hover and focus', async () => {
+        const {form, wrapper} = mountForm(minimum(), {initialValues: {text: 1999}})
+        await form.query('text').take().validate().catch(() => {})
+        await wrapper.vm.$nextTick()
+
+        const popover = wrapper.find('.stub-popover')
+        expect(popover.attributes('data-show')).toBe('false')
+        expect(popover.attributes('data-triggers')).toBe('hover focus')
     })
 })
 

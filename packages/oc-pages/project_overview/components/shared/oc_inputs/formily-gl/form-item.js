@@ -56,6 +56,8 @@ export const FormBaseItem = defineAdapter({
         size: {},
         extra: {},
         feedbackText: {},
+        // an error on a field the user changed: shown until it is fixed
+        feedbackPinned: Boolean,
         feedbackLayout: {},
         tooltipLayout: {},
         feedbackStatus: {},
@@ -80,7 +82,7 @@ export const FormBaseItem = defineAdapter({
             const deepLayout = deepLayoutRef.value
             const {
                 label, tooltip, addonBefore, addonAfter, extra, feedbackText,
-                feedbackStatus, feedbackIcon, asterisk
+                feedbackStatus, feedbackIcon, asterisk, feedbackPinned
             } = props
             const colon = props.colon ?? deepLayout.colon ?? true
             const layout = props.layout ?? deepLayout.layout ?? 'horizontal'
@@ -130,8 +132,17 @@ export const FormBaseItem = defineAdapter({
             const formatChildren = feedbackLayout === 'popover'
                 ? [
                     h('div', {attrs: {id: anchorId}}, {default: () => slots.default?.()}),
+                    // upstream's el-popover opened on click and stayed open until
+                    // a click elsewhere, so an error typed in stayed visible after
+                    // tabbing away; hover/focus alone hid it the moment the field
+                    // lost focus, leaving only a disabled deploy button
                     feedbackText && h(GlPopover, {
-                        attrs: {target: anchorId, triggers: 'hover focus', placement: 'top'}
+                        attrs: {
+                            target: anchorId,
+                            triggers: feedbackPinned ? 'manual' : 'hover focus',
+                            show: !!feedbackPinned,
+                            placement: 'top'
+                        }
                     }, {default: () => [renderHelp()]})
                 ]
                 : slots.default?.()
@@ -279,6 +290,11 @@ const Item = connect(
                 ? 'pending'
                 : (Array.isArray(field.decorator) && field.decorator[1]?.feedbackStatus) || field.validateStatus
         }
+    }, (props, field) => {
+        if (isVoidField(field) || !field) return props
+        // not every error: oc_inputs validates on mount, and an untouched form
+        // would open one on each empty required field
+        return {feedbackPinned: !!field.modified && field.validateStatus === 'error' && !field.validating}
     }, (props, field) => {
         if (isVoidField(field) || !field) return props
         let asterisk = false
