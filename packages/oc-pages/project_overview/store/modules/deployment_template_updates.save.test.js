@@ -1,4 +1,5 @@
 // Saving: what a failure on either side of the write leaves behind.
+import Vuex from 'vuex'
 import {declareAvailableProviders} from 'oc_vue_shared/client_utils/environments'
 import {unfurlServerUpdate} from 'oc_vue_shared/client_utils/unfurl-server'
 import {patchEnv} from 'oc_vue_shared/client_utils/envvars'
@@ -76,7 +77,7 @@ describe('saving an environment', () => {
 
 describe('commitPreparedMutations', () => {
     const context = () => ({
-        state: {updateType: 'environment', useBaseState: true},
+        state: {updateType: 'environment', useBaseState: true, preparedMutations: [], accumulator: {}, patches: {}, env: {}},
         getters: {},
         commit: jest.fn(),
         dispatch: jest.fn(),
@@ -89,7 +90,7 @@ describe('commitPreparedMutations', () => {
         await expect(commitPreparedMutations(ctx)).resolves.toBe('sent')
 
         expect(ctx.commit.mock.calls.map(([name]) => name)).toEqual([
-            'setIsCommitting', 'applyMutations', 'normalizePatches', 'resetStagedChanges', 'setIsCommitting',
+            'setIsCommitting', 'setCommitFailed', 'applyMutations', 'normalizePatches', 'resetStagedChanges', 'setIsCommitting',
         ])
         expect(ctx.commit).toHaveBeenLastCalledWith('setIsCommitting', false)
     })
@@ -103,5 +104,42 @@ describe('commitPreparedMutations', () => {
 
         expect(ctx.commit).toHaveBeenLastCalledWith('setIsCommitting', false)
         expect(ctx.commit).not.toHaveBeenCalledWith('resetStagedChanges', expect.anything())
+    })
+})
+
+// a failed write used to consume the changes: Save went grey and the edits
+// were gone, so the user could not retry
+describe('a failed write, with the real store', () => {
+    const errors = require('oc_vue_shared/store_modules/errors').default
+    const makeStore = () => {
+        const store = new Vuex.Store({
+            modules: {updates: {...store_module()}, errors},
+            getters: {lookupVariableByEnvironment: () => () => null},
+        })
+        store.commit('setUpdateType', 'environment')
+        store.commit('setUpdateObjectProjectPath', 'org/dash')
+        store.commit('setEnvironmentScope', 'prod')
+        store.commit('setCommitBranch', 'main')
+        store.commit('useBaseState', {DeploymentEnvironment: {prod: {name: 'prod', connections: {}}}})
+        store.commit('pushPreparedMutation', () => [{typename: 'DeploymentEnvironment', target: 'prod', patch: {name: 'prod', connections: {}, instances: {db: {name: 'db'}}}}])
+        return store
+    }
+    const store_module = () => require('./deployment_template_updates').default
+
+    it('keeps the change to save again, and a retry replaces the error', async () => {
+        const store = makeStore()
+        unfurlServerUpdate.mockRejectedValueOnce(Object.assign(new Error('Network Error'), {response: undefined}))
+
+        await store.dispatch('commitPreparedMutations')
+
+        expect(store.getters.hasCriticalErrors).toBe(true)
+        expect(store.getters.hasPreparedMutations).toBe(true)
+
+        await store.dispatch('commitPreparedMutations')
+
+        expect(store.getters.hasCriticalErrors).toBe(false)
+        expect(store.getters.hasPreparedMutations).toBe(false)
+        const sent = unfurlServerUpdate.mock.calls.map(([args]) => JSON.stringify(args.patch))
+        expect(sent[1]).toBe(sent[0])
     })
 })

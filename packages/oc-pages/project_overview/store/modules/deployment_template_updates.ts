@@ -864,11 +864,26 @@ interface State {
     updateType: string | null
     env: Record<string, unknown>
     isCommitting: boolean
+    // the last commit's write failed; its changes were put back for a retry
+    commitFailed: boolean
     useBaseState: boolean
     recreatedEnvironments: string[]
 }
 
 type Context = ActionContext<State, any>
+
+type StagedState = Pick<State, 'preparedMutations' | 'effectiveFirstMutation' | 'accumulator' | 'patches' | 'env'>
+
+// deep: some mutations edit the accumulator's records in place
+function stagedState(state: State): StagedState {
+    return {
+        preparedMutations: [...state.preparedMutations],
+        effectiveFirstMutation: state.effectiveFirstMutation,
+        accumulator: _.cloneDeep(state.accumulator),
+        patches: _.cloneDeep(state.patches),
+        env: _.cloneDeep(state.env),
+    }
+}
 
 const state = (): State => ({
     preparedMutations: [],
@@ -885,6 +900,7 @@ const state = (): State => ({
     updateType: null,
     env: {},
     isCommitting: false,
+    commitFailed: false,
     useBaseState: false,
     recreatedEnvironments: [],
 })
@@ -1038,6 +1054,12 @@ const mutations = {
     setRecreatedEnvironments(state: State, names: string[]) {
         state.recreatedEnvironments = names
     },
+    setCommitFailed(state: State, failed: boolean) {
+        state.commitFailed = failed
+    },
+    restoreStagedState(state: State, staged: StagedState) {
+        Object.assign(state, staged)
+    },
     setIsCommitting(state: State, isCommitting: boolean) {
         state.isCommitting = isCommitting
     }
@@ -1072,6 +1094,7 @@ const actions = {
                 },
                 {root: true}
             )
+            commit('setCommitFailed', true)
             return
         }
 
@@ -1242,6 +1265,7 @@ const actions = {
             const remedy = e.response?.status == 409
                 ? ': the dashboard has changed since this page loaded. Reload the page and try again'
                 : ''
+            commit('setCommitFailed', true)
             commit(
                 'createError',
                 {
@@ -1278,18 +1302,37 @@ const actions = {
         }
 
         commit('setIsCommitting', true)
-        // A failure keeps the staged changes for a retry, but must not leave us
-        // committing: that blocks navigation and every later path change.
+        // a retry replaces the failure it retries
+        if(state.commitFailed) commit('clearErrors', null, {root: true})
+        commit('setCommitFailed', false)
+        let staged: StagedState | undefined
+        // Must not leave us committing: that blocks navigation and every later
+        // path change.
         try {
             let dryRun = o?.dryRun
             if(!state.useBaseState) {
                 await dispatch('fetchRoot')
             }
+            // Applying consumes the prepared mutations, so a failed write used to
+            // leave nothing to save: the button went grey and the edits were
+            // lost. Put back exactly what was there -- replaying the mutations
+            // over the applied state could apply some twice.
+            staged = stagedState(state)
             commit('applyMutations', {dryRun})
             commit('normalizePatches')
             const result = await dispatch('sendUpdateSubrequests', {dryRun})
+            if(state.commitFailed && !dryRun) {
+                commit('restoreStagedState', staged)
+                return result
+            }
             commit('resetStagedChanges', {dryRun})
             return result
+        } catch(e) {
+            if(staged && !o?.dryRun) {
+                commit('restoreStagedState', staged)
+                commit('setCommitFailed', true)
+            }
+            throw e
         } finally {
             commit('setIsCommitting', false)
         }
