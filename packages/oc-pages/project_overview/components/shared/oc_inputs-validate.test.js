@@ -38,3 +38,14 @@ it('leaves hidden properties out of the form', () => {
     expect(fields.shown).toBeTruthy()
     expect(fields.disk_size).toBeNull()
 })
+
+// GlTabs reports the selected index; tab 0 is the form's own Properties tab
+it('selects a nested tab by its index', () => {
+    const self = {tabTitles: {'Environment Variables': 'environment', 'Labels': 'labels'}, currentTabTitle: null}
+    OcInputs.methods.selectTab.call(self, 1)
+    expect(self.currentTabTitle).toBe('Environment Variables')
+    OcInputs.methods.selectTab.call(self, 2)
+    expect(self.currentTabTitle).toBe('Labels')
+    OcInputs.methods.selectTab.call(self, 0)
+    expect(self.currentTabTitle).toBeNull()
+})

@@ -183,6 +183,10 @@ export default defineComponent({
         )
       }
     },
+    selectTab(index: number) {
+      // tab 0 is Properties, the form itself; the rest follow tabTitles
+      this.currentTabTitle = index > 0 ? Object.keys(this.tabTitles)[index - 1] ?? null : null
+    },
     inputTestid(namePath: string[]) {
       return `oc-input-${this.card.name}-${namePath.join('.')}`
     },
@@ -573,9 +577,11 @@ export default defineComponent({
 <component :is="wrapper" ref="container" v-if="Object.keys(schemaFields || {}).length" class="oc-inputs" data-testid="oc_inputs">
   <component :is="tabTooltip" v-if="tabTooltip" />
   <!-- TODO display description here as well -->
-  <gl-tabs v-if="Object.keys(tabTitles).length > 0">
-    <oc-tab title="Properties" @click="currentTabTitle = null"/>
-    <oc-tab v-for="title in Object.keys(tabTitles)" :key="title" :title="title" @click="currentTabTitle = title"/>
+  <!-- by GlTabs' index: oc-tab declares no click event, so a @click on it
+       lands on the tab's hidden panel, never on the tab title clicked -->
+  <gl-tabs v-if="Object.keys(tabTitles).length > 0" @input="selectTab">
+    <oc-tab title="Properties"/>
+    <oc-tab v-for="title in Object.keys(tabTitles)" :key="title" :title="title"/>
   </gl-tabs>
   <!-- v-show belongs on FormLayout, not FormProvider: the provider renders a
        fragment, and Vue 3 cannot apply a runtime directive to one. FormLayout
