@@ -198,6 +198,23 @@ describe('Smorgasbord blueprint test', () => {
       cy.reload()
       cy.get('[data-testid="card-the_app"]').should('exist')
 
+      // A generated secret is committed as a {get_env} reference; the value
+      // goes where secrets go (standalone: local/unfurl.yaml, outside git; on
+      // Unfurl Cloud: CI variables). The client store keeps the literal, which
+      // is harmless only as long as no commit ever carries it.
+      if (STANDALONE_UNFURL) {
+        const literals = [byName.password, byName.object_inputs?.password, byName.nested_tabs?.password].filter(v => typeof v == 'string' && v)
+        expect(literals, 'generated passwords').to.have.length.greaterThan(0)
+        const dir = String(Cypress.env('DASHBOARD_DEST')).replace(/^local:/, '')
+        literals.forEach(lit => {
+          // through the environment: a generated value can hold shell metacharacters
+          cy.exec(`cd "${dir}" && git log -p --all | grep -cF -- "$LIT"`, {env: {LIT: lit}, failOnNonZeroExit: false})
+            .its('stdout').then(count => expect(Number(count), 'commits carrying a generated password').to.equal(0))
+        })
+        cy.exec(`cd "${dir}" && git grep -h -A1 "password:" HEAD -- '*/ensemble.yaml'`, {failOnNonZeroExit: false})
+          .its('stdout').should('include', 'get_env:')
+      }
+
       cy.withStore().then(store => {
         const newState = JSON.parse(
           JSON.stringify(store.state.templateResources.resourceTemplates)
