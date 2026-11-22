@@ -135,6 +135,41 @@ async function healthCheckErrorHelper(projectPath: string) {
 
 }
 
+const VISIBILITY_KEY = 'unfurl-gui:project-visibility'
+const VISIBILITY_TTL_MS = 24 * 60 * 60 * 1000
+
+function storedVisibilities(): Record<string, {visibility: string, at: number}> {
+    try { return JSON.parse(localStorage[VISIBILITY_KEY] || '{}') }
+    catch { return {} }
+}
+
+export function forgetProjectVisibility(projectPath: string) {
+    const {[projectPath]: _forgotten, ...rest} = storedVisibilities()
+    try { localStorage[VISIBILITY_KEY] = JSON.stringify(rest) } catch { /* nothing remembered either */ }
+}
+
+// Remembered across page loads: the lookup held up every /types request on
+// every load, and a project's visibility rarely changes. A stale "private"
+// only sends credentials it need not; a stale "public" is retried with them
+// (unfurlServerGetTypes).
+export async function projectVisibility(projectPath: string): Promise<string | undefined> {
+    const known = storedVisibilities()[projectPath]
+    if(known && Date.now() - known.at < VISIBILITY_TTL_MS) return known.visibility
+    // The lookup only decides whether to skip credentials. A project the
+    // instance doesn't host (a dashboard importing types from elsewhere)
+    // 404s here, and letting that reject would abort the fetch it was only
+    // trying to optimise -- fall back to sending credentials instead.
+    const visibility = await fetchProjectInfo(encodeURIComponent(projectPath))
+        .then(pinfo => pinfo?.visibility)
+        .catch(() => undefined)
+    if(visibility) {
+        try {
+            localStorage[VISIBILITY_KEY] = JSON.stringify({...storedVisibilities(), [projectPath]: {visibility, at: Date.now()}})
+        } catch { /* storage full or blocked: look it up again next time */ }
+    }
+    return visibility
+}
+
 // Resolve credentials + run the unfurl-server health check. Shared so the
 // mechanics are in one place. The defaulting rule for `sendCredentials` is
 // caller-controlled via `defaultSendCredentials`:
@@ -149,18 +184,13 @@ async function unfurlServerAuth({projectPath, sendCredentials, defaultSendCreden
     defaultSendCredentials?: true | 'public-aware'
 }): Promise<Credentials> {
     const shouldFetchProjectInfo =
+        // no project, nothing to look up: '' fetched /api/v4/projects/, the
+        // list of every project, which held up the types it was fetched for
+        !!projectPath &&
         (sendCredentials ?? null) == null &&
         defaultSendCredentials === 'public-aware' &&
         !window.gon.unfurl_gui
-    const fetchProjectInfoPromise = shouldFetchProjectInfo
-        // The lookup only decides whether to skip credentials. A project the
-        // instance doesn't host (a dashboard importing types from elsewhere)
-        // 404s here, and letting that reject would abort the fetch it was only
-        // trying to optimise -- fall back to sending credentials instead.
-        ? fetchProjectInfo(encodeURIComponent(projectPath))
-            .then(pinfo => pinfo?.visibility)
-            .catch(() => undefined)
-        : null
+    const fetchProjectInfoPromise = shouldFetchProjectInfo ? projectVisibility(projectPath) : null
     const [password, visibility] = await Promise.all([
         fetchUserAccessToken(),
         fetchProjectInfoPromise,
@@ -369,10 +399,19 @@ export async function unfurlServerGetTypes({file, branch, projectPath, sendCrede
             }
         })
 
-        return await unfurlServerGet({
+        const get = (credentials: Credentials) => unfurlServerGet({
             projectPath, endpoint: '/types', branch,
-            query, ...auth,
+            query, ...credentials,
         })
+        try {
+            return await get(auth)
+        } catch(e) {
+            // a remembered "public" can be stale: a project made private since
+            // is unreadable without credentials, so ask again with them
+            if(auth.sendCredentials || sendCredentials === false) throw e
+            forgetProjectVisibility(projectPath)
+            return await get({...auth, sendCredentials: true})
+        }
     })()
     unfurlTypesResponsesCache[cacheKey] = result
 

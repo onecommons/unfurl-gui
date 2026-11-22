@@ -500,22 +500,23 @@ export default defineComponent({
             // fetch resolves providerProps would otherwise still be spreading
             // the previous environment's record under this environment's name.
             this.providerRecord = null
-            try {
-                // Fetched for every environment, not only while a setup panel is
-                // up: the Cloud Provider card's region, zone, project and role
-                // all come from here now. Answers null in standalone and for a
-                // user who may not read it.
-                this.providerRecord = await fetchProvider(this.getHomeProjectPath, environmentName)
-            } catch(e) {
-                // Everything below still renders the environment. Letting a
-                // provider endpoint that is merely down abort freshState would
-                // leave the page blank.
-                console.error('@freshState provider', e)
-            }
-
+            // Fetched for every environment, not only while a setup panel is
+            // up: the Cloud Provider card's region, zone, project and role all
+            // come from here now. Answers null in standalone and for a user who
+            // may not read it. A failure still renders the environment.
+            const providerFetch = fetchProvider(this.getHomeProjectPath, environmentName).then(
+                record => { this.providerRecord = record },
+                e => console.error('@freshState provider', e),
+            )
             // An environment that already carries a provider row is set up; the
-            // panel exists only for one that does not.
-            this.providerRecorded = !!this.requestedPanel && !!this.providerRecord
+            // panel exists only for one that does not. With a panel requested
+            // that has to be known before anything renders; otherwise the
+            // fetch overlaps the type fetch below instead of preceding it.
+            const settleProvider = async () => {
+                await providerFetch
+                this.providerRecorded = !!this.requestedPanel && !!this.providerRecord
+            }
+            if(this.requestedPanel) await settleProvider()
 
             // An edit renders the stored credentials, which live in the
             // environment's CI variables rather than in the export. Covers
@@ -564,6 +565,8 @@ export default defineComponent({
                 environmentName,
                 context: 'environment'
             })
+
+            await settleProvider()
 
             // Not while a setup panel is up: that panel is what writes the
             // provider, and this branch would open the generic modal over it.

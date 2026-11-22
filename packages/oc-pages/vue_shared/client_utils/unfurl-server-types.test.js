@@ -130,6 +130,68 @@ describe('fetchTypeRepositories', () => {
         expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('stopped following at its cap'), expect.anything())
     })
 
+    // on Unfurl Cloud with no cloudmap project the path was '', and asking
+    // GitLab whether '' is public fetched /api/v4/projects/ -- every project
+    it('looks up no project for a cloudmap without one', async () => {
+        window.gon.unfurl_gui = false
+        const get = axios.get.getMockImplementation()
+        axios.get.mockImplementation(async (url, ...rest) =>
+            url.startsWith('/api/v4/') ? {data: url.includes('unfurl_access_token') ? {token: 't'} : {visibility: 'private'}} : get(url, ...rest))
+        await server.fetchTypeRepositories(repositories.slice(0, 1))
+        expect(cloudmapRequested()).toHaveLength(1)
+        expect(urlsRequested()).not.toContain('/api/v4/projects/')
+    })
+
+    describe('on Unfurl Cloud, deciding whether /types carries credentials', () => {
+        const projectLookups = () => urlsRequested().filter(url => url == '/api/v4/projects/org%2Fbase')
+        const typesHeaders = () => axios.get.mock.calls.filter(([url]) => url.includes('/types?')).map(([, config]) => config?.headers || {})
+        let visibility, typesFail
+        beforeEach(() => {
+            window.gon.unfurl_gui = false
+            window.gon.cloudmap = false
+            visibility = 'public'
+            typesFail = false
+            const get = axios.get.getMockImplementation()
+            axios.get.mockImplementation(async (url, config) => {
+                if(url.includes('unfurl_access_token')) return {data: {token: 't'}}
+                if(url.startsWith('/api/v4/projects/')) return {data: {visibility}}
+                if(url.includes('/types?') && typesFail && !config?.headers?.['x-git-credentials']) throw new Error('404')
+                return get(url, config)
+            })
+        })
+        // a new page: fresh modules, the same localStorage and the same server
+        const reload = () => {
+            const impl = axios.get.getMockImplementation()
+            jest.isolateModules(() => {
+                server = require('./unfurl-server')
+                axios = require('~/lib/utils/axios_utils').default
+            })
+            axios.get.mockImplementation(impl)
+        }
+
+        it('sends none for a public project, and remembers that across page loads', async () => {
+            await server.fetchTypeRepositories(repositories.slice(0, 1))
+            expect(projectLookups()).toHaveLength(1)
+            expect(typesHeaders()[0]).not.toHaveProperty('x-git-credentials')
+
+            reload()
+            await server.fetchTypeRepositories(repositories.slice(0, 1))
+            expect(projectLookups()).toHaveLength(0)
+            expect(typesHeaders()[0]).not.toHaveProperty('x-git-credentials')
+        })
+
+        it('retries with credentials when a remembered "public" has gone private', async () => {
+            await server.fetchTypeRepositories(repositories.slice(0, 1))
+            reload()
+            typesFail = true
+            visibility = 'private'
+            const {types} = await server.fetchTypeRepositories(repositories.slice(0, 1))
+            expect(Object.keys(types)).toContain('Compute')
+            expect(typesHeaders().at(-1)).toHaveProperty('x-git-credentials')
+            expect(JSON.parse(localStorage['unfurl-gui:project-visibility'])).not.toHaveProperty('org/base')
+        })
+    })
+
     it('asks nothing of a server without a cloudmap', async () => {
         window.gon.cloudmap = false
         const {types} = await server.fetchTypeRepositories(repositories.slice(0, 1))
