@@ -1,5 +1,5 @@
 import {createAlert} from '~/alert'
-import createFlash, {FLASH_TYPES} from './oc-flash'
+import createFlash, {FLASH_TYPES, hideLastFlash} from './oc-flash'
 
 jest.mock('~/alert', () => ({
     createAlert: jest.fn(),
@@ -70,4 +70,29 @@ it('offers to file an issue for an error', async () => {
 it('treats a flash with an issue as an error', () => {
     createFlash({message: 'It failed', issue: 'x'})
     expect(createAlert.mock.calls[0][0].variant).toBe('danger')
+})
+
+// hideFlash was an empty stub, so "Starting deployment..." stayed up beside
+// the error of a deploy that failed
+describe('hiding the last flash', () => {
+    it('dismisses an alert that can be dismissed (the fork)', () => {
+        const dismiss = jest.fn()
+        createAlert.mockImplementation(() => ({...renderedAlert(), dismiss}))
+        createFlash('Starting deployment...')
+        hideLastFlash()
+        expect(dismiss).toHaveBeenCalled()
+    })
+
+    // the router calls this on every page change
+    it('leaves an error up', () => {
+        const el = createFlash('Failed to save', {type: FLASH_TYPES.ALERT})
+        hideLastFlash()
+        expect(el.isConnected).toBe(true)
+    })
+
+    it('removes one that cannot (standalone)', () => {
+        const el = createFlash('Starting deployment...')
+        hideLastFlash()
+        expect(el.isConnected).toBe(false)
+    })
 })

@@ -95,7 +95,10 @@ export default function createRouter(base, store) {
         }
 
         setTransientUnfurlServerOverride(null)
-        if(to.name != from.name) {
+        // Not the first navigation after a page load (from has no name then):
+        // that would dismiss the flash the page has just shown, such as
+        // "Draft saved!" after the reload that follows a save.
+        if(from.name && to.name != from.name) {
             hideLastFlash()
         }
         if(!window.gon.current_username && !window.gon.unfurl_gui) {

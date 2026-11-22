@@ -1,7 +1,16 @@
 import { createAlert as glCreateFlash, VARIANT_DANGER, VARIANT_SUCCESS, VARIANT_WARNING, VARIANT_INFO} from '~/alert';
 import {generateGitLabIssueSync} from './gitlab-issues'
 
-export function hideFlash(_flash?: HTMLElement) {} // todo
+// the fork's createAlert answers an alert with dismiss(); standalone's only {$el}
+const alerts = new WeakMap<HTMLElement, {dismiss?: () => void}>()
+const errorFlashes = new WeakSet<HTMLElement>()
+
+export function hideFlash(flash?: HTMLElement) {
+    if(!flash) return
+    const alert = alerts.get(flash)
+    if(alert?.dismiss) alert.dismiss()
+    else flash.remove()
+}
 
 interface FlashOptions {
     message: string
@@ -27,8 +36,11 @@ export const FLASH_TYPES = {
     NOTICE: VARIANT_INFO
 }
 
+// The router calls this on every page change. An error is left alone: one
+// raised just before a navigation, the app's own included, would otherwise
+// be dismissed before anyone read it.
 export function hideLastFlash() {
-    if(lastOCFlash) {
+    if(lastOCFlash && !errorFlashes.has(lastOCFlash)) {
         hideFlash(lastOCFlash)
     }
 }
@@ -54,6 +66,8 @@ export function createFlash(messageOrOptions: string | FlashOptions, ...args: Pa
     const alert = glCreateFlash({...options, message, variant: type})
     if(!alert) return null
     const result = alert.$el as HTMLElement
+    alerts.set(result, alert as {dismiss?: () => void})
+    if(type == FLASH_TYPES.ALERT) errorFlashes.add(result)
     ;(result.parentNode as HTMLElement).style.maxWidth = '100%'
     const {linkTo, linkText} = options
     if(linkTo && linkText) {
