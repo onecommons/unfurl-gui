@@ -147,9 +147,7 @@ function uncheckedCreateMail() {
   cy.get('[data-testid="resource-selection-GenericSMTPServer"]').click()
 
   // todo: use a different name
-  cy.get('[data-testid="create-resource-template-title"]')
-    .clear()
-    .type(MAIL_RESOURCE_NAME)
+  cy.setResourceTemplateTitle(MAIL_RESOURCE_NAME)
 
   const mailResourceName = slugify(MAIL_RESOURCE_NAME)
   cy.contains("button", "Next").click()
@@ -260,6 +258,29 @@ function saveExternalResources() {
   cy.wait(BASE_TIMEOUT)
 }
 
+// The dialog fills in the title once the selection settles, sometimes more
+// than once (a placeholder, then the type's title). Cleared before the last
+// of those, the typed title gets it prefixed ("Azure InstanceAzureCompute"),
+// so the template has another name. Set it again until it holds.
+function setResourceTemplateTitle(title, attempt = 1) {
+  const field = '[data-testid="create-resource-template-title"]'
+  cy.get(field).should('not.have.value', '')
+  cy.get(field).clear()
+  cy.get(field).type(title)
+  cy.wait(500)
+  cy.get(field).then($field => {
+    if($field.val() == title) return
+    // the dialog shouldn't overwrite a title being typed (its @input does fire:
+    // probed 2026-11-21); say so when it did
+    cy.task('log', `[title] "${$field.val()}" after typing "${title}" (attempt ${attempt})`, {log: false})
+    if(attempt >= 3) {
+      expect($field.val(), 'resource template title').to.equal(title)
+    }
+    setResourceTemplateTitle(title, attempt + 1)
+  })
+}
+
+Cypress.Commands.add('setResourceTemplateTitle', setResourceTemplateTitle)
 Cypress.Commands.add('uncheckedCreateDNS', uncheckedCreateDNS)
 Cypress.Commands.add('uncheckedCreateMail', uncheckedCreateMail)
 Cypress.Commands.add('saveExternalResources', saveExternalResources)
@@ -273,9 +294,7 @@ Cypress.Commands.add('createMailResource', environmentName => {
   cy.get('[data-testid="resource-selection-GenericSMTPServer"]').click()
 
   // todo: use a different name
-  cy.get('[data-testid="create-resource-template-title"]')
-    .clear()
-    .type(MAIL_RESOURCE_NAME)
+  cy.setResourceTemplateTitle(MAIL_RESOURCE_NAME)
 
   const mailResourceName = slugify(MAIL_RESOURCE_NAME)
   cy.contains("button", "Next").click()

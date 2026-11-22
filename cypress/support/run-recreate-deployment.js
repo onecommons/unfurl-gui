@@ -25,6 +25,41 @@ const HIDDEN = 2
 // One native click on the element as it is now. An optional requirement's
 // row keeps re-rendering on the Extras tab, so cy's click, which waits for a
 // stable element, times out on it.
+// Connect to the resource the fixture recorded, so this asserts *what* was
+// connected and not merely that something was. Which DNS provider the
+// environment offers is configurable (see AWS_DNS_ZONE in
+// cypress/plugins/index.js), so fall back to first-match rather than failing
+// when it differs.
+//
+// Only visible options, and only once the recorded one has had a moment to
+// appear: the connect dialog is reused, and reopened for the next requirement
+// it still shows the last one's options for a moment -- the DNS zone where
+// the mail server should be.
+function chooseConnectOption(recorded, attempt = 1) {
+  cy.document({log: false}).then($doc => {
+    const visible = [...$doc.querySelectorAll('[data-testid^="resource-selection-"]')]
+      .filter(el => el.offsetParent !== null)
+    const testid = el => el.getAttribute('data-testid')
+    const exact = recorded && visible.find(el => testid(el) == `resource-selection-${recorded}`)
+    if(!exact && attempt < 20) {
+      cy.wait(250, {log: false})
+      chooseConnectOption(recorded, attempt + 1)
+      return
+    }
+    expect(visible.length, 'options in the open dialog').to.be.greaterThan(0)
+    if(!exact && recorded) {
+      // cy.task, not cy.log: a headless run never shows cy.log, and a silent
+      // fallback is how this assertion stops meaning what it looks like it means
+      cy.task('log', `[connect] no resource-selection-${recorded}; connecting to the first offered`, {log: false})
+    }
+    const fallback = USE_UNFURL_DNS
+      ? visible
+      : visible.filter(el => testid(el) != 'resource-selection-dns-zone')
+    // by testid, queried again: the dialog re-renders, detaching the element found here
+    cy.get(`[data-testid="${testid(exact || fallback[0])}"]`).click()
+  })
+}
+
 function clickNow(selector, pick = el => el) {
   cy.document({log: false}).then($doc => {
     const el = $doc.querySelector(selector)
@@ -349,24 +384,7 @@ Cypress.Commands.add('recreateDeployment', options => {
                   // AWS_DNS_ZONE in cypress/plugins/index.js), so fall back to
                   // first-match rather than failing when it differs.
                   const recorded = match?.name?.replace(/^__/, '')
-                  cy.get(`[data-testid^="resource-selection-"]`).then($candidates => {
-                    const exact = recorded
-                      ? $candidates.filter(`[data-testid="resource-selection-${recorded}"]`)
-                      : $candidates.filter(() => false)
-                    if(!exact.length && recorded) {
-                      // cy.task, not cy.log: a headless run never shows cy.log, and
-                      // a silent fallback is how this assertion stops meaning what
-                      // it looks like it means.
-                      cy.task('log', `[connect] no resource-selection-${recorded}; connecting to the first offered`, {log: false})
-                    }
-                    const fallback = USE_UNFURL_DNS
-                      ? $candidates
-                      : $candidates.not(`[data-testid="resource-selection-dns-zone"]`)
-                    // by testid, queried again: the dialog re-renders, detaching the
-                    // element found above
-                    const chosen = (exact.length ? exact : fallback).first().attr('data-testid')
-                    cy.get(`[data-testid="${chosen}"]`).click()
-                  })
+                  chooseConnectOption(recorded)
 
                   cy.contains('button', 'Next').click()
                 } else {
@@ -385,10 +403,7 @@ Cypress.Commands.add('recreateDeployment', options => {
                   ].map(v => `[data-testid="resource-selection-${v}"]`)
                   .join(', ')
                   cy.get(selectionVariants).click()
-                  cy.wait(500)
-                  cy.get('[data-testid="create-resource-template-title"]')
-                    .invoke('val', '')
-                    .type(match.title)
+                  cy.setResourceTemplateTitle(match.title)
                   cy.contains('button', 'Next').click()
                   if (!$document.querySelector(`[data-testid="card-${match.name}"]`)) {
                     recreateTemplate(match)
