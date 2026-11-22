@@ -231,7 +231,7 @@ async function unfurlServerGet({
          * been lost, which is the failure this whole path exists to remove.
          */
         if(e.response?.status == 409 && e.response?.data?.code == 'WRITE_DISCARDED') {
-            discardQueuedWrite(projectPath, branch)
+            discardQueuedWrite(projectPath, branch, e.response.data.message)
         }
         // as in unfurlServerUpdate: axios only sets e.message to "Request failed
         // with status code N", and callers interpolate it into what the user reads
@@ -575,6 +575,16 @@ export async function awaitQueuedWrite(projectPath: string, branch?: string, {ti
     if(!resolvedBranch) return null
 
     const before = getLastCommit(projectPath, resolvedBranch)
+    /*
+     * The write was thrown away before we got here -- noticed by some other
+     * read's 409 or by the events stream, both of which reset the queueid. Left
+     * at that, the check below sees nothing outstanding and the caller (a
+     * deploy) goes ahead on a save that never happened. Report it once.
+     */
+    if(before?.discarded) {
+        setLastCommit(projectPath, resolvedBranch, {...before, discarded: ''})
+        throw new Error(`the last change was not saved: ${before.discarded}`)
+    }
     // no queueid means the write was applied synchronously, or has already
     // been waited on -- either way there is nothing outstanding
     if(!before?.queueid) return null
@@ -691,8 +701,9 @@ export async function unfurlServerUpdate({method, projectPath, branch, patch, co
         endWrite(projectPath, branch)
     }
 
+    // a write that got through supersedes one discarded before it
     if(data.commit) {
-        setLastCommit(projectPath, branch, data)
+        setLastCommit(projectPath, branch, {...data, discarded: ''})
     } else if(typeof data.queueid !== 'undefined') {
         // Rust-proxy queued response: {queueid: N} with no commit. The
         // patch is enqueued against the latest_commit we sent and Python
@@ -700,7 +711,7 @@ export async function unfurlServerUpdate({method, projectPath, branch, patch, co
         // commit so subsequent requests carry it, and bump the queueid
         // so the next request takes inc_queueid's normal path instead of
         // tripping the "pending batch" sync-write rejection.
-        setLastCommit(projectPath, branch, {commit, queueid: data.queueid, when})
+        setLastCommit(projectPath, branch, {commit, queueid: data.queueid, when, discarded: ''})
         // the entry just written is the watch set; ensureWatching re-reads it
         // and no-ops when it has not changed
         ensureWatching(projectPath, baseUrl)

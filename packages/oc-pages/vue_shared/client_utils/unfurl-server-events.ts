@@ -281,7 +281,7 @@ export function applyEvent(projectPath: string, ev: WatchEvent | null | undefine
         if (!((stored.queueid ?? 0) > 0)) return false
         // identical to the 409 WRITE_DISCARDED path in unfurl-server.js, and
         // shared with it so the two cannot drift
-        return discardQueuedWrite(projectPath, ev.branch)
+        return discardQueuedWrite(projectPath, ev.branch, ev.error?.message || ev.message)
     }
 
     if (ev.status === 'ok' && ev.new_commit) {

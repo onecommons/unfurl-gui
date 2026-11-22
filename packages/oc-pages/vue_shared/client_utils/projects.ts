@@ -16,6 +16,9 @@ export interface StoredCommit {
     when?: string
     supersedes?: string
     stale?: boolean
+    // why the last queued write was thrown away, until a caller that depends on
+    // it (awaitQueuedWrite) has reported it or a later write has succeeded
+    discarded?: string
 }
 
 // [commit, branch, queueid, changed] -- see fetchLastCommit
@@ -221,7 +224,7 @@ export function setLastCommit(projectId: ProjectId, branch: string | undefined, 
         // from this base. It has to persist: it is what keeps the branch out of
         // the watch set across reconnects, and only a fresh read clears it,
         // because only a fresh read has the data we are missing.
-        let {commit, queueid, when, supersedes, stale} = commit_data
+        let {commit, queueid, when, supersedes, stale, discarded} = commit_data
         if (supersedes === undefined) {
             // The commit this one replaces, so fetchLastCommit can tell "/branches
             // hasn't caught up with a write we just made" (it reports exactly this)
@@ -234,8 +237,13 @@ export function setLastCommit(projectId: ProjectId, branch: string | undefined, 
         if (!queueid) {
             queueid = 0
         }
+        // carried forward like supersedes: a routine read after the discard
+        // must not erase the only record that a write was lost
+        if (discarded === undefined) {
+            discarded = getLastCommit(projectId, branch)?.discarded
+        }
         sessionStorage[commitSessionStorageKey(projectId, branch)] =
-            JSON.stringify({commit, queueid, when, supersedes, stale})
+            JSON.stringify({commit, queueid, when, supersedes, stale, discarded: discarded || undefined})
     }
 }
 
@@ -330,11 +338,11 @@ export async function fetchLastCommit(projectPath: string, _branch?: string): Pr
  * Shared by the 409 WRITE_DISCARDED response and the `discarded` event, which
  * are the same situation reached two ways.
  */
-export function discardQueuedWrite(projectId: ProjectId, branch: string | undefined) {
+export function discardQueuedWrite(projectId: ProjectId, branch: string | undefined, reason?: string) {
     const stored = branch && getLastCommit(projectId, branch)
     if (!stored) return false
 
-    setLastCommit(projectId, branch, {...stored, queueid: 0})
+    setLastCommit(projectId, branch, {...stored, queueid: 0, discarded: reason || 'a queued update was discarded'})
     return true
 }
 

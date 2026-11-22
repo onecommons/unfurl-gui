@@ -407,6 +407,72 @@ describeWriteDiscarded('a read whose queued write was discarded', () => {
     })
 })
 
+// A write based on a commit another writer has since moved past -- here a
+// deploy job committing to the dashboard while a draft is being edited. Both
+// writes change unfurl.yaml, so it is a real conflict: the client has to hear
+// about it, synchronously as a 409 or, for a queued write, when it awaits the
+// write; never as a write that silently went nowhere.
+const describeLive = MODE === 'mock' ? describe.skip : describe
+describeLive('a write against a commit another writer moved past', () => {
+    test('is reported to the client, not lost', async () => {
+        await unfurlServerExport({format: 'environments', projectPath: TEST_PROJECT, branch: TEST_BRANCH})
+        const stale = getLastCommit(TEST_PROJECT, TEST_BRANCH)
+        expect(stale?.commit).toBeTruthy()
+
+        // the other writer
+        await unfurlServerUpdate({
+            method: TEST_METHOD, projectPath: TEST_PROJECT, branch: TEST_BRANCH,
+            patch: makeTestPatch(), commitMessage: 'the other writer, from unfurl-server.test.js', sync: true,
+        })
+        await letQueueDrain()
+
+        // this client still believes the branch is where it read it
+        setLastCommit(TEST_PROJECT, TEST_BRANCH, {commit: stale.commit, queueid: 0, when: stale.when})
+        const write = (async () => {
+            await unfurlServerUpdate({
+                method: TEST_METHOD, projectPath: TEST_PROJECT, branch: TEST_BRANCH,
+                patch: makeTestPatch(), commitMessage: 'the stale writer, from unfurl-server.test.js',
+            })
+            await awaitQueuedWrite(TEST_PROJECT, TEST_BRANCH)
+        })()
+        await expect(write).rejects.toBeDefined()
+    })
+})
+
+// The read that learns of the discard is often not the one that depends on
+// it -- a page refresh, say, while the deploy waits for its save. The deploy
+// must still hear that the save was lost, not go ahead as though it landed.
+describeWriteDiscarded('a discard noticed by another read', () => {
+    test('fails the next awaitQueuedWrite once, with the server\'s reason', async () => {
+        setLastCommit(TEST_PROJECT, TEST_BRANCH, {commit: 'commit-A', queueid: 7, when: '2026-05-14T00:00:00.000Z'})
+        axios.get.mockImplementation((url) => {
+            if (url.includes('/export')) {
+                return Promise.reject({response: {status: 409, data: {
+                    code: 'WRITE_DISCARDED', message: 'Repository at wrong revision', latest_commit: 'commit-A', queueid: 7,
+                }}})
+            }
+            return Promise.reject(new Error(`unexpected GET: ${url}`))
+        })
+        await expect(unfurlServerExport({format: 'environments', projectPath: TEST_PROJECT, branch: TEST_BRANCH}))
+            .rejects.toBeDefined()
+
+        // a routine read in between must not erase it
+        axios.get.mockImplementation(() => Promise.resolve(mockExportResponse('commit-A')))
+        await unfurlServerExport({format: 'environments', projectPath: TEST_PROJECT, branch: TEST_BRANCH})
+
+        await expect(awaitQueuedWrite(TEST_PROJECT, TEST_BRANCH)).rejects.toThrow('not saved: Repository at wrong revision')
+        await expect(awaitQueuedWrite(TEST_PROJECT, TEST_BRANCH)).resolves.toBeNull()
+    })
+
+    test('is cleared by a later write that gets through', async () => {
+        setLastCommit(TEST_PROJECT, TEST_BRANCH, {commit: 'commit-A', queueid: 0, discarded: 'lost'})
+        axios.post.mockResolvedValue({data: {commit: 'commit-B', when: '2026-05-14T00:01:00.000Z'}})
+        await unfurlServerUpdate({method: TEST_METHOD, projectPath: TEST_PROJECT, branch: TEST_BRANCH, patch: TEST_PATCH, commitMessage: 'redone'})
+        expect(getLastCommit(TEST_PROJECT, TEST_BRANCH).discarded).toBeUndefined()
+        await expect(awaitQueuedWrite(TEST_PROJECT, TEST_BRANCH)).resolves.toBeNull()
+    })
+})
+
 describe('back-to-back unfurlServerUpdate sends the prior response commit as latest_commit', () => {
     test('second update sees the first update\'s post-commit SHA', async () => {
         if (MODE === 'mock') {
