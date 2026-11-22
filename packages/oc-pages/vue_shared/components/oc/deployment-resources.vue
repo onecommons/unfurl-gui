@@ -359,6 +359,10 @@ export default defineComponent({
         // NOTE this doesn't work without https
         window.addEventListener('beforeunload', this.unloadHandler);
         this.setRouterHook((to: RouteLocationNormalized, from: RouteLocationNormalized, next: NavigationGuardNext) => {
+            // A query or hash change stays on this page -- it is how the provider
+            // modal opens, right after a provider is added -- so there is nothing
+            // to warn about, and confirming discarded the provider just added.
+            if(to.path == from.path) { next(); return }
             if(!this.safeToNavigateAway) {
                 const result = confirm(__('You have unsaved changes.  Press OK to continue'));
                 if(!result) { next(false); return; } // never call next twice

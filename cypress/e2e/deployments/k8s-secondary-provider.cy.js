@@ -26,9 +26,11 @@ describe('K8s as a secondary provider (gcp)', () => {
 
     cy.wait(5000)
 
-    cy.addK8sAnnotations()
-
-    cy.saveExternalResources()
+    // the provider saved with the modal; annotations are the only change left
+    if(Cypress.env('K8S_ANNOTATIONS')) {
+      cy.addK8sAnnotations()
+      cy.saveExternalResources()
+    }
   })
 
   it('Can deploy with GCP resources', () => {

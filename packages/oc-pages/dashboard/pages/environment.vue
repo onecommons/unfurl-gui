@@ -21,11 +21,9 @@ import { visitUrl } from '~/lib/utils/url_utility';
 
 const PROVIDER_SETUP_PANELS = ['aws', 'gcp']
 
-// Temporarily off: "Add a provider connection" does not work well enough on an
-// environment that already has one -- see cypress/README.md. The modal and its
-// handlers are left in place; only the way in is hidden, so restoring it is
-// this flag.
-const ADD_PROVIDER_ENABLED = false
+// "Add a provider connection" was hidden 2026-09-16 to 2026-11-22 while it
+// broke on an environment that already had one -- see cypress/README.md.
+const ADD_PROVIDER_ENABLED = true
 
 const standalone = window.gon.unfurl_gui
 

@@ -432,20 +432,18 @@ suggest. Three gaps, all found on 2026-09-16:
   exact thing a user hits first. A `cy.visit` between the action and the
   assertion is worth suspecting for this reason, not just for speed.
 
-### "Add a provider connection" is hidden
+### "Add a provider connection"
 
-`ADD_PROVIDER_ENABLED` in `dashboard/pages/environment.vue` is false: the modal
-does not work well enough on an environment that already has a provider
-(2026-09-16, Adam). The modal, its handlers and `availableProviderTypes` are all
-still wired -- only the button is hidden, so turning it back on is that one
-flag.
+`ADD_PROVIDER_ENABLED` in `dashboard/pages/environment.vue` hid the button from
+2026-09-16 to 2026-11-22: on an environment that already had a provider the
+modal did not work. The cause was deployment-resources' unsaved-changes route
+guard: the modal opens by pushing `?provider`, the guard treated that as leaving
+the page, and on OK (which Cypress always answers) it cleared the provider just
+added, leaving "Save Changes" disabled. Same-path navigations now pass the
+guard, and `k8s-secondary-provider`'s environment step passes on gdk.
 
-Two things follow for the specs. `route_smoke` guards its screenshot of that
-modal behind a `body.find` existence check rather than asserting the button, so
-it passes either way -- and `screenshotOverlay` has no other caller, so deleting
-that block would quietly drop the only coverage of it. And the list the modal
-offers was three of five hardcoded until it was pointed at
-`CLOUD_PROVIDER_TYPES`; that fix is real but unreachable while the flag is off.
+Still open: the modal offers every cloud provider as a secondary one, and the
+Kubernetes ingress controller card renders behind the modal rather than in it.
 
 Generic is deliberately not in that list. It is not the absence of a provider --
 a Generic environment gets a `_default_provider` of type
