@@ -106,10 +106,8 @@ module.exports = (on, config) => {
       return null
     },
     async writeArtifact({artifactName, data}) {
-      try {
-        await fs.promises.mkdir('cypress/screenshots')
-      } catch(e) {}
-      return fs.promises.writeFile(`cypress/screenshots/${artifactName}`, data).then(x => x || null)
+      await fs.promises.mkdir(config.screenshotsFolder, {recursive: true})
+      return fs.promises.writeFile(`${config.screenshotsFolder}/${artifactName}`, data).then(x => x || null)
     }
   })
 
