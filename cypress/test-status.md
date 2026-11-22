@@ -61,8 +61,8 @@ at all.
 | `blueprints/aws__nextcloud__postgres.cy.js`                 | dryrun, deploy | pass 2026-11-20 | unknown | unknown |
 | `blueprints/aws__nextcloud__sh.cy.js`                       | dryrun, deploy | pass 2026-11-20 | unknown | unknown |
 | `blueprints/aws__nextcloud__volume.cy.js`                   | dryrun, deploy | pass 2026-11-20 | unknown | unknown |
-| `blueprints/aws__wordpress__mysql.cy.js`                    | dryrun, deploy | unknown | unknown | unknown |
-| `blueprints/aws__wordpress__sh.cy.js`                       | dryrun, deploy | unknown | unknown | unknown |
+| `blueprints/aws__wordpress__mysql.cy.js`                    | dryrun, deploy | unknown | pass 2026-11-22 | unknown |
+| `blueprints/aws__wordpress__sh.cy.js`                       | dryrun, deploy | unknown | pass 2026-11-22 | unknown |
 | `blueprints/az__container-webapp__container-webapp.cy.js`   | dryrun, deploy | skip | skip | unknown |
 | `blueprints/az__nestedcloud__nestedcloud.cy.js`             | dryrun, deploy | skip | skip | unknown |
 | `blueprints/az__nextcloud__nextcloud.cy.js`                 | dryrun, deploy | unknown | unknown | unknown |
@@ -87,14 +87,14 @@ at all.
 | `blueprints/gcp__openvscode-server__openvscode-server.cy.js`| dryrun, deploy | unknown | unknown | unknown |
 | `blueprints/k8s__container-webapp5__container-webapp.cy.js` | dryrun, deploy | skip | skip | unknown |
 | `blueprints/k8s__ghost__ghost.cy.js`                        | dryrun, deploy | unknown | unknown | unknown |
-| `blueprints/k8s__wordpress__wordpress.cy.js`                | dryrun, deploy | unknown | blocked 2026-09-17 | unknown |
+| `blueprints/k8s__wordpress__wordpress.cy.js`                | dryrun, deploy | unknown | failed 2026-11-22: no `card-host-for-container_service` | unknown |
 | `deployments/blueprint-deployment-count.cy.js`              | dryrun | n/a | pass 2026-11-21 | unknown |
 | `deployments/clone-draft.cy.js`                             | dryrun, deploy | skip, failed 2026-11-19 | pass 2026-11-21 (dryrun) | unknown |
 | `deployments/cloudmap-connect.cy.js`                        | dryrun | CI | pass 2026-11-19 | unknown |
 | `deployments/drafts.cy.js`                                  | dryrun, deploy | pass 2026-11-21 | skip | unknown |
 | `deployments/index-table-actions.cy.js`                     | dryrun | n/a | pass 2026-09-16 | unknown |
 | `deployments/k8s-secondary-provider.cy.js`                  | dryrun, deploy | unknown | pass 2026-11-22 (dryrun; k8s parts not exercised, see notes) | unknown |
-| `deployments/multiple-workflows.cy.js`                      | dryrun, deploy | unknown | unknown | unknown |
+| `deployments/multiple-workflows.cy.js`                      | dryrun, deploy | pass 2026-11-22 (needs unfurl aa2c4a38) | failed 2026-11-22: first deploy refused as a stale write (deferred) | unknown |
 | `deployments/nested-tabs.cy.js`                             | dryrun, deploy | pass 2026-11-21 | unknown | unknown |
 | `deployments/node-filter.cy.js`                             | dryrun, deploy | pass 2026-11-21 | unknown | unknown |
 | `deployments/shared-dashboard.cy.js`                        | dryrun, deploy | n/a | pass 2026-11-20 | unknown |
@@ -382,7 +382,17 @@ at all.
   are a `cy.visit` of a project that is not there, which reads as a spec fault
   and is not one.
 
-  **`k8s__wordpress__wordpress` cannot pass on this instance** and the spec is
+  **2026-11-22:** the wordpress blueprint (from
+  `~/_dev/onecommons/repos/onecommons/blueprints/wordpress`, 424ca9c) is now on
+  gdk.test. Both aws wordpress specs pass; k8s__wordpress fails waiting for
+  `card-host-for-container_service`. `multiple-workflows` first failed on both
+  targets: it deployed without dry-run, and went back before a deploy had
+  finished. Fixed in the spec; standalone now runs both dry-run deploys itself
+  in parallel and passes (with unfurl aa2c4a38, the readonly-manifest save
+  fix). On gdk the first draft's deploy is refused as a stale write (409
+  "stale queueid": its base predates the second draft's save).
+
+  **Before that, `k8s__wordpress__wordpress` could not pass on this instance** and the spec is
   not at fault: `onecommons/blueprints` has only `minecraft` seeded, and there
   is no wordpress blueprint anywhere. It is the only k8s fixture, so nothing
   exercises `createK8SEnvironment` end to end here. Everything before the
