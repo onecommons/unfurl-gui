@@ -325,11 +325,14 @@ Cypress.Commands.add('recreateDeployment', options => {
             continue
           }
 
-          if (dependency.constraint.visibility == 'hidden' || match.visibility == 'hidden') {
-            cy.log(`${match.name} is hidden`)
-            recreateTemplate(match, HIDDEN)
-            continue
-          }
+          // The page decides whether this is hidden, not the fixture: a
+          // recording can predate a blueprint change. nextcloud's 2023 k8s
+          // fixture marks dockerhost and its requirement hidden because the
+          // blueprint declared it then; std has since dropped hosts from
+          // deployment blueprints and the user picks one. With no create
+          // button below it is treated as hidden, as before -- sooner when the
+          // fixture expects that, since it usually still is.
+          const fixtureHidden = dependency.constraint.visibility == 'hidden' || match.visibility == 'hidden'
 
           cy.get(`[data-testid^=tab-requirements-]`)
             .each(el => el.click())
@@ -347,10 +350,10 @@ Cypress.Commands.add('recreateDeployment', options => {
           // the tab clicks above are only queued: checking as this loop runs sees
           // the DOM from before them, without a hidden template's requirements.
           // A host the GUI instantiates for a new template appears later still.
-          findEventually(createDependencyQs).then(() => cy.document()).then($doc => {
+          findEventually(createDependencyQs, fixtureHidden ? 1500 : 4000).then(() => cy.document()).then($doc => {
             let dependencyCreate = $doc.querySelector(createDependencyQs)
             if(!dependencyCreate) {
-              cy.log(`Couldn't find create for ${template.name}.${dependency.name}, using '${createDependencyQs}' pretending hidden`)
+              cy.log(fixtureHidden ? `${match.name} is hidden` : `Couldn't find create for ${template.name}.${dependency.name}, using '${createDependencyQs}' pretending hidden`)
               recreateTemplate(match, HIDDEN)
               return
             }

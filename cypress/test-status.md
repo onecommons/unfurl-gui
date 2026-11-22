@@ -37,7 +37,7 @@ at all.
 | `00_visitor/form_fixture.cy.js`                             |  | CI | n/a | unknown |
 | `00_visitor/gallery.cy.js`                                  |  | CI | n/a | unknown |
 | `00_visitor/light_mode.cy.js`                               |  | CI | pass 2026-09-15 | unknown |
-| `00_visitor/mobile_layout.cy.js`                            |  | CI | failed 2026-11-21 | unknown |
+| `00_visitor/mobile_layout.cy.js`                            |  | CI | pass 2026-11-21 | unknown |
 | `00_visitor/route_smoke.cy.js`                              |  | CI | pass 2026-09-15 | unknown |
 | `00_visitor/visit_cloudchart.cy.js`                         |  | CI | pass 2026-09-15 | unknown |
 | `01_environments/a10.cy.js`                                 |  | n/a | failed 2026-09-15 | unknown |
@@ -56,7 +56,7 @@ at all.
 | `blueprints/aws__mediawiki__mariadb.cy.js`                  | dryrun, deploy | unknown | unknown | unknown |
 | `blueprints/aws__minecraft__minecraft.cy.js`                | dryrun, deploy | CI | pass 2026-09-15 | unknown |
 | `blueprints/aws__nestedcloud__nestedcloud.cy.js`            | dryrun, deploy | CI | unknown | unknown |
-| `blueprints/aws__nextcloud__floatingip.cy.js`               | dryrun, deploy | pass 2026-11-20 | pass 2026-11-21 | unknown |
+| `blueprints/aws__nextcloud__floatingip.cy.js`               | dryrun, deploy | pass 2026-11-20 | pass 2026-11-22 | unknown |
 | `blueprints/aws__nextcloud__memorydb.cy.js`                 | dryrun, deploy | pass 2026-11-20 | unknown | unknown |
 | `blueprints/aws__nextcloud__postgres.cy.js`                 | dryrun, deploy | pass 2026-11-20 | unknown | unknown |
 | `blueprints/aws__nextcloud__sh.cy.js`                       | dryrun, deploy | pass 2026-11-20 | unknown | unknown |
@@ -83,7 +83,7 @@ at all.
 | `blueprints/gcp__nextcloud__fullsh.cy.js`                   | dryrun, deploy | pass 2026-11-20 | unknown | unknown |
 | `blueprints/gcp__nextcloud__memorystore.cy.js`              | dryrun, deploy | pass 2026-11-20 | unknown | unknown |
 | `blueprints/gcp__nextcloud__postgres.cy.js`                 | dryrun, deploy | pass 2026-11-20 | unknown | unknown |
-| `blueprints/gcp__nextcloud__volume.cy.js`                   | dryrun, deploy | unknown | pass 2026-11-20 | unknown |
+| `blueprints/gcp__nextcloud__volume.cy.js`                   | dryrun, deploy | unknown | pass 2026-11-22 | unknown |
 | `blueprints/gcp__openvscode-server__openvscode-server.cy.js`| dryrun, deploy | unknown | unknown | unknown |
 | `blueprints/k8s__container-webapp5__container-webapp.cy.js` | dryrun, deploy | skip | skip | unknown |
 | `blueprints/k8s__ghost__ghost.cy.js`                        | dryrun, deploy | unknown | unknown | unknown |
@@ -93,12 +93,12 @@ at all.
 | `deployments/cloudmap-connect.cy.js`                        | dryrun | CI | pass 2026-11-19 | unknown |
 | `deployments/drafts.cy.js`                                  | dryrun, deploy | pass 2026-11-21 | skip | unknown |
 | `deployments/index-table-actions.cy.js`                     | dryrun | n/a | pass 2026-09-16 | unknown |
-| `deployments/k8s-secondary-provider.cy.js`                  | dryrun, deploy | blocked | blocked 2026-11-21: clicks "Add a Provider", hidden by `ADD_PROVIDER_ENABLED` | unknown |
+| `deployments/k8s-secondary-provider.cy.js`                  | dryrun, deploy | unknown | pass 2026-11-22 (dryrun; k8s parts not exercised, see notes) | unknown |
 | `deployments/multiple-workflows.cy.js`                      | dryrun, deploy | unknown | unknown | unknown |
-| `deployments/nested-tabs.cy.js`                             | dryrun, deploy | unknown | unknown | unknown |
-| `deployments/node-filter.cy.js`                             | dryrun, deploy | unknown | unknown | unknown |
+| `deployments/nested-tabs.cy.js`                             | dryrun, deploy | pass 2026-11-21 | unknown | unknown |
+| `deployments/node-filter.cy.js`                             | dryrun, deploy | pass 2026-11-21 | unknown | unknown |
 | `deployments/shared-dashboard.cy.js`                        | dryrun, deploy | n/a | pass 2026-11-20 | unknown |
-| `deployments/shared-redis.cy.js`                            | dryrun, deploy | n/a | pass 2026-11-20 | unknown |
+| `deployments/shared-redis.cy.js`                            | dryrun, deploy | n/a | pass 2026-11-22 | unknown |
 | `deployments/shared-volume-aws.cy.js`                       | dryrun, deploy | n/a | pass 2026-11-21 (dryrun) | unknown |
 | `deployments/shared-volume-gcp.cy.js`                       | dryrun, deploy | n/a | pass 2026-11-20 | unknown |
 | `deployments/smorgasbord.cy.js`                             |  | CI | pass 2026-11-19 | unknown |
@@ -115,9 +115,8 @@ at all.
     attachment included. Test 1 passed once (02:06 UTC); the later runs
     failed on a DNS dialog that closed without its field while GitLab's
     environments API errored, and on a deployments page that never loaded.
-  - `mobile_layout`: finds the one "Add External Resource" button but in
-    neither `.gl-card-footer` nor `.gl-card-header` -- the fork's card markup
-    differs from standalone's, so the container selectors need adapting.
+  - `mobile_layout` passes once it creates its environment with
+    `createGCPEnvironment` on gdk (the fork's card markup differed too).
   - `clone-draft`: the Azure provider dialog never opened -- its `?provider`
     visit was commented out -- and the `ARM_*`/`AZURE_*` values were unset.
     Test 2 then hit a stale-base 409 from test 1's teardown commit; test 1
@@ -127,10 +126,18 @@ at all.
     page disables "Add External Resource" while `freshState` runs: a refresh
     still in flight wiped the resource just added, and on gdk reset the
     dialog's tabs under the click.
-  - `k8s-secondary-provider` cannot start: its first step clicks "Add a
-    Provider", which `ADD_PROVIDER_ENABLED = false` hides (2026-09-16). With
-    no `K8S_*` set, `enterK8sInfo` types nothing, so whether a dry run needs a
-    reachable cluster is still unknown.
+  - `k8s-secondary-provider` (2026-11-22): test 1 passes since the
+    unsaved-changes guard fix. Test 2's 2023 fixture marks the k8s
+    `dockerhost` hidden; today the page offers a choice of host, so the
+    recreate helper now lets the page decide what is hidden. The deploy then
+    runs, but the dry-run job does only DNS and Cloud SQL: the k8s host's
+    configure is planned ("render waiting for dependents") but needs the
+    database's address, which a dry run never produces, so unfurl drops it
+    without reporting it (summary: 0 blocked, 0 skipped) and the app and
+    container go with it. Other dry runs do follow dependents; this one
+    cannot exercise Kubernetes, with or without credentials. Passes 2/2
+    since (one earlier run failed in `withJob`, the dashboard never showing
+    the job; not reproduced, cause unknown).
   - `drafts` (standalone): passes with `setResourceTemplateTitle` (a title
     typed before the dialog's default arrived was appended to it) and two
     selectors updated for the GUI's `host-for-<service>` templates and type
