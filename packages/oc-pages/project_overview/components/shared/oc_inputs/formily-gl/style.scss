@@ -402,6 +402,15 @@ $label-top-line-height: 40px;
         box-shadow: inset 0 0 0 1px $color-primary;
     }
 
+    /* Chrome paints an autofilled field its own background and text colour,
+       which page colours cannot override -- dark text on dark in dark mode.
+       The inset shadow covers the background; text-fill-color the text. */
+    .gl-form-input:-webkit-autofill {
+        -webkit-text-fill-color: var(--oc-control-color);
+        box-shadow: inset 0 0 0 1px var(--oc-control-border), inset 0 0 0 100px var(--oc-control-bg);
+        caret-color: var(--oc-control-color);
+    }
+
     textarea.gl-form-input {
         height: 53px;
         line-height: 21px;

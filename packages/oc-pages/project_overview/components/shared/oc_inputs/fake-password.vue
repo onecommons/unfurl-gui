@@ -28,7 +28,9 @@ export default defineComponent({
         // formily's handler twice per keystroke
         controlAttrs() {
             const {onInput, ...rest} = this.$attrs
-            return rest
+            // a secret the browser should neither offer nor fill: autofill also
+            // repaints the field in its own colours, unreadable in dark mode
+            return {autocomplete: 'off', ...rest}
         }
     },
     methods: {
