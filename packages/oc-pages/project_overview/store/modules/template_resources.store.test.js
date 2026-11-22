@@ -331,12 +331,11 @@ describe('editing properties', () => {
         expect(store.state.updates.preparedMutations).toHaveLength(1)
     })
 
-    // KNOWN BUG: the unchanged check looks the property up by propertyPath[0], which
-    // is undefined without a path, so an unchanged top-level value is staged again.
-    it('stages an unchanged top-level property', async () => {
+    // a form writing back the value it loaded made an untouched page "unsaved"
+    it('skips an unchanged top-level property', async () => {
         const store = await loadedStore()
         await store.dispatch('updateProperty', {deploymentName: 'aws', templateName: 'the_db', propertyName: 'size', propertyValue: 'small'})
-        expect(store.state.updates.preparedMutations).toHaveLength(1)
+        expect(store.state.updates.preparedMutations).toHaveLength(0)
     })
 
     it('debounces, keeping only the last change', async () => {

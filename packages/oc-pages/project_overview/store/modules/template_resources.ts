@@ -1004,9 +1004,11 @@ const actions = {
         const template = state.resourceTemplates[templateName]
 
         const fullPropertyPath = [...propertyPath, propertyName]
-        const templatePropertyValue = template.properties.find((prop: Json) => prop.name == propertyPath[0])?.value
-
         const firstComponent = fullPropertyPath.shift()
+        // by the path's first component, which is propertyName itself when the
+        // path is empty: propertyPath[0] was undefined there, so a top-level
+        // property never matched and rewriting an unchanged value queued a change
+        const templatePropertyValue = template.properties.find((prop: Json) => prop.name == firstComponent)?.value
 
         let templateNestedValue = templatePropertyValue
 
