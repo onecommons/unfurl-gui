@@ -142,11 +142,13 @@ const actions = {
                 application.projectPath = deployment.projectPath
 
                 if(!application.projectIcon && application.projectPath && application.projectPath != '.') {
-                    try {
-                        application.projectIcon = fetchProjectInfo(encodeURIComponent(application.projectPath)).then(projectInfo => projectInfo?.avatar_url)
-                    } catch(e) {
-                        commit('createError', {message: `Load dashboard: Couldn't fetch project icon for ${application.projectPath}`, severity: 'minor', context: e})
-                    }
+                    // the promise's own catch: a try around it never saw the rejection
+                    application.projectIcon = fetchProjectInfo(encodeURIComponent(application.projectPath))
+                        .then(projectInfo => projectInfo?.avatar_url)
+                        .catch(e => {
+                            commit('createError', {message: `Load dashboard: Couldn't fetch project icon for ${application.projectPath}`, severity: 'minor', context: e})
+                            return undefined
+                        })
                 }
 
                 deepFreeze(application)

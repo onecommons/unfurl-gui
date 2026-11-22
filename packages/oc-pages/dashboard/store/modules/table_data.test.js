@@ -36,6 +36,15 @@ function load(dictionaries, {lastPipeline = () => null, withDefaults = null} = {
 beforeEach(() => sessionStorage.clear())
 
 describe('loadDashboard', () => {
+    // a try around the lookup never saw its rejection, which went unhandled
+    it('reports a project icon that cannot be fetched, leaving the icon empty', async () => {
+        fetchProjectInfo.mockRejectedValue(new Error('404'))
+        const dict = deploymentDict('app', 'prod', {ApplicationBlueprint: {bp: {name: 'app-app'}}})
+        const {state, ctx} = await load([dict])
+        await expect(state.items[0].application.projectIcon).resolves.toBeUndefined()
+        expect(ctx.commit).toHaveBeenCalledWith('createError', expect.objectContaining({severity: 'minor'}))
+    })
+
     // one row per leaf: a deployment's row only when it has no resources, an
     // environment's only when it has no deployments; each carries the context above it
     it('fetches the environments and lists the leaf rows, hidden resources left out', async () => {
