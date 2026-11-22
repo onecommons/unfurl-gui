@@ -445,6 +445,8 @@ describe('variables and providers', () => {
             },
             categories: {cache: 'Caches'},
         })
+        const known = state.resourceTypeDictionaries.prod.DNSZone
+        Object.freeze(known) // store state: Vuex strict mode throws on a write outside a mutation
         const ctx = context(state)
 
         await actions.environmentFetchTypesWithParams(ctx, {environmentName: 'prod', params: {}})

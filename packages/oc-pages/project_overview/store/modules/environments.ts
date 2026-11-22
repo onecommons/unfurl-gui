@@ -784,7 +784,9 @@ const actions = {
             return
         }
 
-        const currentTypes = state.resourceTypeDictionaries[environmentName]
+        // A copy: these types are store state, and setting an icon on one
+        // directly trips Vuex strict mode on Unfurl Cloud, once per known type.
+        const currentTypes = {...state.resourceTypeDictionaries[environmentName]}
 
         Object.entries(types).forEach(([name, type]) => {
             try {
@@ -793,8 +795,11 @@ const actions = {
                 }
 
                 if(currentTypes[name]) {
+                    // the current type keeps it too: an incomplete fetched type
+                    // is dropped below in its favour
                     const icon = type.icon || currentTypes[name].icon
-                    currentTypes[name].icon = type.icon = icon
+                    currentTypes[name] = {...currentTypes[name], icon}
+                    type.icon = icon
                 }
 
                 if(currentTypes[name] && type._sourceinfo.incomplete) {
