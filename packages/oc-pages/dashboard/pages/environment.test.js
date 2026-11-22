@@ -29,7 +29,7 @@ const DeploymentResources = {
         ])
     },
 }
-const GlButton = {name: 'GlButton', render() { return h('button', slot(this.$slots.default)) }}
+const GlButton = {name: 'GlButton', props: ['disabled'], render() { return h('button', {disabled: this.disabled}, slot(this.$slots.default)) }}
 
 function mountEnvironment({isMobileLayout, userCanEdit, currentTab = 0}) {
     const getters = {
@@ -87,4 +87,21 @@ describe('the add external resource button', () => {
             const wrapper = mountEnvironment({isMobileLayout, userCanEdit: true, currentTab: 1})
             expect(addButtons(wrapper, 'header') + addButtons(wrapper, 'footer')).toBe(0)
         })
+})
+
+// a refresh ends by replacing the environment's resources, so one added
+// meanwhile was lost: on Unfurl Cloud the dialog's tabs reset under the user
+it('disables adding an external resource while the page refreshes', async () => {
+    Environment.methods.freshState.mockRestore()
+    let settle
+    jest.spyOn(Environment.methods, 'loadFreshState').mockReturnValue(new Promise(resolve => settle = resolve))
+    const wrapper = mountEnvironment({isMobileLayout: false, userCanEdit: true})
+    const button = () => wrapper.findAll('.header-controls button').find(b => b.text().includes(ADD))
+
+    await wrapper.vm.$nextTick()
+    expect(button().attributes('disabled')).toBeDefined()
+
+    settle()
+    await new Promise(resolve => setTimeout(resolve))
+    expect(button().attributes('disabled')).toBeUndefined()
 })

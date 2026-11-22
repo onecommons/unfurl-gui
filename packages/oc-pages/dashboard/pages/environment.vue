@@ -53,7 +53,7 @@ export default defineComponent({
     },
     data() {
         const width = {width: 'max(500px, 50%)'}
-        return {environment: {} as Record<string, any>, width, currentTab: 0, fetchedConnectable: false, fetchedProviders: false, isNewProvider: false, standalone, providerRecorded: false, providerRecord: null as Provider | null, variablesLoaded: false, savingProvider: false}
+        return {environment: {} as Record<string, any>, width, currentTab: 0, fetchedConnectable: false, fetchedProviders: false, isNewProvider: false, standalone, providerRecorded: false, providerRecord: null as Provider | null, variablesLoaded: false, savingProvider: false, refreshing: 0}
     },
     computed: {
         ...mapGetters([
@@ -469,7 +469,21 @@ export default defineComponent({
 
         lookupCloudProviderAlias,
 
+        // A count, not a flag: a save's refresh can start while the mount's is
+        // still running.
         async freshState() {
+            this.refreshing++
+            try {
+                await this.loadFreshState()
+            } finally {
+                this.refreshing--
+            }
+        },
+
+        // Clears prepared mutations up front and ends by replacing the
+        // environment's resources, so a resource added while it runs is lost:
+        // the Add buttons stay disabled until it settles.
+        async loadFreshState() {
             this.clearPreparedMutations()
 
             const environmentName = this.environmentName
@@ -777,7 +791,7 @@ export default defineComponent({
                             </p>
                         </div>
                         <div v-if="userCanEdit">
-                            <gl-button variant="confirm" @click="addExternalResources">
+                            <gl-button variant="confirm" :disabled="refreshing > 0" @click="addExternalResources">
                                 <div>
                                     <gl-icon name="plus"/>
                                     {{__('Add External Resource')}}
@@ -842,7 +856,7 @@ export default defineComponent({
                 </template>
                 <template #primary-controls>
                     <div v-if="!isMobileLayout && canAddExternalResources" class="confirm-container">
-                        <gl-button variant="confirm" @click="addExternalResources">
+                        <gl-button variant="confirm" :disabled="refreshing > 0" @click="addExternalResources">
                             <div>
                                 <gl-icon name="plus"/>
                                 {{__('Add External Resource')}}
@@ -852,7 +866,7 @@ export default defineComponent({
                 </template>
                 <template #primary-controls-footer>
                     <div v-if="isMobileLayout && canAddExternalResources" class="confirm-container">
-                        <gl-button variant="confirm" @click="addExternalResources">
+                        <gl-button variant="confirm" :disabled="refreshing > 0" @click="addExternalResources">
                             <div>
                                 <gl-icon name="plus"/>
                                 {{__('Add External Resource')}}
