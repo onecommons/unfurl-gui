@@ -55,7 +55,7 @@ at all.
 | `blueprints/aws__container-webapp__dockerhub.cy.js`         | dryrun, deploy | skip | skip | unknown |
 | `blueprints/aws__mediawiki__mariadb.cy.js`                  | dryrun, deploy | unknown | unknown | unknown |
 | `blueprints/aws__minecraft__minecraft.cy.js`                | dryrun, deploy | CI | pass 2026-09-15 | unknown |
-| `blueprints/aws__nestedcloud__nestedcloud.cy.js`            | dryrun, deploy | skip, failed 2026-11-19 | skip | unknown |
+| `blueprints/aws__nestedcloud__nestedcloud.cy.js`            | dryrun, deploy | CI | unknown | unknown |
 | `blueprints/aws__nextcloud__floatingip.cy.js`               | dryrun, deploy | unknown | unknown | unknown |
 | `blueprints/aws__nextcloud__memorydb.cy.js`                 | dryrun, deploy | unknown | unknown | unknown |
 | `blueprints/aws__nextcloud__postgres.cy.js`                 | dryrun, deploy | unknown | unknown | unknown |
@@ -68,9 +68,9 @@ at all.
 | `blueprints/az__nextcloud__nextcloud.cy.js`                 | dryrun, deploy | unknown | unknown | unknown |
 | `blueprints/az__nextcloud__sh.cy.js`                        | dryrun, deploy | unknown | unknown | unknown |
 | `blueprints/do__nestedcloud__nestedcloud.cy.js`             | dryrun, deploy | skip | skip | unknown |
-| `blueprints/do__nextcloud__mail.cy.js`                      | dryrun, deploy | unknown | unknown | unknown |
+| `blueprints/do__nextcloud__mail.cy.js`                      | dryrun, deploy | pass 2026-11-20 | unknown | unknown |
 | `blueprints/gcp__baserow__sh.cy.js`                         | dryrun, deploy | unknown | unknown | unknown |
-| `blueprints/gcp__cachet__cachet.cy.js`                      | dryrun, deploy | unknown | unknown | unknown |
+| `blueprints/gcp__cachet__cachet.cy.js`                      | dryrun, deploy | pass 2026-11-20 | unknown | unknown |
 | `blueprints/gcp__container-webapp__container-webapp.cy.js`  | dryrun, deploy | skip | skip | unknown |
 | `blueprints/gcp__cronicle__cronicle.cy.js`                  | dryrun, deploy | unknown | unknown | unknown |
 | `blueprints/gcp__discourse__discourse.cy.js`                | dryrun, deploy | unknown | unknown | unknown |
@@ -79,43 +79,71 @@ at all.
 | `blueprints/gcp__mediawiki__mariadb.cy.js`                  | dryrun, deploy | unknown | unknown | unknown |
 | `blueprints/gcp__memos__memos.cy.js`                        | dryrun, deploy | unknown | unknown | unknown |
 | `blueprints/gcp__minecraft__minecraft.cy.js`                | dryrun, deploy | unknown | unknown | unknown |
-| `blueprints/gcp__nestedcloud__nestedcloud.cy.js`            | dryrun, deploy | skip | skip | unknown |
-| `blueprints/gcp__nextcloud__fullsh.cy.js`                   | dryrun, deploy | unknown | unknown | unknown |
-| `blueprints/gcp__nextcloud__memorystore.cy.js`              | dryrun, deploy | unknown | unknown | unknown |
+| `blueprints/gcp__nestedcloud__nestedcloud.cy.js`            | dryrun, deploy | skip, pass 2026-11-20 | skip | unknown |
+| `blueprints/gcp__nextcloud__fullsh.cy.js`                   | dryrun, deploy | pass 2026-11-20 | unknown | unknown |
+| `blueprints/gcp__nextcloud__memorystore.cy.js`              | dryrun, deploy | pass 2026-11-20 | unknown | unknown |
 | `blueprints/gcp__nextcloud__postgres.cy.js`                 | dryrun, deploy | unknown | unknown | unknown |
-| `blueprints/gcp__nextcloud__volume.cy.js`                   | dryrun, deploy | unknown | unknown | unknown |
+| `blueprints/gcp__nextcloud__volume.cy.js`                   | dryrun, deploy | unknown | pass 2026-11-20 | unknown |
 | `blueprints/gcp__openvscode-server__openvscode-server.cy.js`| dryrun, deploy | unknown | unknown | unknown |
 | `blueprints/k8s__container-webapp5__container-webapp.cy.js` | dryrun, deploy | skip | skip | unknown |
 | `blueprints/k8s__ghost__ghost.cy.js`                        | dryrun, deploy | unknown | unknown | unknown |
 | `blueprints/k8s__wordpress__wordpress.cy.js`                | dryrun, deploy | unknown | blocked 2026-09-17 | unknown |
+| `deployments/blueprint-deployment-count.cy.js`              | dryrun | n/a | pass 2026-11-21 | unknown |
 | `deployments/clone-draft.cy.js`                             | dryrun, deploy | skip, failed 2026-11-19 | skip | unknown |
+| `deployments/cloudmap-connect.cy.js`                        | dryrun | CI | pass 2026-11-19 | unknown |
 | `deployments/drafts.cy.js`                                  | dryrun, deploy | skip, failed 2026-11-19 | skip | unknown |
 | `deployments/index-table-actions.cy.js`                     | dryrun | n/a | pass 2026-09-16 | unknown |
 | `deployments/k8s-secondary-provider.cy.js`                  | dryrun, deploy | unknown | unknown | unknown |
 | `deployments/multiple-workflows.cy.js`                      | dryrun, deploy | unknown | unknown | unknown |
 | `deployments/nested-tabs.cy.js`                             | dryrun, deploy | unknown | unknown | unknown |
 | `deployments/node-filter.cy.js`                             | dryrun, deploy | unknown | unknown | unknown |
-| `deployments/shared-dashboard.cy.js`                        | dryrun, deploy | n/a | unknown | unknown |
-| `deployments/shared-redis.cy.js`                            | dryrun, deploy | unknown | unknown | unknown |
-| `deployments/shared-volume-aws.cy.js`                       | dryrun, deploy | unknown | unknown | unknown |
-| `deployments/shared-volume-gcp.cy.js`                       | dryrun, deploy | unknown | unknown | unknown |
-| `deployments/smorgasbord.cy.js`                             |  | CI | pass 2026-09-15 | unknown |
+| `deployments/shared-dashboard.cy.js`                        | dryrun, deploy | n/a | pass 2026-11-20 | unknown |
+| `deployments/shared-redis.cy.js`                            | dryrun, deploy | n/a | pass 2026-11-20 | unknown |
+| `deployments/shared-volume-aws.cy.js`                       | dryrun, deploy | n/a | unknown | unknown |
+| `deployments/shared-volume-gcp.cy.js`                       | dryrun, deploy | n/a | pass 2026-11-20 | unknown |
+| `deployments/smorgasbord.cy.js`                             |  | CI | pass 2026-11-19 | unknown |
 | `yarn test:ufsv-patch`                                      | dryrun | unknown | n/a | n/a |
 
 ## Provenance of the dated cells
 
+- **standalone and gdk, 2026-11-19/20** -- the Connect and cloudmap work.
+  - `aws__nestedcloud__nestedcloud` and `cloudmap-connect` pass standalone
+    without redis, and with `CACHE_REDIS_URL` once unfurl `9cf3fdc1` (a
+    pickled LocalEnv) and `c39af9cf` (a 409 on `create_ensemble` against a
+    dirty tree) are in. CI runs them from `a8ee4ba0`, so its unfurl image needs
+    both.
+  - The gcp specs that deploy pass once unfurl skips the provider check in a
+    dry run (unfurl `4740486f`) and
+    `run-unfurl.sh` supplies a placeholder `UNFURL_PROJECT_TOKEN` (`106de8e3`):
+    the test's service-account key is not a real one.
+  - `shared-dashboard` passes on gdk only with `DEPLOY_IMAGE` set to an image
+    with unfurl `4740486f` or later (see CLAUDE.md, "Choosing the unfurl a
+    deploy job runs"). gdk's default `ghcr.io/onecommons/unfurl:local-cloud-endpoint`
+    still checks the GCP key in a dry run, so the deploy job fails on it.
+  - On gdk, `smorgasbord` needed `selectFile` for the GCP key (Cypress 15's
+    `cy.fixture` with an encoding yields the JSON as a string) and
+    `cloudmap-connect` needed `onecommons/blueprints/nestedcloud` and
+    `discourse` pushed there; gdk's `onecommons/cloudmap` holds the fixture
+    cloudmap.
+
 - **standalone, 2026-11-19** -- three skipped specs, run with
   `SPEC_SKIP_GLOBS='*container-webapp*'` against `unfurl serve --gui` on
   `vue3`, with and without the `/types` fixes of that day. Each failed at the
-  same step both ways; no cause was established for any of them.
+  same step both ways.
 
-  - `aws__nestedcloud__nestedcloud` never offers
-    `resource-selection-DiscourseApp`. That needs the AWS environment to exist
-    already: run first in its invocation, the spec fails earlier, at
-    `external-resource-tab-unfurl.nodes.DNSZone`.
+  - `aws__nestedcloud__nestedcloud` failed for three reasons, all since
+    fixed: the old-format public cloudmap gave no types (the test server now
+    reads `testing-shared/fixtures/cloudmap.yaml`); the blueprint imported the
+    obsolete `unfurl-types` (unfurl.cloud `onecommons/testing/nestedcloud`
+    `b71dc58` imports `std`); and `recreateDeployment` checked for a hidden
+    host's create button before the GUI had added the host. `az__` and `do__`
+    still fail earlier, waiting for a `Create New Environment` button, as
+    `clone-draft` does.
   - `drafts` never renders `card-self-hosted-mariadb`.
   - `clone-draft` times out on both tests waiting for a
     `Create New Environment` button.
+
+  No cause was established for `drafts` or `clone-draft`.
 
 - **gdk, 2026-09-16** -- re-ran minecraft, `route_smoke`, `light_mode`,
   `visit_cloudchart` and `smorgasbord` against a rebuilt unfurl-server carrying
