@@ -105,7 +105,9 @@ export async function shareEnvironmentVariables(projectPath: string, sourceEnvir
 
     const patch: Record<string, EnvironmentVariable> = {}
     const transferredVariables: string[] = []
-    for(const environmentVariable of await tryFetchEnvironmentVariables(projectPath) as EnvironmentVariable[]) {
+    const environmentVariables = await tryFetchEnvironmentVariables(projectPath)
+    if(!environmentVariables) throw new Error(`Could not read the variables of ${projectPath} to share them`)
+    for(const environmentVariable of environmentVariables) {
         if(environmentVariable.environment_scope != sourceEnvironment) continue
         if(!variables.includes(environmentVariable.key)) continue
         delete environmentVariable.id

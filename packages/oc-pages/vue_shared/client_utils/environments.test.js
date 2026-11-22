@@ -95,6 +95,13 @@ describe('shareEnvironmentVariables', () => {
     })
 })
 
+// a failed read came back undefined and was iterated: "not iterable"
+it('shareEnvironmentVariables says when it cannot read the variables', async () => {
+    envvars.tryFetchEnvironmentVariables.mockResolvedValue(undefined)
+    await expect(envs.shareEnvironmentVariables('org/dash', 'source', 'target', ['TOKEN']))
+        .rejects.toThrow('Could not read the variables of org/dash')
+})
+
 describe('deleteEnvironmentByName', () => {
     it('stops and deletes through the paths the environments page gives', async () => {
         axios.get.mockResolvedValue({data: {environments: [{name: 'prod', stop_path: '/stop', delete_path: '/delete'}]}})
