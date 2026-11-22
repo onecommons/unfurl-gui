@@ -80,10 +80,20 @@ const mutations = {
     }
 }
 
+// A deploy records its pipeline in the deploy path as it is triggered, and the
+// page it lands on lists the jobs straight away, often before GitLab has
+// created the pipeline's job. Ask again for a while rather than show a
+// deployment with no job until the page is reloaded.
+const PENDING_JOB_RETRIES = 10
+const PENDING_JOB_RETRY_MS = 3000
+let pendingJobRetries = 0
+let pendingJobTimer: ReturnType<typeof setTimeout> | null = null
+
 const actions = {
-    populateDeploymentItems({getters, rootGetters, commit}: ActionContext<State, any>, items: DashboardItem[]) {
+    populateDeploymentItems({getters, rootGetters, commit, dispatch}: ActionContext<State, any>, items: DashboardItem[]) {
         const dict: State['deploymentItems'] = {}
         const errors: Record<string, boolean> = {}
+        let jobPending = false
         for(const item of items) {
             let itemKey
             try {
@@ -105,8 +115,14 @@ const actions = {
                         .pop() || []
 
 
+                    const newest: DeploymentItemContext['pipeline'] = _.last(context.deployPath?.pipelines)
+                    const newestPending = !!newest && !window.gon.unfurl_gui && !getters.jobByPipelineId(newest.id)
+                    if(newestPending) jobPending = true
+
                     if((context.deployPath?.pipelines?.length || 0) > 0 && !pipeline) {
-                        if(!window.gon.unfurl_gui) {
+                        if(newestPending) {
+                            context.pipeline = newest
+                        } else if(!window.gon.unfurl_gui) {
                             throw new Error('Active pipeline expected, but not found')
                         }
                     }
@@ -143,6 +159,21 @@ const actions = {
             }
         }
         commit('setDeploymentItems', dict)
+
+        if(!jobPending) {
+            pendingJobRetries = 0
+        } else if(!pendingJobTimer && pendingJobRetries < PENDING_JOB_RETRIES) {
+            pendingJobRetries++
+            pendingJobTimer = setTimeout(async () => {
+                pendingJobTimer = null
+                try {
+                    await dispatch('populateJobsList')
+                } catch(e) {
+                    console.error('failed to look up jobs again:', (e as Error).message)
+                }
+                dispatch('populateDeploymentItems', items)
+            }, PENDING_JOB_RETRY_MS)
+        }
     },
     async populateJobsList({rootGetters, commit}: ActionContext<State, any>) {
         let result

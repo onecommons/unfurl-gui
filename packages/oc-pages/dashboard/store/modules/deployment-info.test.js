@@ -163,6 +163,35 @@ describe('the deployment-info store', () => {
         expect(standalone.commit).not.toHaveBeenCalledWith('createError', expect.anything(), expect.anything())
     })
 
+    // A deploy records its pipeline as it is triggered, and the page it lands
+    // on lists the jobs before GitLab has created the pipeline's job.
+    it('waits for the job of a pipeline just triggered, rather than reporting it', async () => {
+        jest.useFakeTimers()
+        try {
+            const ctx = {...context({pipelines: [{id: 3}]}), dispatch: jest.fn()}
+            actions.populateDeploymentItems(ctx, items)
+
+            expect(ctx.commit).not.toHaveBeenCalledWith('createError', expect.anything(), expect.anything())
+            const item = getters.deploymentItemDirect(ctx.state)({environment: 'prod', deployment: {name: 'app'}})
+            expect(item).toMatchObject({pipeline: {id: 3}})
+            expect(item.job).toBeUndefined()
+
+            await jest.runOnlyPendingTimersAsync()
+            expect(ctx.dispatch).toHaveBeenCalledWith('populateJobsList')
+            expect(ctx.dispatch).toHaveBeenLastCalledWith('populateDeploymentItems', items)
+
+            // once the job is listed it stops asking
+            mutations.setJobsByPipelineId(ctx.state, {3: {id: '30', status: 'RUNNING'}})
+            ctx.dispatch.mockClear()
+            actions.populateDeploymentItems(ctx, items)
+            expect(getters.deploymentItemDirect(ctx.state)({environment: 'prod', deployment: {name: 'app'}}).job).toMatchObject({id: '30'})
+            await jest.runOnlyPendingTimersAsync()
+            expect(ctx.dispatch).not.toHaveBeenCalled()
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
     it('indexes the jobs list by pipeline', async () => {
         graphqlClient.query.mockResolvedValue({data: {project: {pipelines: {nodes: [
             {id: 'gid://gitlab/Ci::Pipeline/5', jobs: {nodes: [{id: 'gid://gitlab/Ci::Build/50', status: 'RUNNING'}]}},
