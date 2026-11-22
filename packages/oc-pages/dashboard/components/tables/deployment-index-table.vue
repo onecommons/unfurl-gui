@@ -840,6 +840,20 @@ export default defineComponent({
 </style>
 <style scoped>
 
+/* Narrower than its columns (about 1000px on a deployment's own page), the row
+   ran off the right edge: cells wrap at spaces, and what still does not fit
+   scrolls -- min-content makes the table grow to it, or the wrapper would only
+   clip. The actions dropdown is fixed-positioned, so the scroller cannot clip it. */
+.deployment-index-table {
+    overflow-x: auto;
+}
+.deployment-index-table :deep(.oc-table) {
+    min-width: min-content;
+}
+.deployment-index-table :deep(.oc-table-row > *) {
+    white-space: normal;
+}
+
 .deployment-index-table :deep(.highlight) {
     background-color: white;
     transition: background-color 0.5s;
