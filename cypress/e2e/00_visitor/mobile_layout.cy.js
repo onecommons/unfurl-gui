@@ -25,6 +25,13 @@ function expectLayout(mobile) {
 
 describe('Mobile layout', () => {
   before(() => {
+    // standalone's setup script makes the environments; an Unfurl Cloud signup
+    // starts with an empty dashboard. With resources, because the button this
+    // moves lives on the resources card -- an environment without any shows
+    // an empty state with a button of its own instead.
+    if(!STANDALONE) {
+      cy.createGCPEnvironment({environmentName: 'mobile-layout', shouldCreateExternalResource: true})
+    }
     cy.visit(`${base}/-/environments`)
     cy.withStore().then(store => {
       const environments = store.getters.getEnvironments || []

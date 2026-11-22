@@ -17,9 +17,9 @@ function mariaDBSaves(title, fixture) {
   cy.get('[data-testid="card-self-hosted-mariadb"]').should('exist')
 
   cy.get('[data-testid="tab-requirements-self-hosted-mariadb"]').click()
-  cy.get('[data-testid="create-dependency-db-dockerhost.host"]').click()
+  cy.get('[data-testid="create-dependency-host-for-self-hosted-mariadb.host"]').click()
 
-  cy.get('[data-testid^="resource-selection-unfurl.nodes."]').click()
+  cy.get('[data-testid="resource-selection-GCPComputeInstance"]').click()
 
   cy.get('.modal-content').within(() => {
     cy.contains('button:visible', 'Next').click()
