@@ -13,7 +13,7 @@ import OcListResource from '../../../project_overview/components/shared/oc_list_
 import OcTemplateHeader from '../../../project_overview/components/shared/oc_template_header.vue';
 import TemplateButtons from '../../../project_overview/components/template/template_buttons.vue';
 import OcTab from 'oc_vue_shared/components/oc/oc-tab.vue'
-import { cloudProviderFriendlyName, slugify, generateCardId, CLOUD_PROVIDER_TYPES } from '../../util'
+import { cloudProviderFriendlyName, slugify, generateCardId, CLOUD_PROVIDER_TYPES, lookupCloudProviderAlias } from '../../util'
 import { deleteDeploymentTemplate } from '../../../project_overview/store/modules/deployment_template_updates'
 import {bus} from 'oc_vue_shared/bus'
 import {projectPathToHomeRoute} from 'oc_vue_shared/client_utils/dashboard'
@@ -241,13 +241,28 @@ export default defineComponent({
             return _.uniq(['Other', ...Object.keys(this.mappedAvailableTypes || {})]).reverse()
         },
 
+        // the provider types this environment has: saved connections, and
+        // cards for any added since -- other cards resolve to no provider
+        environmentProviderTypes(): string[] {
+            const types = [
+                ...Object.values<{type?: string}>(this.getCurrentEnvironment?.connections || {}).map(c => c?.type),
+                ...[this.getPrimaryCard, ...(this.getPrimaryCard?.name ? this.getCardsInTopology(this.getPrimaryCard.name) : [])]
+                    .map((card: {type?: string} | undefined) => card?.type),
+            ]
+            return types.map(lookupCloudProviderAlias).filter((t): t is string => !!t)
+        },
         availableProviderTypes() {
             if(this.selectingProvider) { // force recompute when modal opens
                 // From the shared list, not a local copy: this had three of the
                 // five spelled out, so gcp and aws were never offered.
                 // resolveResourceTypeFromAny returns undefined for a type the
                 // environment has not loaded, which renders as a blank row.
-                return CLOUD_PROVIDER_TYPES.map(this.resolveResourceTypeFromAny).filter(Boolean)
+                // Any provider can be a secondary -- a GCP DNS zone in an aws
+                // environment, a k8s container host in a gcp one -- but not one
+                // the environment already has.
+                return CLOUD_PROVIDER_TYPES
+                    .filter(type => !this.environmentProviderTypes.includes(type))
+                    .map(this.resolveResourceTypeFromAny).filter(Boolean)
             }
             return []
         },

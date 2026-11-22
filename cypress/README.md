@@ -442,8 +442,10 @@ the page, and on OK (which Cypress always answers) it cleared the provider just
 added, leaving "Save Changes" disabled. Same-path navigations now pass the
 guard, and `k8s-secondary-provider`'s environment step passes on gdk.
 
-Still open: the modal offers every cloud provider as a secondary one, and the
-Kubernetes ingress controller card renders behind the modal rather than in it.
+It offers every cloud provider type the environment does not already have
+(2026-11-22): any can be a secondary -- a GCP DNS zone in an aws environment, a
+k8s container host in a gcp one. Still open: the Kubernetes ingress controller
+card renders behind the modal rather than in it.
 
 Generic is deliberately not in that list. It is not the absence of a provider --
 a Generic environment gets a `_default_provider` of type
