@@ -1,12 +1,17 @@
 import {dashboardPath} from './dashboard-path'
 const ENVIRONMENT_NAME = Cypress.env('AZ_ENVIRONMENT_NAME')
-const ARM_CLIENT_ID = Cypress.env('ARM_CLIENT_ID')
-const ARM_TENANT_ID = Cypress.env('ARM_TENANT_ID')
-const ARM_SUBSCRIPTION_ID = Cypress.env('ARM_SUBSCRIPTION_ID')
-const ARM_CLIENT_SECRET = Cypress.env('ARM_CLIENT_SECRET')
-const AZURE_RESOURCE_GROUP = Cypress.env('AZURE_RESOURCE_GROUP')
-const AZURE_SUBNET = Cypress.env('AZURE_SUBNET')
-const AZURE_VIRTUAL_NETWORK = Cypress.env('AZURE_VIRTUAL_NETWORK')
+// defaulted rather than required: a dry run never calls Azure, and an unset
+// variable otherwise fails as `cy.type() ... You passed in: undefined`, as
+// create-digitalocean-environment.js does for its token
+const NO_GUID = '00000000-0000-0000-0000-000000000000'
+const PLACEHOLDER = 'cypress-placeholder-not-a-secret'
+const ARM_CLIENT_ID = Cypress.env('ARM_CLIENT_ID') || NO_GUID
+const ARM_TENANT_ID = Cypress.env('ARM_TENANT_ID') || NO_GUID
+const ARM_SUBSCRIPTION_ID = Cypress.env('ARM_SUBSCRIPTION_ID') || NO_GUID
+const ARM_CLIENT_SECRET = Cypress.env('ARM_CLIENT_SECRET') || PLACEHOLDER
+const AZURE_RESOURCE_GROUP = Cypress.env('AZURE_RESOURCE_GROUP') || 'cypress-placeholder'
+const AZURE_SUBNET = Cypress.env('AZURE_SUBNET') || 'cypress-placeholder'
+const AZURE_VIRTUAL_NETWORK = Cypress.env('AZURE_VIRTUAL_NETWORK') || 'cypress-placeholder'
 
 
 const REPOS_NAMESPACE = Cypress.env('REPOS_NAMESPACE')
@@ -62,7 +67,9 @@ Cypress.Commands.add('createAzEnvironment', (options) => {
 
     cy.wait(BASE_TIMEOUT / 2)
 
-    //cy.visit(dashboardPath(`/-/environments/${environmentName}?provider`))
+    // the provider's inputs are in the generic #providerModal, which opens only
+    // on `?provider` (environment.vue's showingProviderModal), as for DigitalOcean
+    cy.visit(dashboardPath(`/-/environments/${environmentName}?provider`))
 
     cy.getInputOrTextarea('[data-testid="oc-input-primary_provider-AZURE_CLIENT_ID"]').type(ARM_CLIENT_ID)
     cy.getInputOrTextarea('[data-testid="oc-input-primary_provider-AZURE_SECRET"]').type(ARM_CLIENT_SECRET)

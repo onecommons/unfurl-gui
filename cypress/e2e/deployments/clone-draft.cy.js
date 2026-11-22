@@ -1,6 +1,7 @@
 import {deploymentFixturePath} from '../../support/deployment-fixture'
 const DASHBOARD_DEST = Cypress.env('DASHBOARD_DEST')
 const BASE_TIMEOUT = Cypress.env('BASE_TIMEOUT')
+const DRYRUN = Cypress.env('DRYRUN')
 const fixture = deploymentFixturePath('az__nextcloud__sh')
 
 function deploymentName(baseTitle) {
@@ -9,7 +10,15 @@ function deploymentName(baseTitle) {
 
 function shouldDeploy(deploymentTemplateTitle) {
   // copied from should deploy with alterations
-  cy.get('[data-testid="deploy-button"]:not([disabled])').click()
+  cy.whenGitlab(() => {
+    if(DRYRUN) {
+      // as recreateDeployment does: the deploy button alone runs it for real
+      cy.get('[data-testid="deploy-options"] [data-testid="base-dropdown-toggle"]').click()
+      cy.get('[data-testid="toggle-dry-run"]').check({force: true})
+    }
+  })
+  // forced, as in recreateDeployment: the dry-run popover can cover the button
+  cy.get('[data-testid="deploy-button"]:not([disabled])').click({force: true})
   cy.whenUnfurlGUI(() => {
     cy.url({timeout: BASE_TIMEOUT * 10}).should('not.include', 'deployment-drafts')
     cy.wait(BASE_TIMEOUT)
@@ -30,7 +39,8 @@ function shouldDeploy(deploymentTemplateTitle) {
     // TODO make this info available
     // cy.verifyDeployment({deployment, env, dnsZone, sub: subdomain, expectExisting, verificationRoutine}, options.verificationArgs || {})
 
-    cy.undeploy(deploymentTemplateTitle)
+    // teardown has no dry run: under DRYRUN its job would run for real
+    cy.undeploy(deploymentTemplateTitle, {verify: !DRYRUN})
   })
 }
 
@@ -47,7 +57,8 @@ function editAndDeploy(title) {
 }
 
 function cloneDeployment(ogTitle, cloneTitle) {
-  cy.visit(`/${DASHBOARD_DEST}/-/deployments?show=drafts`)
+  // every deployment, not just drafts: the second test clones a deployed one
+  cy.visit(`/${DASHBOARD_DEST}/-/deployments`)
 
   cy.deploymentRowAction(ogTitle, 'Clone Deployment')
 
