@@ -29,6 +29,18 @@ function typeToTemplateParams(type) {
   return templateParams
 }
 
+// An application type a blueprint is built from rather than one to deploy: it
+// is creatable only through its requirements. A blueprint's own root type is
+// built the same way, so it counts as one to deploy. Types from the cloudmap
+// say which operations they define (cloudmap-catalog.ts); a /types export
+// doesn't, so there the old test applies: only blueprints were given "connect".
+function isGenericApplication(type, category) {
+  if(category != 'app' && category != 'Application') return false
+  const {operations, blueprint} = type.metadata || {}
+  if(Array.isArray(operations)) return operations.length == 0 && !blueprint
+  return !type.implementations.includes('connect')
+}
+
 export default async function getFormattedData() {
   const {ResourceType, Overview} = (await getData())
   const types = Object.values(ResourceType)
@@ -91,7 +103,7 @@ export default async function getFormattedData() {
     }
 
     if(category && type.implementations.length > 0 ) {
-      if(category == 'app' && !type.implementations.includes('connect')) { // this is an abstract type
+      if(isGenericApplication(type, category)) {
         return
       }
       return {

@@ -427,7 +427,7 @@ const CLOUDMAP_SELECT = '/instantiates,/dependencies,/metadata/title,/metadata/d
 // must match SELECT in testing-shared/cloudmap-services-fixture.py
 const CLOUDMAP_SERVICES_SELECT = '/type,/status,/metadata/title,/metadata/description,/instantiated_by,/instantiated,/source,/instantiates'
 
-async function getCloudmap(query: string[]): Promise<unknown> {
+export async function getCloudmap(query: string[]): Promise<unknown> {
     const source = cloudmapSource()
     // a server without a cloudmap: an empty answer, cached like any other
     if(!source) return {}
@@ -444,7 +444,7 @@ async function getCloudmap(query: string[]): Promise<unknown> {
 let cloudmapTypesPromise: Promise<Record<string, CloudmapResourceType>> | undefined
 
 // Once per page; a failure is retried by the next call, and leaves the types fetch without them.
-function fetchCloudmapTypes() {
+export function fetchCloudmapTypes() {
     if(!cloudmapTypesPromise) {
         cloudmapTypesPromise = (async () => {
             try {
