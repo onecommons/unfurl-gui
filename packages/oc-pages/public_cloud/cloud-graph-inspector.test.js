@@ -30,7 +30,7 @@ jest.mock('oc_vue_shared/client_utils/unfurl-server', () => ({}))
 const ROOT_URL = graph.roots[0].url
 const SOURCE_URL = graph.sections.Instantiations[ROOT_URL].rels.source[0].url
 
-// a type whose name is also read as a repository's url, as /graph answers for a blueprint's type
+// a type whose name is also read as a repository's url, as /cloudmap/graph answers for a blueprint's type
 const TYPE = 'App@example.com/org/app'
 const TYPE_GRAPH = {
     roots: [{url: TYPE, kind: 'Repository'}, {url: TYPE, kind: 'Type'}],
@@ -44,7 +44,7 @@ function notFound(url) {
     return Promise.reject(new Error(`no record at ${url}`))
 }
 
-// /graph answers with the mock for any url it holds, as a single-record walk would
+// /cloudmap/graph answers with the mock for any url it holds, as a single-record walk would
 function graphFetcher() {
     return jest.fn(url => {
         if(url == TYPE) return Promise.resolve(TYPE_GRAPH)

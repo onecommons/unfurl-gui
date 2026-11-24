@@ -26,15 +26,15 @@ test("standalone's '/' base stays on the page's own host", async () => {
 
     await fetchGraph('git://x')
 
-    expect(global.fetch.mock.calls[0][0]).toMatch(/^\/graph\?/)
+    expect(global.fetch.mock.calls[0][0]).toMatch(/^\/cloudmap\/graph\?/)
 })
 
-test('asks /graph for the url, encoded', async () => {
+test('asks /cloudmap/graph for the url, encoded', async () => {
     respond({roots: [{url: 'git://x#:a b', kind: 'Artifact'}]})
 
     const graph = await fetchGraph('git://x#:a b')
 
-    expect(requested().pathname).toEqual('/services/unfurl-server/graph')
+    expect(requested().pathname).toEqual('/services/unfurl-server/cloudmap/graph')
     expect(requested().searchParams.get('url')).toEqual('git://x#:a b')
     expect(graph.roots[0].kind).toEqual('Artifact')
 })

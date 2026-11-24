@@ -2,7 +2,7 @@ import {DEFAULT_UNFURL_SERVER_URL, unfurlServerUrlOverride} from 'oc_vue_shared/
 
 type Json = Record<string, any>
 
-// the shapes unfurl's /graph returns (unfurl/server/schemas.py GraphJson)
+// the shapes unfurl's /cloudmap/graph returns (unfurl/server/schemas.py GraphJson)
 export interface GraphRoot {url: string, kind: string, [key: string]: unknown}
 export type RelationEntry = string | Json
 export interface GraphNode {kind?: string, url?: string, rels?: Record<string, RelationEntry[]>, type_refs?: Json[], [key: string]: unknown}
@@ -15,7 +15,7 @@ function serverUrl(path: string, params: Record<string, string | undefined>) {
   for(const [key, value] of Object.entries(params)) {
     if(value) search.set(key, value)
   }
-  // standalone's base is '/', which would make a protocol-relative '//graph'
+  // standalone's base is '/', which would make a protocol-relative '//cloudmap/graph'
   return `${base}/${path}?${search}`.replace(/^\/+/, '/')
 }
 
@@ -35,7 +35,7 @@ async function getJson(url: string): Promise<Json> {
 
 /** The neighbourhood of one record: its node and every record a walk from it reaches. */
 export async function fetchGraph(url: string): Promise<Graph> {
-  const graph = await getJson(serverUrl('graph', {url}))
+  const graph = await getJson(serverUrl('cloudmap/graph', {url}))
   if(graph.error) throw new Error(graph.error)
   return graph as Graph
 }

@@ -383,6 +383,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cloudmap/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * CloudMap graph
+         * @description Return the CloudMap dependency graph as JSON, optionally filtered to a single URL.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    auth_project?: string | null;
+                    latest_commit?: string | null;
+                    branch?: string | null;
+                    cloudmap_path?: string | null;
+                    url?: string | null;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description CloudMap dependency graph as JSON */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CloudMapResponse"];
+                    };
+                };
+                /** @description Validation error */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/create_ensemble": {
         parameters: {
             query?: never;
@@ -874,60 +928,6 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["HTTPError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/graph": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * CloudMap graph
-         * @description Return the CloudMap dependency graph as JSON, optionally filtered to a single URL.
-         */
-        get: {
-            parameters: {
-                query?: {
-                    auth_project?: string | null;
-                    latest_commit?: string | null;
-                    branch?: string | null;
-                    cloudmap_path?: string | null;
-                    url?: string | null;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description CloudMap dependency graph as JSON */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["CloudMapResponse"];
-                    };
-                };
-                /** @description Validation error */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
                     };
                 };
             };

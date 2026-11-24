@@ -19,7 +19,7 @@ const SECTION_FOR_KIND: Record<string, string> = {
   Type: 'Types',
 }
 
-// /cloudmap's section names, as the record kinds /graph uses
+// /cloudmap's section names, as the record kinds /cloudmap/graph uses
 const KIND_FOR_SECTION: Record<string, string> = {
   repositories: 'Repository',
   artifacts: 'Artifact',
