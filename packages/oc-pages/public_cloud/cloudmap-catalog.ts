@@ -225,3 +225,51 @@ export function fetchComponents(type: ResourceType): Promise<ResourceType[]> {
     })
     return componentPromises[type.name]
 }
+
+// what a row of a type's records shows
+const RECORDS_SELECT = '$key,/metadata/title,/metadata/description,/type'
+const RECORDS_PAGE_SIZE = 50
+
+export interface TypeRecord {
+    section: string
+    key: string
+    title?: string
+    description?: string
+}
+
+/**
+ * A page of the records whose type is `typeName` or one of its subtypes, in
+ * every section -- a type's services, the instantiations and artifacts typed
+ * with it: what /cloud's lower pane lists for a selected type.
+ */
+export async function fetchTypeRecords(typeName: string, pageToken?: string) {
+    const query = [
+        `type=${encodeURIComponent(typeName)}`,
+        `select=${encodeURIComponent(RECORDS_SELECT)}`,
+        `limit=${RECORDS_PAGE_SIZE}`,
+    ]
+    if(pageToken) query.push(`page_token=${encodeURIComponent(pageToken)}`)
+    const page = await getCloudmap(query) as {
+        result?: Record<string, Record<string, {$key?: string, metadata?: {title?: string, description?: string}}>>,
+        next_page_token?: string,
+    } | undefined
+    const records: TypeRecord[] = []
+    for(const [section, entries] of Object.entries(page?.result || {})) {
+        for(const [key, record] of Object.entries(entries || {})) {
+            records.push({section, key, title: record.metadata?.title, description: record.metadata?.description})
+        }
+    }
+    return {records, nextPageToken: page?.next_page_token}
+}
+
+/** The type's own record, which /cloud's lower pane lists first. */
+export async function fetchTypeRecord(typeName: string): Promise<TypeRecord | undefined> {
+    const page = await getCloudmap([
+        'kind=types',
+        `key=${encodeURIComponent(typeName)}`,
+        `select=${encodeURIComponent(RECORDS_SELECT)}`,
+    ]) as {result?: {types?: Record<string, {metadata?: {title?: string, description?: string}}>}} | undefined
+    const record = page?.result?.types?.[typeName]
+    if(!record) return undefined
+    return {section: 'types', key: typeName, title: record.metadata?.title, description: record.metadata?.description}
+}

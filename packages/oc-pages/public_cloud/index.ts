@@ -7,9 +7,9 @@ import GcpIcon from 'oc_vue_shared/components/oc/icons/gcp.svg'
 import {createApp, h, reactive} from 'vue'
 import _ from 'lodash'
 import Tooltip from './tooltip.vue'
-import CloudTable from './cloud-table.vue'
 import CloudGraphInspector from './cloud-graph-inspector.vue'
 import CircleTypes from './circle-types.vue'
+import TypeRecords from './type-records.vue'
 import {SELF_HOSTED} from './cloudmap-catalog'
 import MapControls from './map-controls.vue'
 import {lookupCloudProviderAlias} from 'oc_vue_shared/util'
@@ -246,10 +246,10 @@ const chart = (appendTo: HTMLElement, data: Datum, width: number, height: number
   function onMouseDown() {
   }
 
-  function appIconHref({data}: Node): string | null {
-    const url = data._sourceinfo.url
-    if(url.includes('onecommons/unfurl-types')) return null
-    return url
+  // a bubble selects its type: the lower pane lists the type's records; the
+  // tooltip keeps its documentation and project links
+  function typeHref({data}: Node): string {
+    return `#type=${encodeURIComponent(data.name)}`
   }
 
   function onClickAppIcon(event: MouseEvent) {
@@ -371,9 +371,9 @@ const chart = (appendTo: HTMLElement, data: Datum, width: number, height: number
 
 
   const appIconInner = appIcon.append('xhtml:a')
-    .attr('href', appIconHref)
+    .attr('href', typeHref)
+    .attr('data-testid', d => `cloud-type-${d.data.name}`)
     .style("position", "relative")
-    .attr('target', '_blank')
     .style('background', 'white')
     .style('border-radius', '50%')
     .style('left', '0')
@@ -384,6 +384,13 @@ const chart = (appendTo: HTMLElement, data: Datum, width: number, height: number
     .style('color', 'black')
 
     .on('click', onClickAppIcon)
+
+  // ring the selected type's bubble
+  markSelectedType = () => {
+    const selected = selectedType()
+    appIconInner.style('box-shadow', d => d.data.name == selected ? '0 0 0 3px #00d2d9' : null)
+  }
+  markSelectedType()
 
   // no-icon fallback
   appIconInner
@@ -725,65 +732,18 @@ function identity(obj: Datum) {
   return obj.name
 }
 
+let markSelectedType: () => void = () => {}
+
+// the type a bubble click selected: #type=<name>
+function selectedType(): string | null {
+  return new URLSearchParams((window.location.hash || '').replace(/^#/, '')).get('type')
+}
+
 // the "+K more" list: #types=<category>&cloud=<cloud>
 function circleSelection(): {category: string, cloud: string} | null {
   const params = new URLSearchParams((window.location.hash || '').replace(/^#/, ''))
   const category = params.get('types')
   return category ? {category, cloud: params.get('cloud') || SELF_HOSTED} : null
-}
-
-function hasGraphSelection() {
-  return /(?:^|#|&)graph=/.test(window.location.hash || '')
-}
-
-function buildDemoCloudTableData() {
-  return {
-    name: '',
-    children: [
-      {
-        name: 'Amazon Web Services',
-        children: [
-          {
-            name: 'us-east-1',
-            children: [
-              {
-                name: 'Shared Testbed',
-                children: [
-                  {
-                    name: 'Demo Odoo Deployment',
-                    visit: '/onecommons/shared-testbed/-/deployments/demo-odoo',
-                  },
-                  {
-                    name: 'Demo Nextcloud Deployment',
-                    visit: '/onecommons/shared-testbed/-/deployments/demo-nextcloud',
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-      {
-        name: 'Google Cloud',
-        children: [
-          {
-            name: 'us-central1',
-            children: [
-              {
-                name: 'Playground Testbed',
-                children: [
-                  {
-                    name: 'Demo Wordpress Deployment',
-                    visit: '/onecommons/playground-testbed/-/deployments/demo-wordpress',
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-    ],
-  }
 }
 
 export default async function initPublicCloud() {
@@ -903,19 +863,17 @@ export default async function initPublicCloud() {
    */
   navbarProps = reactive({top: 0, focus: null})
 
-  const lowerPaneData = buildDemoCloudTableData()
-
   const lowerPaneApp = createApp({
     name: 'PublicCloudLowerPane',
     components: {
-      CloudTable,
       CloudGraphInspector,
       CircleTypes,
+      TypeRecords,
     },
     data() {
       return {
-        showingInspector: hasGraphSelection(),
         circle: circleSelection(),
+        type: selectedType(),
       }
     },
     created() {
@@ -926,19 +884,20 @@ export default async function initPublicCloud() {
     },
     methods: {
       syncWithHash() {
-        this.showingInspector = hasGraphSelection()
         this.circle = circleSelection()
+        this.type = selectedType()
+        markSelectedType()
       },
     },
     render() {
       if(this.circle) {
         return h(CircleTypes, {...this.circle, key: `${this.circle.category}/${this.circle.cloud}`})
       }
-      if(this.showingInspector) {
-        return h(CloudGraphInspector)
+      if(this.type) {
+        return h(TypeRecords, {typeName: this.type, key: this.type})
       }
-
-      return h(CloudTable, {data: lowerPaneData})
+      // a record (#graph=<url>), or with nothing selected the instantiations
+      return h(CloudGraphInspector)
     },
   })
 

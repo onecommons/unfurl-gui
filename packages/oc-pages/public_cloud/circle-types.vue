@@ -24,6 +24,9 @@ export default defineComponent({
     },
   },
   methods: {
+    typeHref(type: ResourceType) {
+      return `#type=${encodeURIComponent(type.name)}`
+    },
     close() {
       window.location.hash = ''
     },
@@ -44,8 +47,9 @@ export default defineComponent({
       <li v-for="type in types" :key="type.name" class="circle-row" data-testid="circle-type">
         <img v-if="type.icon" :src="type.icon" alt="" class="circle-icon">
         <div class="circle-main">
-          <a v-if="type.details_url" :href="type.details_url" target="_blank" class="circle-name">{{ type.title }}</a>
-          <span v-else class="circle-name">{{ type.title }}</span>
+          <!-- selects the type, as its bubble does -->
+          <a :href="typeHref(type)" class="circle-name" data-testid="circle-type-select">{{ type.title }}</a>
+          <a v-if="type.details_url" :href="type.details_url" target="_blank" class="circle-docs">Documentation</a>
           <span v-if="type.description" class="circle-description">{{ type.description }}</span>
         </div>
       </li>
@@ -94,6 +98,9 @@ export default defineComponent({
 }
 .circle-name {
   font-weight: 600;
+}
+.circle-docs {
+  font-size: 0.8rem;
 }
 .circle-description {
   font-size: 0.85rem;
