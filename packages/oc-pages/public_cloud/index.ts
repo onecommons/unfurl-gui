@@ -51,6 +51,8 @@ function cloudIconFilter({data}: Node) {
 
 // "+K more": a leaf the size of a type bubble, labelled across its middle
 const MORE_LABEL_POSITION: [number, number] = [0, -0.15]
+// just above a circle's top edge
+const SELF_HOSTED_LABEL_POSITION: [number, number] = [0, 1.02]
 
 function labelSize(node: Node) {
   // "+12 more" across the circle's width: about 0.5 of a font size per character
@@ -186,6 +188,10 @@ const chart = (appendTo: HTMLElement, data: Datum, width: number, height: number
 
   function positionFor(node: Node): [number, number] {
     if(node.data.kind == 'more') return MORE_LABEL_POSITION
+    // a top-level Self-Hosted (providers first) holds every category: a label
+    // inside would sit over them, so it goes on the top edge, where the other
+    // clouds' icons are
+    if(node.data.kind == 'cloud' && node.data.name == 'unassociated' && node.depth == 1) return SELF_HOSTED_LABEL_POSITION
     return (node.children && LABEL_POSITIONS[node.children.length]) || LABEL_POSITIONS[1]
   }
 
