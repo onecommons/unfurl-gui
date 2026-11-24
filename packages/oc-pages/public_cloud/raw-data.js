@@ -1,4 +1,4 @@
-import {getCatalog} from './cloudmap-catalog'
+import {getCappedCatalog} from './cloudmap-catalog'
 
 // the /types export /cloud read before the cloudmap held its types: kept for a
 // cloud server whose cloudmap hasn't been analyzed with them yet
@@ -11,12 +11,15 @@ function fetchTypesExport() {
     return fetch(typesUrl).then(res => res.json())
 }
 
+// {ResourceType, Overview}, and from the cloudmap `more`: the circles with
+// types beyond those loaded (cloudmap-catalog.ts getCappedCatalog)
 export default function getData() {
     if(!getData.promise) {
-        getData.promise = getCatalog()
-            // a category is what an analysis that records the catalog writes;
-            // a cloudmap with none was analyzed before, so has nothing to draw
-            .then(catalog => Object.values(catalog.ResourceType).some(type => type.metadata?.category) ? catalog : fetchTypesExport())
+        // ?bubbles=N: how many bubbles a circle shows before "+K more"
+        const bubbles = Number(new URLSearchParams(window.location.search).get('bubbles')) || undefined
+        getData.promise = getCappedCatalog(bubbles)
+            // none deployable with a category: analyzed before they were recorded
+            .then(catalog => catalog || fetchTypesExport())
             .catch(e => {
                 console.warn('Could not read the catalog from the cloudmap', e)
                 return fetchTypesExport()

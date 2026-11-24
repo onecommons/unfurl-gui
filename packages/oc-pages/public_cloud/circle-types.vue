@@ -1,0 +1,105 @@
+<script lang="ts">
+import {defineComponent} from 'vue'
+import {GlCard} from '@gitlab/ui'
+import {circleTypes, SELF_HOSTED} from './cloudmap-catalog'
+import type {ResourceType} from './cloudmap-catalog'
+import {cloudProviderFriendlyName} from 'oc_vue_shared/util'
+
+// every type of one circle of the cloud chart, what its "+K more" bubble opens
+export default defineComponent({
+  name: 'CircleTypes',
+  components: {GlCard},
+  props: {
+    category: {type: String, required: true},
+    cloud: {type: String, required: true},
+  },
+  computed: {
+    // loaded with the chart: the circle drew the first of them
+    types(): ResourceType[] {
+      return circleTypes(this.category, this.cloud)
+    },
+    cloudTitle(): string {
+      if(this.cloud == SELF_HOSTED) return 'Self-Hosted'
+      return cloudProviderFriendlyName(this.cloud) || this.cloud.split('@')[0]
+    },
+  },
+  methods: {
+    close() {
+      window.location.hash = ''
+    },
+  },
+})
+</script>
+
+<template>
+  <gl-card class="circle-types gl-ml-7 gl-mr-7">
+    <template #header>
+      <div class="circle-head">
+        <h2 class="circle-title">{{ category }} &middot; {{ cloudTitle }}</h2>
+        <button class="circle-close" data-testid="circle-types-close" @click="close">Close</button>
+      </div>
+    </template>
+    <div v-if="!types.length" class="circle-status">No types</div>
+    <ul class="circle-list">
+      <li v-for="type in types" :key="type.name" class="circle-row" data-testid="circle-type">
+        <img v-if="type.icon" :src="type.icon" alt="" class="circle-icon">
+        <div class="circle-main">
+          <a v-if="type.details_url" :href="type.details_url" target="_blank" class="circle-name">{{ type.title }}</a>
+          <span v-else class="circle-name">{{ type.title }}</span>
+          <span v-if="type.description" class="circle-description">{{ type.description }}</span>
+        </div>
+      </li>
+    </ul>
+  </gl-card>
+</template>
+
+<style scoped>
+.circle-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+.circle-title {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.circle-close {
+  border: 1px solid rgba(36, 123, 125, 0.4);
+  border-radius: 4px;
+  background: transparent;
+  padding: 0.25rem 0.75rem;
+}
+.circle-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.circle-row {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.6rem 0.8rem;
+  border-top: 1px solid rgba(36, 123, 125, 0.08);
+}
+.circle-icon {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+.circle-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.circle-name {
+  font-weight: 600;
+}
+.circle-description {
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+.circle-status {
+  padding: 0.8rem;
+}
+</style>

@@ -9,6 +9,8 @@ import _ from 'lodash'
 import Tooltip from './tooltip.vue'
 import CloudTable from './cloud-table.vue'
 import CloudGraphInspector from './cloud-graph-inspector.vue'
+import CircleTypes from './circle-types.vue'
+import {SELF_HOSTED} from './cloudmap-catalog'
 import MapControls from './map-controls.vue'
 import {lookupCloudProviderAlias} from 'oc_vue_shared/util'
 
@@ -47,7 +49,12 @@ function cloudIconFilter({data}: Node) {
   return data.name != lookupCloudProviderAlias('gcp') ? 'invert(1) hue-rotate(180deg)': null
 }
 
+// "+K more": a leaf the size of a type bubble, labelled across its middle
+const MORE_LABEL_POSITION: [number, number] = [0, -0.15]
+
 function labelSize(node: Node) {
+  // "+12 more" across the circle's width: about 0.5 of a font size per character
+  if(node.data.kind == 'more') return Math.min(node.r * 0.4, MAX_FONT_SIZE) + 'px'
   const base = BASE_FONT / 4
   // slowly (pow 1/3) scales up with radius
   // barely (pow 1/10) scales down with text length
@@ -69,6 +76,8 @@ function toLabel({data}: Node): string | false | undefined {
       return categoryTitles[data.name]
     case 'cloud':
       return data.name == 'unassociated' && 'Self-Hosted'
+    case 'more':
+      return `+${data.count} more`
   }
 }
 
@@ -147,6 +156,11 @@ const chart = (appendTo: HTMLElement, data: Datum, width: number, height: number
   prevTransform = transform = d3.zoomIdentity
 
   setFocus = function(_event?: unknown, d?: Node) {
+    if(d?.data.kind == 'more') {
+      // the circle's whole list, in the lower pane
+      window.location.hash = `types=${encodeURIComponent(d.data.category as string)}&cloud=${encodeURIComponent(d.data.cloud as string)}`
+      return
+    }
     if(d && !isFocusable(d)) return
     if(d && (focus == d) && d.parent) {
       focus = d.parent
@@ -170,9 +184,13 @@ const chart = (appendTo: HTMLElement, data: Datum, width: number, height: number
   }
 
 
+  function positionFor(node: Node): [number, number] {
+    if(node.data.kind == 'more') return MORE_LABEL_POSITION
+    return (node.children && LABEL_POSITIONS[node.children.length]) || LABEL_POSITIONS[1]
+  }
+
   function labelPos(node: Node): [number, number] {
-    const defaultPos = LABEL_POSITIONS[1]
-    const [x, y] = (node.children && LABEL_POSITIONS[node.children.length]) || defaultPos
+    const [x, y] = positionFor(node)
 
     return [
       width - node.x - node.r * x,
@@ -197,14 +215,11 @@ const chart = (appendTo: HTMLElement, data: Datum, width: number, height: number
   }
 
   function circleWidthAtPos(node: Node) {
-    const defaultPos = LABEL_POSITIONS[1]
-    const [x, y] = (node.children && LABEL_POSITIONS[node.children.length]) || defaultPos
+    const [x, y] = positionFor(node)
     return Math.sqrt(Math.pow(node.r, 2) - Math.pow(Math.abs(y) * node.r, 2)) * 2 - (Math.abs(x) * node.r)
   }
 
   function textWidthForPos(node: Node) {
-    const defaultPos = LABEL_POSITIONS[1]
-    const [x, y] = (node.children && LABEL_POSITIONS[node.children.length]) || defaultPos
     const widthAtPos = circleWidthAtPos(node) * 0.9 // ~10% padding
     const labelText = toLabel(node)
     const fontSize = parseFloat(labelSize(node).slice(0, -2))
@@ -699,6 +714,13 @@ function identity(obj: Datum) {
   return obj.name
 }
 
+// the "+K more" list: #types=<category>&cloud=<cloud>
+function circleSelection(): {category: string, cloud: string} | null {
+  const params = new URLSearchParams((window.location.hash || '').replace(/^#/, ''))
+  const category = params.get('types')
+  return category ? {category, cloud: params.get('cloud') || SELF_HOSTED} : null
+}
+
 function hasGraphSelection() {
   return /(?:^|#|&)graph=/.test(window.location.hash || '')
 }
@@ -759,6 +781,10 @@ export default async function initPublicCloud() {
 
   const formattedData = await getFormattedData()
   const rawData = await getData()
+  // a circle with more types than were loaded ends with a "+K more" bubble
+  for(const {category, cloud, count} of rawData.more || []) {
+    (formattedData as Json[]).push({category, cloud, more: count})
+  }
 
   categoryTitles = _.mapValues(rawData.Overview.categories as Record<string, {title: string}>, category => category.title)
   /*
@@ -815,7 +841,9 @@ export default async function initPublicCloud() {
     }
 
     if(currentClass == 'type') {
-      parent.children = validTypes.map(t => ({...t.type, kind: currentClass}))
+      parent.children = validTypes.map(t => t.more ?
+        {name: `+${t.category}/${t.cloud}`, kind: 'more', count: t.more, category: t.category, cloud: t.cloud} :
+        {...t.type, kind: currentClass})
     } else {
       parent.children = validTypes.map(t => ({name: t[currentClass], kind: currentClass}))
     }
@@ -871,10 +899,12 @@ export default async function initPublicCloud() {
     components: {
       CloudTable,
       CloudGraphInspector,
+      CircleTypes,
     },
     data() {
       return {
         showingInspector: hasGraphSelection(),
+        circle: circleSelection(),
       }
     },
     created() {
@@ -886,9 +916,13 @@ export default async function initPublicCloud() {
     methods: {
       syncWithHash() {
         this.showingInspector = hasGraphSelection()
+        this.circle = circleSelection()
       },
     },
     render() {
+      if(this.circle) {
+        return h(CircleTypes, {...this.circle, key: `${this.circle.category}/${this.circle.cloud}`})
+      }
       if(this.showingInspector) {
         return h(CloudGraphInspector)
       }
