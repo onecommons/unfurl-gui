@@ -2,7 +2,7 @@
 // records the analyzer writes (unfurl/cloudmap/analyzers.py cloud_types_from_tosca),
 // as the ResourceType shape formatted-data.js and the chart read.
 import _ from 'lodash'
-import {fetchCloudmapTypes, getCloudmap} from 'oc_vue_shared/client_utils/unfurl-server'
+import {getCloudmap} from 'oc_vue_shared/client_utils/unfurl-server'
 
 import type {components} from 'oc_vue_shared/client_utils/unfurl-server-api'
 
@@ -29,7 +29,7 @@ function packageUrl(name: string) {
     return pkg ? `https://${pkg}` : ''
 }
 
-export function cloudmapTypeToResourceType(key: string, record: CloudmapType, components?: string[]): ResourceType {
+export function cloudmapTypeToResourceType(key: string, record: CloudmapType): ResourceType {
     const name = record.name || key
     const metadata = record.metadata || {}
     const recorded = record[TOSCA_METADATA] as {implementations?: string[], deployable?: boolean} | undefined
@@ -46,6 +46,9 @@ export function cloudmapTypeToResourceType(key: string, record: CloudmapType, co
             // whether /cloud draws it (formatted-data.js); absent from a record
             // analyzed before it was recorded
             ...(typeof recorded?.deployable == 'boolean' ? {deployable: recorded.deployable} : {}),
+            // the artifact defining it, recorded for a blueprint's root type:
+            // its dependencies are the tooltip's components (fetchComponents)
+            ...(record.source ? {source: record.source} : {}),
         },
         // the file a type is defined in isn't recorded; /cloud reads only the url
         _sourceinfo: {url: packageUrl(name), file: ''},
@@ -56,7 +59,6 @@ export function cloudmapTypeToResourceType(key: string, record: CloudmapType, co
     if(metadata.description) type.description = metadata.description
     if(metadata.thumbnail_url) type.icon = metadata.thumbnail_url
     if(metadata.documentation_url) type.details_url = metadata.documentation_url
-    if(components?.length) type.metadata = {...type.metadata, components}
     return type
 }
 
@@ -84,15 +86,10 @@ export interface Catalog {
     Overview: {categories: Record<string, {title: string}>, documentation_url_template: string}
 }
 
-/**
- * The catalog /cloud draws. A blueprint's components are its artifact's
- * dependencies, which the blueprint placeholders (fetchCloudmapTypes) carry.
- */
+/** Every type in the cloudmap, as the catalog /cloud draws from. */
 export async function getCatalog(): Promise<Catalog> {
-    const [records, blueprints] = await Promise.all([fetchCatalogTypes(), fetchCloudmapTypes()])
-    const ResourceType = _.mapValues(records, (record, key) =>
-        cloudmapTypeToResourceType(key, record, blueprints[key]?.metadata?.components)
-    )
+    const records = await fetchCatalogTypes()
+    const ResourceType = _.mapValues(records, (record, key) => cloudmapTypeToResourceType(key, record))
     const titles = _.uniq(Object.values(ResourceType).map(t => t.metadata?.category).filter((c): c is string => typeof c == 'string'))
     return {
         ResourceType,
@@ -158,10 +155,8 @@ export interface CircleOverflow {category: string, cloud: string, count: number}
  * value would let the server do the capping.)
  */
 export async function getCappedCatalog(perCircle = BUBBLES_PER_CIRCLE): Promise<(Catalog & {more: CircleOverflow[]}) | null> {
-    const [records, blueprints] = await Promise.all([fetchDeployableTypes(), fetchCloudmapTypes()])
-    const types = Object.entries(records).map(([key, record]) =>
-        cloudmapTypeToResourceType(key, record, blueprints[key]?.metadata?.components)
-    )
+    const records = await fetchDeployableTypes()
+    const types = Object.entries(records).map(([key, record]) => cloudmapTypeToResourceType(key, record))
     if(!types.length) return null
 
     loadedCircles = {}
@@ -181,4 +176,44 @@ export async function getCappedCatalog(perCircle = BUBBLES_PER_CIRCLE): Promise<
         Overview: {categories: Object.fromEntries(titles.map(title => [title, {title}])), documentation_url_template: ''},
         more,
     }
+}
+
+// a typeRef key is a type name; a url (it has a scheme) is a nested map's key
+function typeNames(refs: unknown): string[] {
+    if(!refs || typeof refs != 'object') return []
+    return Object.keys(refs).filter(key => !/^[A-Za-z][A-Za-z0-9+.-]*:/.test(key) && key != 'metadata')
+}
+
+// select projects the followed records too: the artifact needs all its
+// dependencies, a dependency type what a component shows
+const COMPONENTS_SELECT = '/name,/extends,/metadata/title,/metadata/thumbnail_url,/dependencies'
+
+const componentPromises: Record<string, Promise<ResourceType[]>> = {}
+
+/**
+ * A blueprint type's components, what its tooltip lists: the dependencies of
+ * the artifact defining it (its `source`), in one walk from the type. A
+ * dependency type the cloudmap has no record of is listed by name.
+ */
+export function fetchComponents(type: ResourceType): Promise<ResourceType[]> {
+    if(!type.metadata?.source) return Promise.resolve([])
+    componentPromises[type.name] ||= (async () => {
+        const response = await getCloudmap([
+            'kind=types',
+            `key=${encodeURIComponent(type.name)}`,
+            'follow=50',
+            `rels=${encodeURIComponent('source/dependencies')}`,
+            `select=${encodeURIComponent(COMPONENTS_SELECT)}`,
+        ]) as {followed?: {artifacts?: Record<string, {dependencies?: Record<string, unknown>}>, types?: Record<string, CloudmapType>}} | undefined
+        const artifact = response?.followed?.artifacts?.[type.metadata!.source as string]
+        const names = _.uniq(Object.values(artifact?.dependencies || {}).flatMap(typeNames))
+        const records = response?.followed?.types || {}
+        return names.map(name => records[name]
+            ? cloudmapTypeToResourceType(name, records[name])
+            : cloudmapTypeToResourceType(name, {name, kind: 'component'}))
+    })().catch(e => {
+        delete componentPromises[type.name]
+        throw e
+    })
+    return componentPromises[type.name]
 }

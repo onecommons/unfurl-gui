@@ -444,7 +444,7 @@ export async function getCloudmap(query: string[]): Promise<unknown> {
 let cloudmapTypesPromise: Promise<Record<string, CloudmapResourceType>> | undefined
 
 // Once per page; a failure is retried by the next call, and leaves the types fetch without them.
-export function fetchCloudmapTypes() {
+function fetchCloudmapTypes() {
     if(!cloudmapTypesPromise) {
         cloudmapTypesPromise = (async () => {
             try {

@@ -28,7 +28,6 @@ function mockCloudmapServer(query) {
 // plain functions: the jest config resets a jest.fn's implementation per test
 jest.mock('oc_vue_shared/client_utils/unfurl-server', () => ({
     getCloudmap: (...args) => mockCloudmapServer(...args),
-    fetchCloudmapTypes: () => Promise.resolve({}),
 }))
 
 function circleOf(type) {

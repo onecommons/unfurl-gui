@@ -8,7 +8,6 @@ import {getCatalog} from './cloudmap-catalog'
 jest.mock('./raw-data', () => ({__esModule: true, default: jest.fn()}))
 jest.mock('oc_vue_shared/client_utils/unfurl-server', () => ({
     getCloudmap: jest.fn(() => Promise.resolve({result: {types: require('./cloud-catalog-parity.fixture.json').cloudmapTypes}})),
-    fetchCloudmapTypes: jest.fn(() => Promise.resolve({})),
 }))
 
 // what the chart draws of each type: where it sits, and what the bubble and its tooltip show

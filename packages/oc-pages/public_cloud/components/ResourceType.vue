@@ -4,11 +4,36 @@ import type {PropType} from 'vue'
 import type {Node} from '../index'
 import MarkdownView from 'oc_vue_shared/components/oc/markdown-view.vue'
 import DetectIcon from 'oc_vue_shared/components/oc/detect-icon.vue'
+import {fetchComponents} from '../cloudmap-catalog'
+import type {ResourceType} from '../cloudmap-catalog'
 
 export default defineComponent({
   name: 'ResourceType',
   props: {
     item: {type: Object as PropType<Node>, required: true}
+  },
+  data() {
+    return {
+      // a blueprint's, read from the cloudmap when its tooltip opens
+      fetchedComponents: [] as ResourceType[],
+    }
+  },
+  watch: {
+    item: {
+      immediate: true,
+      async handler(item: Node) {
+        this.fetchedComponents = []
+        const type = item?.data as unknown as ResourceType | undefined
+        if(!type || type.metadata?.components) return
+        try {
+          const components = await fetchComponents(type)
+          // a tooltip that moved on to another type keeps its own
+          if(this.item === item) this.fetchedComponents = components
+        } catch(e) {
+          console.warn('Could not read the components of', type.name, e)
+        }
+      },
+    },
   },
   computed: {
     sourceUrl() {
@@ -31,8 +56,9 @@ export default defineComponent({
       return this.item?.data?.description || ''
     },
 
+    // from a /types export, resolved there (formatted-data.js); else fetched
     components() {
-      return this.item?.data?.metadata?.components || []
+      return this.item?.data?.metadata?.components || this.fetchedComponents
     },
   },
   components: {
