@@ -1,4 +1,4 @@
-import {fetchGraph, fetchInstantiations, INSTANTIATIONS_PAGE_SIZE} from './graph-data'
+import {fetchGraph, fetchSectionCounts} from './graph-data'
 
 let mockBase
 jest.mock('oc_vue_shared/storage-keys', () => ({
@@ -45,25 +45,12 @@ test("reports the server's message for a record it cannot find", async () => {
     await expect(fetchGraph('git://x')).rejects.toThrow('no record at git://x')
 })
 
-test('lists one page of instantiation keys', async () => {
-    respond({result: {instantiations: {a: {$key: 'a'}, b: {$key: 'b'}}}, next_page_token: 'after-b'})
+test('counts the records in each section, in one request', async () => {
+    respond({groups: {types: {count: 112}, services: {count: 1}}, meta: {group_by: '$kind'}, total: 113})
 
-    const page = await fetchInstantiations()
+    const counts = await fetchSectionCounts()
 
-    expect(page).toEqual({keys: ['a', 'b'], nextPageToken: 'after-b'})
-    const params = requested().searchParams
-    expect(requested().pathname).toEqual('/services/unfurl-server/cloudmap')
-    expect(params.get('kind')).toEqual('instantiations')
-    expect(params.get('select')).toEqual('$key')
-    expect(params.get('limit')).toEqual(String(INSTANTIATIONS_PAGE_SIZE))
-    expect(params.has('page_token')).toBe(false)
-})
-
-test('passes the page token back and finds no keys in an empty cloudmap', async () => {
-    respond({result: {}})
-
-    const page = await fetchInstantiations('after-b')
-
-    expect(requested().searchParams.get('page_token')).toEqual('after-b')
-    expect(page).toEqual({keys: [], nextPageToken: undefined})
+    expect(counts).toEqual({types: 112, services: 1})
+    expect(requested().pathname).toEqual('/services/unfurl-server/cloudmap/facets')
+    expect(requested().searchParams.get('group_by')).toEqual('$kind')
 })

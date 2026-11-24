@@ -9,7 +9,7 @@ import _ from 'lodash'
 import Tooltip from './tooltip.vue'
 import CloudGraphInspector from './cloud-graph-inspector.vue'
 import CircleTypes from './circle-types.vue'
-import TypeRecords from './type-records.vue'
+import {graphHash, graphLocation, stampHistory} from './pane-history'
 import {SELF_HOSTED} from './cloudmap-catalog'
 import MapControls from './map-controls.vue'
 import {lookupCloudProviderAlias} from 'oc_vue_shared/util'
@@ -246,10 +246,10 @@ const chart = (appendTo: HTMLElement, data: Datum, width: number, height: number
   function onMouseDown() {
   }
 
-  // a bubble selects its type: the lower pane lists the type's records; the
-  // tooltip keeps its documentation and project links
+  // a bubble selects its type: the lower pane shows the type's record card;
+  // the tooltip keeps its documentation and project links
   function typeHref({data}: Node): string {
-    return `#type=${encodeURIComponent(data.name)}`
+    return graphHash(data.name, 'Type')
   }
 
   function onClickAppIcon(event: MouseEvent) {
@@ -734,9 +734,10 @@ function identity(obj: Datum) {
 
 let markSelectedType: () => void = () => {}
 
-// the type a bubble click selected: #type=<name>
+// the type whose record card the lower pane shows
 function selectedType(): string | null {
-  return new URLSearchParams((window.location.hash || '').replace(/^#/, '')).get('type')
+  const {url, kind} = graphLocation()
+  return kind == 'Type' ? url : null
 }
 
 // the "+K more" list: #types=<category>&cloud=<cloud>
@@ -868,15 +869,14 @@ export default async function initPublicCloud() {
     components: {
       CloudGraphInspector,
       CircleTypes,
-      TypeRecords,
     },
     data() {
       return {
         circle: circleSelection(),
-        type: selectedType(),
       }
     },
     created() {
+      stampHistory()
       window.addEventListener('hashchange', this.syncWithHash)
     },
     beforeUnmount() {
@@ -884,8 +884,8 @@ export default async function initPublicCloud() {
     },
     methods: {
       syncWithHash() {
+        stampHistory()
         this.circle = circleSelection()
-        this.type = selectedType()
         markSelectedType()
       },
     },
@@ -893,10 +893,7 @@ export default async function initPublicCloud() {
       if(this.circle) {
         return h(CircleTypes, {...this.circle, key: `${this.circle.category}/${this.circle.cloud}`})
       }
-      if(this.type) {
-        return h(TypeRecords, {typeName: this.type, key: this.type})
-      }
-      // a record (#graph=<url>), or with nothing selected the instantiations
+      // a record (#graph=<url>), or with nothing selected the overview
       return h(CloudGraphInspector)
     },
   })

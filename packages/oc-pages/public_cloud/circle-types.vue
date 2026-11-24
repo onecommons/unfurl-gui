@@ -5,6 +5,7 @@ import {GlCard} from '@gitlab/ui'
 import {fetchCircleTypes, SELF_HOSTED} from './cloudmap-catalog'
 import type {ResourceType} from './cloudmap-catalog'
 import {cloudProviderFriendlyName} from 'oc_vue_shared/util'
+import {graphHash} from './pane-history'
 
 // every type of one circle of the cloud chart, what its "+K more" bubble opens
 export default defineComponent({
@@ -39,7 +40,7 @@ export default defineComponent({
   },
   methods: {
     typeHref(type: ResourceType) {
-      return `#type=${encodeURIComponent(type.name)}`
+      return graphHash(type.name, 'Type')
     },
     close() {
       window.location.hash = ''

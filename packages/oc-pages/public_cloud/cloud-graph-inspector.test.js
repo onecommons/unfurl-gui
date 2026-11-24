@@ -1,6 +1,7 @@
 import CloudGraphInspector from './cloud-graph-inspector.vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import graph from './cloud-graph-inspector-mock.data.json'
+import {graphHash, stampHistory} from './pane-history'
 
 // @gitlab/ui ships untransformed esm and jest does not transpile node_modules here; these
 // two only need to pass their slots through for the inspector to render. render functions
@@ -16,10 +17,28 @@ jest.mock('@gitlab/ui', () => ({
             return h('span', this.$slots.default)
         }
     },
+    GlIcon: {
+        props: ['name', 'size'],
+        render(h) {
+            return h('span', {class: 'gl-icon', 'data-name': this.name})
+        }
+    },
 }))
+// cloudmap-catalog's own client; the inspector is handed fetchers instead
+jest.mock('oc_vue_shared/client_utils/unfurl-server', () => ({}))
 
 const ROOT_URL = graph.roots[0].url
 const SOURCE_URL = graph.sections.Instantiations[ROOT_URL].rels.source[0].url
+
+// a type whose name is also read as a repository's url, as /graph answers for a blueprint's type
+const TYPE = 'App@example.com/org/app'
+const TYPE_GRAPH = {
+    roots: [{url: TYPE, kind: 'Repository'}, {url: TYPE, kind: 'Type'}],
+    sections: {
+        Repositories: {[TYPE]: {kind: 'Repository', url: TYPE, rels: {contains: [{kind: 'Artifact', url: 'git://example.com/org/app.git#:unfurl.yaml'}]}}},
+        Types: {[TYPE]: {kind: 'Type', url: TYPE, rels: {extends: ['WebApp']}}},
+    },
+}
 
 function notFound(url) {
     return Promise.reject(new Error(`no record at ${url}`))
@@ -28,23 +47,53 @@ function notFound(url) {
 // /graph answers with the mock for any url it holds, as a single-record walk would
 function graphFetcher() {
     return jest.fn(url => {
+        if(url == TYPE) return Promise.resolve(TYPE_GRAPH)
         const known = Object.values(graph.sections).some(section => section[url])
         return known ? Promise.resolve(graph) : notFound(url)
     })
 }
 
-function instantiationFetcher(pages = [{keys: [ROOT_URL]}]) {
-    let call = 0
-    return jest.fn(() => Promise.resolve(pages[call++] || {keys: []}))
+const typeRecords = {
+    records: [
+        {section: 'services', key: 'https://app.example.com', title: 'Our app'},
+        {section: 'instantiations', key: ROOT_URL},
+    ],
+    nextPageToken: undefined,
 }
 
+function fetchers(overrides = {}) {
+    return {
+        fetchGraph: graphFetcher(),
+        fetchSectionCounts: jest.fn(() => Promise.resolve({types: 112, services: 1, artifacts: 74})),
+        fetchTypeRecords: jest.fn(() => Promise.resolve(typeRecords)),
+        fetchTypeRecord: jest.fn(name => Promise.resolve({section: 'types', key: name, title: 'The App'})),
+        ...overrides,
+    }
+}
+
+let wrappers = []
+
 // the inspector reads window.location.hash in created(), so the hash has to be set first
-async function mountAt(hash, {fetchGraph = graphFetcher(), fetchInstantiations = instantiationFetcher()} = {}) {
+async function mountAt(hash, props = fetchers()) {
     window.location.hash = hash
-    const wrapper = mount(CloudGraphInspector, {props: {fetchGraph, fetchInstantiations}})
+    await flushPromises()
+    const wrapper = mount(CloudGraphInspector, {props})
+    wrappers.push(wrapper)
     await flushPromises()
     return wrapper
 }
+
+// a click changes the hash; the inspector follows it on hashchange
+async function navigated() {
+    await flushPromises()
+    await flushPromises()
+}
+
+afterEach(() => {
+    // each removes its hashchange listener
+    wrappers.forEach(w => w.unmount())
+    wrappers = []
+})
 
 // .group-toggle is the top level of the stack; nested subgroups reuse .group-label under
 // .subgroup-toggle, so match on the toggle to keep this to one level
@@ -52,60 +101,42 @@ function groupLabels(wrapper) {
     return wrapper.findAll('.group-toggle .group-label').map(w => w.text())
 }
 
-function isOverview(wrapper) {
-    return !wrapper.find('.focus-url').exists()
+function focusKey(wrapper) {
+    return wrapper.find('.focus-key').text()
 }
 
-function overviewRows(wrapper) {
-    return wrapper.findAll('.instantiation-row').map(w => w.text())
-}
+test('with nothing selected, says what to do and what the cloudmap holds', async () => {
+    const props = fetchers()
+    const wrapper = await mountAt('', props)
 
-test('lists the instantiations when the hash carries no url', async () => {
-    const fetchGraph = graphFetcher()
-    const wrapper = await mountAt('#graph=', {fetchGraph})
-
-    expect(isOverview(wrapper)).toBe(true)
-    expect(overviewRows(wrapper)).toEqual([ROOT_URL])
+    expect(wrapper.find('[data-testid="graph-overview"]').text()).toContain('Select a type on the chart')
+    expect(wrapper.find('[data-testid="graph-counts"]').text())
+        .toEqual('This cloudmap holds 112 types, 74 artifacts and 1 service.')
     // the overview never asks for the whole graph
-    expect(fetchGraph).not.toHaveBeenCalled()
+    expect(props.fetchGraph).not.toHaveBeenCalled()
 })
 
-test('pages through the instantiations', async () => {
-    const fetchInstantiations = instantiationFetcher([
-        {keys: ['a', 'b'], nextPageToken: 'after-b'},
-        {keys: ['c']},
-    ])
-    const wrapper = await mountAt('#graph=', {fetchInstantiations})
+test('says when the cloudmap cannot be counted', async () => {
+    const wrapper = await mountAt('', fetchers({fetchSectionCounts: () => Promise.reject(new Error('503 Service Unavailable'))}))
 
-    await wrapper.find('[data-testid="graph-load-more"]').trigger('click')
-    await flushPromises()
-
-    expect(fetchInstantiations).toHaveBeenLastCalledWith('after-b')
-    expect(overviewRows(wrapper)).toEqual(['a', 'b', 'c'])
-    expect(wrapper.find('[data-testid="graph-load-more"]').exists()).toBe(false)
-})
-
-test('says when the instantiations cannot be listed', async () => {
-    const fetchInstantiations = jest.fn(() => Promise.reject(new Error('503 Service Unavailable')))
-    const wrapper = await mountAt('#graph=', {fetchInstantiations})
-
-    expect(wrapper.find('[data-testid="graph-instantiations-error"]').text()).toEqual('503 Service Unavailable')
+    expect(wrapper.find('[data-testid="graph-counts-error"]').text()).toEqual('503 Service Unavailable')
 })
 
 test('fetches and focuses the node the hash names', async () => {
-    const fetchGraph = graphFetcher()
-    const wrapper = await mountAt(`#graph=${encodeURIComponent(ROOT_URL)}`, {fetchGraph})
+    const props = fetchers()
+    const wrapper = await mountAt(`#graph=${encodeURIComponent(ROOT_URL)}`, props)
 
-    expect(fetchGraph).toHaveBeenCalledWith(ROOT_URL)
-    expect(wrapper.find('.focus-url').text()).toEqual(ROOT_URL)
-    expect(groupLabels(wrapper)).toEqual(['source', 'instantiated', 'inputs'])
+    expect(props.fetchGraph).toHaveBeenCalledWith(ROOT_URL)
+    expect(focusKey(wrapper)).toEqual(ROOT_URL)
+    const rels = graph.sections.Instantiations[ROOT_URL].rels
+    expect(groupLabels(wrapper)).toEqual(['source', 'instantiated', 'inputs'].map(label => `${label} (${rels[label].length})`))
 })
 
 test('says when the hash names a url the cloudmap does not have', async () => {
     // an empty focus view would read as a broken one
     const wrapper = await mountAt('#graph=root')
 
-    expect(wrapper.find('.focus-url').text()).toEqual('root')
+    expect(focusKey(wrapper)).toEqual('root')
     expect(wrapper.find('[data-testid="graph-error"]').text()).toEqual('no record at root')
 })
 
@@ -117,16 +148,16 @@ test('survives a hash with malformed escapes', async () => {
 })
 
 test('follows a relation inside the fetched graph without another request', async () => {
-    const fetchGraph = graphFetcher()
-    const wrapper = await mountAt(`#graph=${encodeURIComponent(ROOT_URL)}`, {fetchGraph})
+    const props = fetchers()
+    const wrapper = await mountAt(`#graph=${encodeURIComponent(ROOT_URL)}`, props)
 
     const source = wrapper.findAll('.node-row.clickable').find(row => row.text().includes(SOURCE_URL))
     await source.trigger('click')
-    await flushPromises()
+    await navigated()
 
-    expect(wrapper.find('.focus-url').text()).toEqual(SOURCE_URL)
-    expect(window.location.hash).toEqual(`#graph=${encodeURIComponent(SOURCE_URL)}`)
-    expect(fetchGraph).toHaveBeenCalledTimes(1)
+    expect(focusKey(wrapper)).toEqual(SOURCE_URL)
+    expect(window.location.hash).toEqual(graphHash(SOURCE_URL, wrapper.vm.selectedKind))
+    expect(props.fetchGraph).toHaveBeenCalledTimes(1)
 })
 
 test('fetches a url the current graph does not hold', async () => {
@@ -135,10 +166,10 @@ test('fetches a url the current graph does not hold', async () => {
         sections: {Artifacts: {other: {kind: 'Artifact', url: 'other', rels: {}}}},
     }
     const fetchGraph = jest.fn(url => Promise.resolve(url == 'other' ? other : graph))
-    const wrapper = await mountAt(`#graph=${encodeURIComponent(ROOT_URL)}`, {fetchGraph})
+    const wrapper = await mountAt(`#graph=${encodeURIComponent(ROOT_URL)}`, fetchers({fetchGraph}))
 
     wrapper.vm.selectUrl('other')
-    await flushPromises()
+    await navigated()
 
     expect(fetchGraph).toHaveBeenLastCalledWith('other')
     expect(wrapper.vm.selectedKind).toEqual('Artifact')
@@ -149,9 +180,9 @@ test('finds components an older unfurl files under the kind itself', async () =>
         roots: [{url: 'comp', kind: 'Component'}],
         sections: {Component: {comp: {kind: 'Component', url: 'comp', rels: {uses: ['SomeType']}}}},
     }
-    const wrapper = await mountAt('#graph=comp', {fetchGraph: jest.fn(() => Promise.resolve(components))})
+    const wrapper = await mountAt('#graph=comp', fetchers({fetchGraph: jest.fn(() => Promise.resolve(components))}))
 
-    expect(groupLabels(wrapper)).toEqual(['uses'])
+    expect(groupLabels(wrapper)).toEqual(['uses (1)'])
 })
 
 test('a stale response does not replace a newer selection', async () => {
@@ -159,33 +190,91 @@ test('a stale response does not replace a newer selection', async () => {
     const fetchGraph = jest.fn()
         .mockImplementationOnce(() => new Promise(resolve => { resolveFirst = resolve }))
         .mockImplementation(() => Promise.resolve(graph))
-    const wrapper = await mountAt('#graph=slow', {fetchGraph})
+    const wrapper = await mountAt('#graph=slow', fetchers({fetchGraph}))
 
     wrapper.vm.selectUrl(ROOT_URL)
-    await flushPromises()
+    await navigated()
     resolveFirst({sections: {}})
     await flushPromises()
 
-    expect(wrapper.find('.focus-url').text()).toEqual(ROOT_URL)
-    expect(groupLabels(wrapper)).toEqual(['source', 'instantiated', 'inputs'])
+    expect(focusKey(wrapper)).toEqual(ROOT_URL)
+    expect(groupLabels(wrapper).map(label => label.split(' ')[0])).toEqual(['source', 'instantiated', 'inputs'])
 })
 
-test('the focus view can get back to the overview', async () => {
+test("the kind in the hash picks the type, not the repository its name reads as", async () => {
+    const wrapper = await mountAt(graphHash(TYPE, 'Type'))
+
+    expect(wrapper.vm.selectedKind).toEqual('Type')
+    expect(groupLabels(wrapper)[0]).toEqual('extends (1)')
+})
+
+test("a type's card has its title and lists the records typed with it", async () => {
+    const props = fetchers()
+    const wrapper = await mountAt(graphHash(TYPE, 'Type'), props)
+
+    expect(wrapper.find('[data-testid="graph-title"]').text()).toEqual('The App')
+    expect(props.fetchTypeRecords).toHaveBeenCalledWith(TYPE, undefined)
+    expect(groupLabels(wrapper)).toContain('records of this type (2)')
+    const rows = wrapper.findAll('[data-testid="graph-type-record"]')
+    expect(rows.map(row => row.find('.node-label').text())).toEqual(['Our app', ROOT_URL])
+
+    await rows[1].trigger('click')
+    await navigated()
+
+    expect(window.location.hash).toEqual(graphHash(ROOT_URL, 'Instantiation'))
+    expect(wrapper.vm.selectedKind).toEqual('Instantiation')
+})
+
+test('a collapsed group says so, and how many it holds', async () => {
+    const wrapper = await mountAt(graphHash(TYPE, 'Type'))
+    const toggle = wrapper.find('.group-toggle')
+
+    expect(toggle.attributes('aria-expanded')).toEqual('true')
+    await toggle.trigger('click')
+
+    expect(toggle.attributes('aria-expanded')).toEqual('false')
+    expect(toggle.find('.gl-icon').attributes('data-name')).toEqual('chevron-right')
+    expect(toggle.find('.group-count').text()).toEqual('(1)')
+})
+
+test('Back returns to the record before, and shows only when there is one', async () => {
+    window.addEventListener('hashchange', stampHistory)
+    try {
+        window.location.hash = ''
+        await flushPromises()
+        stampHistory()
+        const wrapper = await mountAt(graphHash(TYPE, 'Type'))
+        const before = wrapper.vm.depth
+
+        await wrapper.findAll('[data-testid="graph-type-record"]')[1].trigger('click')
+        await navigated()
+
+        expect(wrapper.vm.depth).toEqual(before + 1)
+        await wrapper.find('[data-testid="graph-back"]').trigger('click')
+        await new Promise(resolve => setTimeout(resolve, 20))
+        await navigated()
+
+        expect(wrapper.vm.selectedUrl).toEqual(TYPE)
+        expect(wrapper.vm.selectedKind).toEqual('Type')
+    } finally {
+        window.removeEventListener('hashchange', stampHistory)
+    }
+})
+
+test('Close goes to the overview', async () => {
     const wrapper = await mountAt(`#graph=${encodeURIComponent(ROOT_URL)}`)
 
-    await wrapper.find('.focus-back').trigger('click')
-    await flushPromises()
+    await wrapper.find('[data-testid="graph-close"]').trigger('click')
+    await navigated()
 
-    expect(isOverview(wrapper)).toBe(true)
-    expect(window.location.hash).toEqual('#graph=')
-    expect(overviewRows(wrapper)).toEqual([ROOT_URL])
+    expect(wrapper.find('[data-testid="graph-overview"]').exists()).toBe(true)
 })
 
 test('re-selecting the focused node does not stack history entries', async () => {
     const wrapper = await mountAt(`#graph=${encodeURIComponent(ROOT_URL)}`)
-    const pushState = jest.spyOn(window.history, 'pushState')
+    const hash = window.location.hash
 
     wrapper.vm.selectUrl(ROOT_URL, wrapper.vm.selectedKind)
 
-    expect(pushState).not.toHaveBeenCalled()
+    expect(window.location.hash).toEqual(hash)
 })

@@ -8,9 +8,6 @@ export type RelationEntry = string | Json
 export interface GraphNode {kind?: string, url?: string, rels?: Record<string, RelationEntry[]>, type_refs?: Json[], [key: string]: unknown}
 export interface Graph {roots?: GraphRoot[], sections?: Record<string, Record<string, GraphNode> | undefined>}
 
-export interface InstantiationPage {keys: string[], nextPageToken?: string}
-
-export const INSTANTIATIONS_PAGE_SIZE = 50
 
 function serverUrl(path: string, params: Record<string, string | undefined>) {
   const base = unfurlServerUrlOverride() || DEFAULT_UNFURL_SERVER_URL
@@ -43,20 +40,9 @@ export async function fetchGraph(url: string): Promise<Graph> {
   return graph as Graph
 }
 
-/**
- * A page of instantiation keys, for the inspector's overview. /graph with no url would
- * walk and return the whole cloudmap, so this asks /cloudmap for just the keys of one
- * section, a page at a time.
- */
-export async function fetchInstantiations(pageToken?: string): Promise<InstantiationPage> {
-  const body = await getJson(serverUrl('cloudmap', {
-    kind: 'instantiations',
-    select: '$key',
-    limit: String(INSTANTIATIONS_PAGE_SIZE),
-    page_token: pageToken,
-  }))
-  return {
-    keys: Object.keys(body.result?.instantiations || {}),
-    nextPageToken: body.next_page_token,
-  }
+/** How many records each section of the cloudmap holds, from one /cloudmap/facets. */
+export async function fetchSectionCounts(): Promise<Record<string, number>> {
+  const body = await getJson(serverUrl('cloudmap/facets', {group_by: '$kind'}))
+  const groups = (body.groups || {}) as Record<string, {count?: number}>
+  return Object.fromEntries(Object.entries(groups).map(([section, group]) => [section, group.count || 0]))
 }

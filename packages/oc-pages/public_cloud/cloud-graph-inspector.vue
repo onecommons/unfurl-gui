@@ -1,9 +1,12 @@
 <script lang="ts">
 import {defineComponent} from 'vue'
 import type {PropType} from 'vue'
-import { GlBadge, GlCard } from '@gitlab/ui'
-import {fetchGraph, fetchInstantiations} from './graph-data'
-import type {Graph, GraphNode, InstantiationPage, RelationEntry} from './graph-data'
+import { GlBadge, GlCard, GlIcon } from '@gitlab/ui'
+import {fetchGraph, fetchSectionCounts} from './graph-data'
+import type {Graph, GraphNode, RelationEntry} from './graph-data'
+import {fetchTypeRecord, fetchTypeRecords} from './cloudmap-catalog'
+import type {TypeRecord} from './cloudmap-catalog'
+import {graphHash, graphLocation, paneDepth} from './pane-history'
 
 type Json = Record<string, any>
 
@@ -16,14 +19,28 @@ const SECTION_FOR_KIND: Record<string, string> = {
   Type: 'Types',
 }
 
-function decodeHashUrl(value: string) {
-  try {
-    return decodeURIComponent(value)
-  } catch(e) {
-    // a hand-edited hash can hold malformed escapes -- take it literally rather than throw
-    return value
-  }
+// /cloudmap's section names, as the record kinds /graph uses
+const KIND_FOR_SECTION: Record<string, string> = {
+  repositories: 'Repository',
+  artifacts: 'Artifact',
+  components: 'Component',
+  instantiations: 'Instantiation',
+  services: 'Service',
+  types: 'Type',
 }
+
+// how the overview names each section's count, in the order it lists them
+const SECTION_NOUNS: [string, string, string][] = [
+  ['types', 'type', 'types'],
+  ['repositories', 'repository', 'repositories'],
+  ['artifacts', 'artifact', 'artifacts'],
+  ['instantiations', 'instantiation', 'instantiations'],
+  ['services', 'service', 'services'],
+  ['components', 'component', 'components'],
+]
+
+// the group a type's card adds: the records typed with it
+export const TYPE_RECORDS_GROUP = 'records of this type'
 
 function errorMessage(e: unknown) {
   return e instanceof Error ? e.message : String(e)
@@ -39,20 +56,33 @@ function relationEntriesToItems(entries: RelationEntry[] | undefined): Json[] {
   })
 }
 
+function emptyTypeRecords() {
+  return {records: [] as TypeRecord[], nextPageToken: undefined as string | undefined, loaded: false, loading: false, error: ''}
+}
+
 export default defineComponent({
   name: 'CloudGraphInspector',
   components: {
     GlBadge,
     GlCard,
+    GlIcon,
   },
   props: {
     fetchGraph: {
       type: Function as PropType<(url: string) => Promise<Graph>>,
       default: fetchGraph,
     },
-    fetchInstantiations: {
-      type: Function as PropType<(pageToken?: string) => Promise<InstantiationPage>>,
-      default: fetchInstantiations,
+    fetchSectionCounts: {
+      type: Function as PropType<typeof fetchSectionCounts>,
+      default: fetchSectionCounts,
+    },
+    fetchTypeRecords: {
+      type: Function as PropType<typeof fetchTypeRecords>,
+      default: fetchTypeRecords,
+    },
+    fetchTypeRecord: {
+      type: Function as PropType<typeof fetchTypeRecord>,
+      default: fetchTypeRecord,
     },
   },
   data() {
@@ -63,15 +93,17 @@ export default defineComponent({
       error: '',
       // a newer selection supersedes a request still in flight
       request: 0,
-      instantiations: [] as string[],
-      nextPageToken: undefined as string | undefined,
-      instantiationsLoaded: false,
-      loadingInstantiations: false,
-      instantiationsError: '',
+      counts: null as Record<string, number> | null,
+      countsError: '',
       // a group missing here is expanded
       expanded: {} as Record<string, boolean>,
       selectedUrl: '',
       selectedKind: '',
+      // pane steps before this one: whether Back has somewhere to go
+      depth: 0,
+      // a type's own record, for its title, and the records typed with it
+      typeTitle: '',
+      typeRecords: emptyTypeRecords(),
     }
   },
   computed: {
@@ -92,46 +124,55 @@ export default defineComponent({
     selectedMeta() {
       return this.metaFor(this.selectedNode, this.selectedKind)
     },
+    typeRecordsGroup(): string {
+      return TYPE_RECORDS_GROUP
+    },
+    isType(): boolean {
+      return this.selectedKind == 'Type'
+    },
+    typeRecordItems(): Json[] {
+      return this.typeRecords.records.map(record => ({
+        _id: `${record.section}:${record.key}`,
+        label: record.title || record.key,
+        url: record.key,
+        kind: KIND_FOR_SECTION[record.section] || '',
+        meta: KIND_FOR_SECTION[record.section] || record.section,
+      }))
+    },
+    countsText(): string {
+      if(!this.counts) return ''
+      const parts = SECTION_NOUNS
+        .filter(([section]) => this.counts![section])
+        .map(([section, one, many]) => `${this.counts![section]} ${this.counts![section] == 1 ? one : many}`)
+      if(parts.length < 2) return parts.join('')
+      return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
+    },
   },
   created() {
-    this.restoreFromLocation()
-    window.addEventListener('popstate', this.onPopState)
+    this.onHashChange()
+    window.addEventListener('hashchange', this.onHashChange)
   },
   beforeUnmount() {
-    window.removeEventListener('popstate', this.onPopState)
+    window.removeEventListener('hashchange', this.onHashChange)
   },
   methods: {
-    stateFor(url: string, kind: string) {
-      return { selectedUrl: url, selectedKind: kind || '' }
+    onHashChange() {
+      this.depth = paneDepth()
+      const {url, kind} = graphLocation()
+      if(url) this.focus(url, kind)
+      else this.overview()
     },
     selectUrl(url: string, kind = '') {
       if(!url) return
-      // re-selecting what is already shown would only stack duplicate history entries
+      // re-selecting what is already shown would only stack a duplicate history entry
       if(url == this.selectedUrl && (!kind || kind == this.selectedKind)) return
-
-      window.history.pushState(this.stateFor(url, kind), '', `#graph=${encodeURIComponent(url)}`)
-      this.focus(url, kind)
+      window.location.hash = graphHash(url, kind)
     },
-    showOverview() {
-      if(this.isOverview) return
-
-      window.history.pushState(this.stateFor('', ''), '', '#graph=')
-      this.overview()
+    back() {
+      window.history.back()
     },
-    onPopState(event: PopStateEvent) {
-      const state = event.state
-      if(state?.selectedUrl) {
-        this.focus(state.selectedUrl, state.selectedKind)
-        return
-      }
-
-      this.restoreFromLocation()
-    },
-    restoreFromLocation() {
-      const match = (window.location.hash || '').match(/graph=([^&]+)/)
-      const url = match? decodeHashUrl(match[1]): ''
-      if(url) this.focus(url)
-      else this.overview()
+    close() {
+      window.location.hash = ''
     },
     overview() {
       this.request++
@@ -139,10 +180,18 @@ export default defineComponent({
       this.error = ''
       this.selectedUrl = ''
       this.selectedKind = ''
-      if(!this.instantiationsLoaded) this.loadInstantiations()
+      if(!this.counts && !this.countsError) this.loadCounts()
+    },
+    async loadCounts() {
+      try {
+        this.counts = await this.fetchSectionCounts()
+      } catch(e) {
+        this.countsError = errorMessage(e)
+      }
     },
     async focus(url: string, kind = '') {
       const request = ++this.request
+      const previous = `${this.selectedKind}:${this.selectedUrl}`
       this.selectedUrl = url
       this.error = ''
 
@@ -166,20 +215,33 @@ export default defineComponent({
       if(!this.selectedKind && !this.error) {
         this.error = `Nothing in the cloudmap is at ${url}`
       }
+      if(this.isType && previous != `Type:${url}`) this.loadType(url)
     },
-    async loadInstantiations() {
-      if(this.loadingInstantiations) return
-      this.loadingInstantiations = true
-      this.instantiationsError = ''
+    loadType(name: string) {
+      this.typeTitle = ''
+      this.typeRecords = emptyTypeRecords()
+      this.fetchTypeRecord(name).then(record => {
+        if(this.selectedUrl == name) this.typeTitle = record?.title || ''
+      }).catch(() => {
+        // the card still shows; the title falls back to the name
+      })
+      this.loadTypeRecords()
+    },
+    async loadTypeRecords() {
+      const name = this.selectedUrl
+      const state = this.typeRecords
+      if(state.loading) return
+      state.loading = true
+      state.error = ''
       try {
-        const page = await this.fetchInstantiations(this.nextPageToken)
-        this.instantiations = [...this.instantiations, ...page.keys]
-        this.nextPageToken = page.nextPageToken
-        this.instantiationsLoaded = true
+        const page = await this.fetchTypeRecords(name, state.nextPageToken)
+        state.records = [...state.records, ...page.records]
+        state.nextPageToken = page.nextPageToken
+        state.loaded = true
       } catch(e) {
-        this.instantiationsError = errorMessage(e)
+        state.error = errorMessage(e)
       } finally {
-        this.loadingInstantiations = false
+        state.loading = false
       }
     },
     sectionFor(kind: string) {
@@ -197,7 +259,7 @@ export default defineComponent({
         const node = nodes?.[url]
         if(node?.kind) matches.push(node.kind)
       })
-      if(preferred && matches.includes(preferred)) return preferred
+      if(preferred) return matches.includes(preferred) ? preferred : ''
       if(matches.includes(this.selectedKind)) return this.selectedKind
       return matches[0] || ''
     },
@@ -218,6 +280,7 @@ export default defineComponent({
       return ''
     },
     itemMeta(item: Json) {
+      if(item.meta) return item.meta
       if(item.type_refs?.length) {
         const typeRef = item.type_refs[0]
         const version = typeRef.constraints?.version
@@ -251,48 +314,32 @@ export default defineComponent({
         <div>
           <div class="inspector-kicker">Cloud Graph Inspector</div>
           <div class="title-row">
-            <h2 class="inspector-title" :class="{ 'overview-title': isOverview }">{{ isOverview ? 'Instantiations' : (selectedKind || 'Record') }}</h2>
-            <gl-badge v-if="!isOverview && selectedMeta" variant="info">{{ selectedMeta }}</gl-badge>
+            <h2 class="inspector-title">{{ isOverview ? 'Cloudmap' : (selectedKind || 'Record') }}</h2>
+            <gl-badge v-if="!isOverview && selectedMeta && selectedMeta != selectedKind" variant="info">{{ selectedMeta }}</gl-badge>
             <gl-badge v-if="!isOverview && availableKinds.length > 1">{{ availableKinds.join(' / ') }}</gl-badge>
           </div>
         </div>
+        <button v-if="!isOverview" class="focus-back" data-testid="graph-close" @click="close">Close</button>
       </div>
     </template>
 
     <div class="inspector-body">
-      <div v-if="isOverview" class="relation-stack">
-        <div v-if="instantiationsError" class="inspector-status error" data-testid="graph-instantiations-error">{{ instantiationsError }}</div>
-        <div v-else-if="instantiationsLoaded && !instantiations.length" class="inspector-status">No instantiations in the cloudmap</div>
-
-        <div v-if="instantiations.length" class="relation-group">
-          <button
-            v-for="key in instantiations"
-            :key="key"
-            class="node-row clickable instantiation-row"
-            @click="selectUrl(key, 'Instantiation')"
-          >
-            <div class="node-main">
-              <span class="node-label">{{ key }}</span>
-            </div>
-          </button>
-        </div>
-
-        <div v-if="loadingInstantiations" class="inspector-status">Loading…</div>
-        <button
-          v-else-if="nextPageToken"
-          class="focus-back load-more"
-          data-testid="graph-load-more"
-          @click="loadInstantiations"
-        >Load more</button>
+      <div v-if="isOverview" class="overview" data-testid="graph-overview">
+        <p class="overview-hint">Select a type on the chart to see its records.</p>
+        <p v-if="countsText" class="overview-counts" data-testid="graph-counts">This cloudmap holds {{ countsText }}.</p>
+        <p v-else-if="countsError" class="inspector-status error" data-testid="graph-counts-error">{{ countsError }}</p>
       </div>
 
       <template v-else>
         <div class="focus-header">
-          <button class="focus-back" @click="showOverview">
+          <button v-if="depth > 0" class="focus-back" data-testid="graph-back" @click="back">
             <span class="group-caret">←</span>
-            <span>Overview</span>
+            <span>Back</span>
           </button>
-          <div class="focus-url">{{ selectedUrl }}</div>
+          <div class="focus-url">
+            <div v-if="isType && typeTitle" class="focus-title" data-testid="graph-title">{{ typeTitle }}</div>
+            <div class="focus-key">{{ selectedUrl }}</div>
+          </div>
         </div>
 
         <div v-if="loading" class="inspector-status">Loading…</div>
@@ -300,10 +347,9 @@ export default defineComponent({
 
         <div v-else class="relation-stack">
           <div v-for="group in relationGroups" :key="group.label" class="relation-group">
-            <button class="group-toggle" @click="toggleGroup(group.label)">
-              <span class="group-caret">{{ isExpanded(group.label) ? '▾' : '▸' }}</span>
-              <span class="group-label">{{ group.label }}</span>
-              <span class="group-count">{{ group.entries.length }}</span>
+            <button class="group-toggle" :aria-expanded="String(isExpanded(group.label))" @click="toggleGroup(group.label)">
+              <gl-icon class="group-chevron" :name="isExpanded(group.label) ? 'chevron-down' : 'chevron-right'" :size="16" />
+              <span class="group-label">{{ group.label }} <span class="group-count">({{ group.entries.length }})</span></span>
             </button>
 
             <div v-if="isExpanded(group.label)" class="group-body">
@@ -325,6 +371,38 @@ export default defineComponent({
               </component>
             </div>
           </div>
+
+          <div v-if="isType" class="relation-group" data-testid="graph-type-records">
+            <button class="group-toggle" :aria-expanded="String(isExpanded(typeRecordsGroup))" @click="toggleGroup(typeRecordsGroup)">
+              <gl-icon class="group-chevron" :name="isExpanded(typeRecordsGroup) ? 'chevron-down' : 'chevron-right'" :size="16" />
+              <span class="group-label">{{ typeRecordsGroup }} <span v-if="typeRecords.loaded" class="group-count">({{ typeRecords.records.length }}{{ typeRecords.nextPageToken ? '+' : '' }})</span></span>
+            </button>
+            <div v-if="isExpanded(typeRecordsGroup)" class="group-body">
+              <button
+                v-for="item in typeRecordItems"
+                :key="item._id"
+                class="node-row clickable"
+                data-testid="graph-type-record"
+                @click="selectUrl(item.url, item.kind)"
+              >
+                <div class="node-main">
+                  <span class="node-label">{{ item.label }}</span>
+                </div>
+                <div class="node-meta">
+                  <span class="node-type">{{ item.meta }}</span>
+                </div>
+              </button>
+              <div v-if="typeRecords.error" class="inspector-status error">{{ typeRecords.error }}</div>
+              <div v-else-if="typeRecords.loaded && !typeRecords.records.length" class="inspector-status">Nothing in the cloudmap is typed with it</div>
+              <div v-if="typeRecords.loading" class="inspector-status">Loading…</div>
+              <button
+                v-else-if="typeRecords.nextPageToken"
+                class="focus-back load-more"
+                data-testid="graph-type-records-more"
+                @click="loadTypeRecords"
+              >Load more</button>
+            </div>
+          </div>
         </div>
       </template>
     </div>
@@ -332,12 +410,8 @@ export default defineComponent({
 </template>
 
 <style scoped>
-.cloud-graph-inspector {
-  height: 100%;
-}
-
+/* the card grows with its records; the pane around it scrolls */
 .cloud-graph-inspector :deep(.gl-card-body) {
-  height: 100%;
   padding: 0;
 }
 
@@ -368,12 +442,26 @@ export default defineComponent({
   font-size: 1.45rem;
 }
 
-.overview-title {
+.overview {
+  padding: 0.4rem 0.2rem;
+}
+
+.overview-hint {
+  margin: 0 0 0.4rem;
   font-size: 1rem;
   font-weight: 600;
+}
+
+.overview-counts {
+  margin: 0;
+  color: var(--gl-text-color-subtle);
+}
+
+.focus-title {
+  font-family: var(--default-sans-serif-font, sans-serif);
+  font-weight: 700;
   color: var(--gl-text-color-default);
-  font-family: var(--default-mono-font, monospace);
-  overflow-wrap: anywhere;
+  margin-bottom: 0.15rem;
 }
 
 .inspector-body {
@@ -411,7 +499,8 @@ export default defineComponent({
   border: 1px solid rgba(36, 123, 125, 0.16);
   border-radius: 10px;
   background: var(--gl-background-color-subtle);
-  color: var(--gl-text-color-link);
+  /* the record shown, not a link: only rows that open a record are link-coloured */
+  color: var(--gl-text-color-default);
   font-family: var(--default-mono-font, monospace);
   font-size: 0.88rem;
   padding: 0.65rem 0.8rem;
@@ -455,10 +544,19 @@ export default defineComponent({
   font-size: 1rem;
 }
 
+/* a collapsed group is easy to miss behind a small triangle */
+.group-chevron {
+  flex: none;
+  color: var(--gl-text-color-default);
+}
+
+.group-toggle:hover {
+  background: var(--gl-background-color-strong);
+}
+
 .group-count {
-  margin-left: auto;
   color: var(--gl-text-color-subtle);
-  font-size: 0.88rem;
+  font-weight: 400;
 }
 
 .group-kind-meta {
@@ -506,6 +604,19 @@ export default defineComponent({
   /* a button sizes to its text; a long key has to wrap inside the card */
   width: 100%;
   min-width: 0;
+}
+
+/* a row that opens another record reads as a link; the rest stay plain text */
+.node-row.clickable .node-label {
+  color: var(--gl-text-color-link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+.node-row.clickable:hover .node-label,
+.node-row.clickable:focus-visible .node-label {
+  text-decoration-color: currentColor;
 }
 
 .node-row.clickable:hover {
