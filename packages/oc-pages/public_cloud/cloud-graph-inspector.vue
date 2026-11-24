@@ -371,14 +371,14 @@ export default defineComponent({
 .overview-title {
   font-size: 1rem;
   font-weight: 600;
-  color: #334155;
+  color: var(--gl-text-color-default);
   font-family: var(--default-mono-font, monospace);
   overflow-wrap: anywhere;
 }
 
 .inspector-body {
   padding: 0.75rem 0.9rem 1rem;
-  background: rgba(255, 255, 255, 0.84);
+  background: var(--gl-background-color-default);
 }
 
 .focus-header {
@@ -395,24 +395,23 @@ export default defineComponent({
   flex: none;
   border: 1px solid rgba(36, 123, 125, 0.16);
   border-radius: 10px;
-  background: rgba(239, 252, 252, 0.92);
-  color: #247b7d;
+  background: var(--gl-background-color-subtle);
+  color: var(--gl-text-color-link);
   font-size: 0.88rem;
   font-weight: 700;
   padding: 0.65rem 0.8rem;
 }
 
 .focus-back:hover {
-  background: rgba(240, 253, 250, 0.78);
-  color: #0f766e;
+  background: var(--gl-background-color-strong);
 }
 
 .focus-url {
   flex: 1 1 auto;
   border: 1px solid rgba(36, 123, 125, 0.16);
   border-radius: 10px;
-  background: linear-gradient(135deg, rgba(248, 252, 252, 0.98), rgba(255, 255, 255, 0.98));
-  color: #1d4ed8;
+  background: var(--gl-background-color-subtle);
+  color: var(--gl-text-color-link);
   font-family: var(--default-mono-font, monospace);
   font-size: 0.88rem;
   padding: 0.65rem 0.8rem;
@@ -429,7 +428,7 @@ export default defineComponent({
   border: 1px solid rgba(36, 123, 125, 0.12);
   border-radius: 12px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.94);
+  background: var(--gl-background-color-default);
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
 }
 
@@ -439,14 +438,15 @@ export default defineComponent({
   align-items: center;
   gap: 0.6rem;
   border: 0;
-  background: rgba(239, 252, 252, 0.92);
+  background: var(--gl-background-color-subtle);
+  color: inherit;
   padding: 0.6rem 0.8rem;
   text-align: left;
 }
 
 .group-label {
   font-weight: 700;
-  color: #0f172a;
+  color: var(--gl-text-color-default);
   font-size: 0.9rem;
 }
 
@@ -457,7 +457,7 @@ export default defineComponent({
 
 .group-count {
   margin-left: auto;
-  color: #6b7280;
+  color: var(--gl-text-color-subtle);
   font-size: 0.88rem;
 }
 
@@ -483,7 +483,8 @@ export default defineComponent({
   gap: 0.6rem;
   border: 0;
   border-top: 1px solid rgba(36, 123, 125, 0.06);
-  background: rgba(248, 252, 252, 0.92);
+  background: var(--gl-background-color-subtle);
+  color: inherit;
   padding: 0.52rem 0.8rem;
   text-align: left;
 }
@@ -499,13 +500,16 @@ export default defineComponent({
   gap: 0.75rem;
   border: 0;
   border-top: 1px solid rgba(36, 123, 125, 0.08);
-  background: white;
+  background: var(--gl-background-color-default);
   padding: 0.6rem 0.8rem;
   text-align: left;
+  /* a button sizes to its text; a long key has to wrap inside the card */
+  width: 100%;
+  min-width: 0;
 }
 
 .node-row.clickable:hover {
-  background: rgba(240, 253, 250, 0.78);
+  background: var(--gl-background-color-strong);
 }
 
 .node-main,
@@ -516,7 +520,7 @@ export default defineComponent({
 }
 
 .node-label {
-  color: #1f2937;
+  color: var(--gl-text-color-default);
   font-family: var(--default-mono-font, monospace);
   font-size: 0.86rem;
   overflow-wrap: anywhere;
@@ -537,16 +541,16 @@ export default defineComponent({
 }
 
 .node-state.missing {
-  color: #b45309;
+  color: var(--gl-text-color-warning);
 }
 
 .inspector-status {
   padding: 0.8rem;
-  color: #4b5563;
+  color: var(--gl-text-color-subtle);
 }
 
 .inspector-status.error {
-  color: #b91c1c;
+  color: var(--gl-text-color-danger);
 }
 
 .load-more {
