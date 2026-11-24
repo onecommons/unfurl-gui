@@ -10,9 +10,13 @@ interface CloudmapArtifact {
     metadata?: {description?: string, thumbnail_url?: string}
 }
 
+// mirrors TOSCA_METADATA_EXTENSION in unfurl's cloudmap_defs.py
+export const TOSCA_METADATA_EXTENSION = 'unfurl.tosca.metadata'
+
 interface CloudmapType {
     extends?: string[]
-    metadata?: {title?: string}
+    metadata?: {title?: string, thumbnail_url?: string}
+    [TOSCA_METADATA_EXTENSION]?: {implementations?: string[]}
 }
 
 export interface CloudmapResponse {
@@ -138,11 +142,14 @@ export function cloudmapTypes(response: CloudmapResponse | undefined): Record<st
                     title: cloudType.metadata?.title || name.split('.').pop()!,
                     _sourceinfo: {file: splitGitUrl(artifactUrl).path, url: gitUrl, incomplete: true},
                     inputsSchema: {},
-                    implementations: ['connect', 'create'],
+                    // a cloudmap analyzed before the analyzer recorded them doesn't say
+                    implementations: [...(cloudType[TOSCA_METADATA_EXTENSION]?.implementations ?? ['connect', 'create'])],
+                    // marks a placeholder: picking it fetches the real type from its repository
                     directives: ['substitute'],
                 }
                 if(artifact.metadata?.description) resourceType.description = artifact.metadata.description
-                if(artifact.metadata?.thumbnail_url) resourceType.icon = artifact.metadata.thumbnail_url
+                const icon = cloudType.metadata?.thumbnail_url || artifact.metadata?.thumbnail_url
+                if(icon) resourceType.icon = icon
                 if(artifact.dependencies && Object.keys(artifact.dependencies).length) {
                     resourceType.metadata = {components: Object.values(artifact.dependencies).flatMap(typeRefNames)}
                 }

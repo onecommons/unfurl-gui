@@ -114,6 +114,28 @@
       "requirements": [],
       "title": "Odoo"
     },
+    "Recorded@example.com/org/recorded": {
+      "__typename": "ResourceType",
+      "_sourceinfo": {
+        "file": "ensemble-template.yaml",
+        "incomplete": true,
+        "url": "https://example.com/org/recorded.git"
+      },
+      "directives": [
+        "substitute"
+      ],
+      "extends": [
+        "Recorded@example.com/org/recorded"
+      ],
+      "icon": "https://example.com/type.png",
+      "implementations": [
+        "create"
+      ],
+      "inputsSchema": {},
+      "name": "Recorded@example.com/org/recorded",
+      "requirements": [],
+      "title": "Recorded"
+    },
     "StringRef@example.com/org/refs": {
       "__typename": "ResourceType",
       "_sourceinfo": {
@@ -140,6 +162,12 @@
   "response": {
     "followed": {
       "repositories": {
+        "git://example.com/org/recorded.git": {
+          "name": "recorded",
+          "protocols": [
+            "https"
+          ]
+        },
         "git://example.com/org/refs.git": {
           "name": "refs",
           "protocols": [
@@ -209,6 +237,21 @@
           },
           "name": "Odoo@unfurl.cloud/onecommons/blueprints/odoo"
         },
+        "Recorded@example.com/org/recorded": {
+          "extends": [
+            "Recorded@example.com/org/recorded"
+          ],
+          "metadata": {
+            "thumbnail_url": "https://example.com/type.png",
+            "title": "Recorded"
+          },
+          "name": "Recorded@example.com/org/recorded",
+          "unfurl.tosca.metadata": {
+            "implementations": [
+              "create"
+            ]
+          }
+        },
         "StringRef@example.com/org/refs": {
           "extends": [
             "StringRef@example.com/org/refs"
@@ -227,6 +270,16 @@
             "app": {
               "NoRepoApp@example.com/org/norepo": null
             }
+          }
+        },
+        "git://example.com/org/recorded.git#:ensemble-template.yaml": {
+          "instantiates": {
+            "app": {
+              "Recorded@example.com/org/recorded": null
+            }
+          },
+          "metadata": {
+            "thumbnail_url": "https://example.com/repo.png"
           }
         },
         "git://example.com/org/refs.git#:a.yaml": {
@@ -348,6 +401,16 @@
             }
           }
         },
+        "git://example.com/org/recorded.git#:ensemble-template.yaml": {
+          "instantiates": {
+            "app": {
+              "Recorded@example.com/org/recorded": null
+            }
+          },
+          "metadata": {
+            "thumbnail_url": "https://example.com/repo.png"
+          }
+        },
         "git://example.com/org/refs.git#:a.yaml": {
           "instantiates": {
             "one": "StringRef@example.com/org/refs",
@@ -428,6 +491,12 @@
         }
       },
       "repositories": {
+        "git://example.com/org/recorded.git": {
+          "name": "recorded",
+          "protocols": [
+            "https"
+          ]
+        },
         "git://example.com/org/refs.git": {
           "name": "refs",
           "protocols": [
@@ -504,6 +573,21 @@
           },
           "name": "Odoo@unfurl.cloud/onecommons/blueprints/odoo"
         },
+        "Recorded@example.com/org/recorded": {
+          "extends": [
+            "Recorded@example.com/org/recorded"
+          ],
+          "metadata": {
+            "thumbnail_url": "https://example.com/type.png",
+            "title": "Recorded"
+          },
+          "name": "Recorded@example.com/org/recorded",
+          "unfurl.tosca.metadata": {
+            "implementations": [
+              "create"
+            ]
+          }
+        },
         "StringRef@example.com/org/refs": {
           "extends": [
             "StringRef@example.com/org/refs"
@@ -549,6 +633,16 @@
             "app": {
               "NoRepoApp@example.com/org/norepo": null
             }
+          }
+        },
+        "git://example.com/org/recorded.git#:ensemble-template.yaml": {
+          "instantiates": {
+            "app": {
+              "Recorded@example.com/org/recorded": null
+            }
+          },
+          "metadata": {
+            "thumbnail_url": "https://example.com/repo.png"
           }
         },
         "git://example.com/org/refs.git#:a.yaml": {

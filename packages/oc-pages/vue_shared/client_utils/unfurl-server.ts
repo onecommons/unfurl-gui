@@ -421,7 +421,7 @@ export async function unfurlServerGetTypes({file, branch, projectPath, sendCrede
 const CLOUDMAP_BLUEPRINT_TYPE = 'cloudmap.artifacts.tosca.ServiceTemplate'
 // what cloudmapTypes reads, across the artifact, type and repository records;
 // must match SELECT in testing-shared/cloudmap-types-oracle.py
-const CLOUDMAP_SELECT = '/instantiates,/dependencies,/metadata/title,/metadata/description,/metadata/thumbnail_url,/name,/extends,/protocols'
+const CLOUDMAP_SELECT = '/instantiates,/dependencies,/metadata/title,/metadata/description,/metadata/thumbnail_url,/name,/extends,/protocols,/unfurl.tosca.metadata/implementations'
 
 // what cloudmapConnections reads, across the service, instantiation and ensemble artifact;
 // must match SELECT in testing-shared/cloudmap-services-fixture.py

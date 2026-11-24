@@ -28,7 +28,7 @@ from unfurl.yamlloader import yaml
 # must match CLOUDMAP_SELECT in unfurl-server.ts
 SELECT = (
     "/instantiates,/dependencies,/metadata/title,/metadata/description,"
-    "/metadata/thumbnail_url,/name,/extends,/protocols"
+    "/metadata/thumbnail_url,/name,/extends,/protocols,/unfurl.tosca.metadata/implementations"
 )
 
 BLUEPRINT = {"cloudmap.artifacts.tosca.ServiceTemplate": {"version": 0.1}}
@@ -83,6 +83,23 @@ def add_edge_cases(doc):
     )
     for name in ("StringRef@example.com/org/refs", "MetaRef@example.com/org/refs"):
         types[name] = {"name": name, "kind": "component", "extends": [name], "metadata": {"title": name.split("@")[0]}}
+    # what the analyzer records now: the type's own implementations and thumbnail
+    repos["git://example.com/org/recorded.git"] = {
+        "path": "org/recorded",
+        "name": "recorded",
+        "protocols": ["https"],
+    }
+    artifacts["git://example.com/org/recorded.git#:ensemble-template.yaml"] = blueprint(
+        {"app": {"Recorded@example.com/org/recorded": None}},
+        metadata={"thumbnail_url": "https://example.com/repo.png"},
+    )
+    types["Recorded@example.com/org/recorded"] = {
+        "name": "Recorded@example.com/org/recorded",
+        "kind": "component",
+        "extends": ["Recorded@example.com/org/recorded"],
+        "metadata": {"title": "Recorded", "thumbnail_url": "https://example.com/type.png"},
+        "unfurl.tosca.metadata": {"implementations": ["create"]},
+    }
     # a second artifact instantiating a type the first one also does: the last one wins
     artifacts["git://example.com/org/refs.git#:b.yaml"] = blueprint(
         {"again": {"MetaRef@example.com/org/refs": None}},
