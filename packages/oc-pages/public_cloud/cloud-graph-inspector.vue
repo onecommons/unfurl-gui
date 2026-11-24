@@ -2,17 +2,15 @@
 import {defineComponent} from 'vue'
 import type {PropType} from 'vue'
 import { GlBadge, GlCard } from '@gitlab/ui'
+import {fetchGraph, fetchInstantiations} from './graph-data'
+import type {Graph, GraphNode, InstantiationPage, RelationEntry} from './graph-data'
 
 type Json = Record<string, any>
-interface GraphRoot {url: string, kind: string, [key: string]: unknown}
-// a relation entry: a type name, or an object naming a url, type or label
-type RelationEntry = string | Json
-interface GraphNode {kind?: string, rels?: Record<string, RelationEntry[]>, type_refs?: Json[], [key: string]: unknown}
-interface Graph {roots?: GraphRoot[], sections?: Record<string, Record<string, GraphNode> | undefined>}
 
 const SECTION_FOR_KIND: Record<string, string> = {
   Repository: 'Repositories',
   Artifact: 'Artifacts',
+  Component: 'Components',
   Instantiation: 'Instantiations',
   Service: 'Services',
   Type: 'Types',
@@ -25,6 +23,10 @@ function decodeHashUrl(value: string) {
     // a hand-edited hash can hold malformed escapes -- take it literally rather than throw
     return value
   }
+}
+
+function errorMessage(e: unknown) {
+  return e instanceof Error ? e.message : String(e)
 }
 
 function relationEntriesToItems(entries: RelationEntry[] | undefined): Json[] {
@@ -44,13 +46,28 @@ export default defineComponent({
     GlCard,
   },
   props: {
-    graph: {
-      type: Object as PropType<Graph>,
-      required: true,
+    fetchGraph: {
+      type: Function as PropType<(url: string) => Promise<Graph>>,
+      default: fetchGraph,
+    },
+    fetchInstantiations: {
+      type: Function as PropType<(pageToken?: string) => Promise<InstantiationPage>>,
+      default: fetchInstantiations,
     },
   },
   data() {
     return {
+      // the neighbourhood of the last record fetched; a click inside it needs no request
+      graph: null as Graph | null,
+      loading: false,
+      error: '',
+      // a newer selection supersedes a request still in flight
+      request: 0,
+      instantiations: [] as string[],
+      nextPageToken: undefined as string | undefined,
+      instantiationsLoaded: false,
+      loadingInstantiations: false,
+      instantiationsError: '',
       // a group missing here is expanded
       expanded: {} as Record<string, boolean>,
       selectedUrl: '',
@@ -58,39 +75,22 @@ export default defineComponent({
     }
   },
   computed: {
-    overviewUrl() {
-      return this.graph.roots?.[0]?.url || ''
-    },
     isOverview() {
       return !this.selectedUrl
     },
-    overviewNodes() {
-      return (this.graph.roots || []).map((root: GraphRoot, index: number) => ({
-        ...root,
-        _id: `${root.url || 'root'}-${root.kind || 'kind'}-${index}`,
-        node: this.nodeFor(root.url, root.kind),
-      }))
-    },
     availableKinds() {
-      return (this.graph.roots || [])
+      return (this.graph?.roots || [])
         .filter(root => root.url === this.selectedUrl)
         .map(root => root.kind)
     },
     selectedNode(): GraphNode | null {
-      if(!this.selectedUrl || !this.selectedKind) return null
-      const section = this.graph.sections?.[SECTION_FOR_KIND[this.selectedKind]]
-      return section?.[this.selectedUrl] || null
+      return this.nodeFor(this.selectedUrl, this.selectedKind)
     },
     relationGroups() {
-      const rels = this.selectedNode?.rels || {}
-      return Object.entries(rels).map(([label, entries]) => ({
-        label,
-        entries: relationEntriesToItems(entries as RelationEntry[]),
-      }))
+      return this.relationGroupsFor(this.selectedNode)
     },
     selectedMeta() {
-      const typeRef = this.selectedNode?.type_refs?.[0]
-      return typeRef?.type || this.selectedNode?.kind || this.selectedKind
+      return this.metaFor(this.selectedNode, this.selectedKind)
     },
   },
   created() {
@@ -105,63 +105,101 @@ export default defineComponent({
       return { selectedUrl: url, selectedKind: kind || '' }
     },
     selectUrl(url: string, kind = '') {
-      const nextKind = kind || this.kindForUrl(url) || this.selectedKind
-      if(!url || !nextKind) return
+      if(!url) return
       // re-selecting what is already shown would only stack duplicate history entries
-      if(url == this.selectedUrl && nextKind == this.selectedKind) return
+      if(url == this.selectedUrl && (!kind || kind == this.selectedKind)) return
 
-      this.selectedUrl = url
-      this.selectedKind = nextKind
-      window.history.pushState(
-        this.stateFor(url, nextKind),
-        '',
-        `#graph=${encodeURIComponent(url)}`
-      )
+      window.history.pushState(this.stateFor(url, kind), '', `#graph=${encodeURIComponent(url)}`)
+      this.focus(url, kind)
     },
     showOverview() {
       if(this.isOverview) return
 
-      this.selectedUrl = ''
-      this.selectedKind = ''
       window.history.pushState(this.stateFor('', ''), '', '#graph=')
+      this.overview()
     },
     onPopState(event: PopStateEvent) {
       const state = event.state
       if(state?.selectedUrl) {
-        this.selectedUrl = state.selectedUrl
-        this.selectedKind = state.selectedKind || this.kindForUrl(state.selectedUrl) || this.selectedKind
+        this.focus(state.selectedUrl, state.selectedKind)
         return
       }
 
       this.restoreFromLocation()
     },
     restoreFromLocation() {
-      const hash = window.location.hash || ''
-      const match = hash.match(/graph=([^&]+)/)
+      const match = (window.location.hash || '').match(/graph=([^&]+)/)
       const url = match? decodeHashUrl(match[1]): ''
-      // a url the graph knows nothing about has no relations to draw, and an empty focus
-      // view is indistinguishable from a broken one -- show the overview instead
-      const kind = url? this.kindForUrl(url): ''
+      if(url) this.focus(url)
+      else this.overview()
+    },
+    overview() {
+      this.request++
+      this.loading = false
+      this.error = ''
+      this.selectedUrl = ''
+      this.selectedKind = ''
+      if(!this.instantiationsLoaded) this.loadInstantiations()
+    },
+    async focus(url: string, kind = '') {
+      const request = ++this.request
+      this.selectedUrl = url
+      this.error = ''
 
-      this.selectedUrl = kind? url: ''
-      this.selectedKind = kind
+      if(!this.kindForUrl(url, kind)) {
+        this.selectedKind = ''
+        this.loading = true
+        let graph: Graph | null = null
+        let error = ''
+        try {
+          graph = await this.fetchGraph(url)
+        } catch(e) {
+          error = errorMessage(e)
+        }
+        if(request != this.request) return
+        this.loading = false
+        this.graph = graph
+        this.error = error
+      }
+
+      this.selectedKind = this.kindForUrl(url, kind)
+      if(!this.selectedKind && !this.error) {
+        this.error = `Nothing in the cloudmap is at ${url}`
+      }
+    },
+    async loadInstantiations() {
+      if(this.loadingInstantiations) return
+      this.loadingInstantiations = true
+      this.instantiationsError = ''
+      try {
+        const page = await this.fetchInstantiations(this.nextPageToken)
+        this.instantiations = [...this.instantiations, ...page.keys]
+        this.nextPageToken = page.nextPageToken
+        this.instantiationsLoaded = true
+      } catch(e) {
+        this.instantiationsError = errorMessage(e)
+      } finally {
+        this.loadingInstantiations = false
+      }
+    },
+    sectionFor(kind: string) {
+      const sections = this.graph?.sections || {}
+      // an unfurl older than its "Component": "Components" mapping files them under the kind itself
+      return sections[SECTION_FOR_KIND[kind]] || sections[kind]
     },
     nodeFor(url: string, kind: string): GraphNode | null {
       if(!url || !kind) return null
-      const section = this.graph.sections?.[SECTION_FOR_KIND[kind]]
-      return section?.[url] || null
+      return this.sectionFor(kind)?.[url] || null
     },
-    kindForUrl(url: string): string {
+    kindForUrl(url: string, preferred = ''): string {
       const matches: string[] = []
-      Object.entries(this.graph.sections || {}).forEach(([_sectionName, nodes]) => {
+      Object.values(this.graph?.sections || {}).forEach(nodes => {
         const node = nodes?.[url]
         if(node?.kind) matches.push(node.kind)
       })
+      if(preferred && matches.includes(preferred)) return preferred
       if(matches.includes(this.selectedKind)) return this.selectedKind
-      if(matches[0]) return matches[0]
-
-      const rootMatch = (this.graph.roots || []).find(root => root.url === url)
-      return rootMatch?.kind || ''
+      return matches[0] || ''
     },
     relationGroupsFor(node: GraphNode | null) {
       const rels = node?.rels || {}
@@ -176,7 +214,7 @@ export default defineComponent({
     },
     itemKind(item: Json) {
       if(item.kind) return item.kind
-      if(item.type && this.graph.sections?.Types?.[item.type]) return 'Type'
+      if(item.type && this.graph?.sections?.Types?.[item.type]) return 'Type'
       return ''
     },
     itemMeta(item: Json) {
@@ -193,7 +231,7 @@ export default defineComponent({
     itemTargetUrl(item: Json) {
       if(item.missing) return ''
       if(item.url) return item.url
-      if(item.type && this.graph.sections?.Types?.[item.type]) return item.type
+      if(item.type && this.graph?.sections?.Types?.[item.type]) return item.type
       return ''
     },
     toggleGroup(label: string) {
@@ -213,7 +251,7 @@ export default defineComponent({
         <div>
           <div class="inspector-kicker">Cloud Graph Inspector</div>
           <div class="title-row">
-            <h2 class="inspector-title" :class="{ 'overview-title': isOverview }">{{ isOverview ? overviewUrl : (selectedKind || 'Record') }}</h2>
+            <h2 class="inspector-title" :class="{ 'overview-title': isOverview }">{{ isOverview ? 'Instantiations' : (selectedKind || 'Record') }}</h2>
             <gl-badge v-if="!isOverview && selectedMeta" variant="info">{{ selectedMeta }}</gl-badge>
             <gl-badge v-if="!isOverview && availableKinds.length > 1">{{ availableKinds.join(' / ') }}</gl-badge>
           </div>
@@ -223,50 +261,29 @@ export default defineComponent({
 
     <div class="inspector-body">
       <div v-if="isOverview" class="relation-stack">
-        <div
-          v-for="root in overviewNodes"
-          :key="root._id"
-          class="relation-group"
-        >
-          <button class="group-toggle" @click="toggleGroup(root._id)">
-            <span class="group-caret">{{ isExpanded(root._id) ? '▾' : '▸' }}</span>
-            <span class="group-label">{{ root.kind }}</span>
-            <span v-if="metaFor(root.node, root.kind)" class="group-kind-meta">{{ metaFor(root.node, root.kind) }}</span>
-          </button>
+        <div v-if="instantiationsError" class="inspector-status error" data-testid="graph-instantiations-error">{{ instantiationsError }}</div>
+        <div v-else-if="instantiationsLoaded && !instantiations.length" class="inspector-status">No instantiations in the cloudmap</div>
 
-          <div v-if="isExpanded(root._id)" class="group-body">
-            <div
-              v-for="group in relationGroupsFor(root.node)"
-              :key="`${root._id}-${group.label}`"
-              class="subgroup"
-            >
-              <button class="subgroup-toggle" @click="toggleGroup(`${root._id}-${group.label}`)">
-                <span class="group-caret">{{ isExpanded(`${root._id}-${group.label}`) ? '▾' : '▸' }}</span>
-                <span class="group-label">{{ group.label }}</span>
-                <span class="group-count">{{ group.entries.length }}</span>
-              </button>
-
-              <div v-if="isExpanded(`${root._id}-${group.label}`)" class="group-body">
-                <component
-                  v-for="item in group.entries"
-                  :key="item._id"
-                  :is="itemTargetUrl(item) ? 'button' : 'div'"
-                  class="node-row"
-                  :class="{ clickable: !!itemTargetUrl(item) }"
-                  @click="itemTargetUrl(item) && selectUrl(itemTargetUrl(item), itemKind(item))"
-                >
-                  <div class="node-main">
-                    <span class="node-label">{{ itemLabel(item) }}</span>
-                  </div>
-                  <div class="node-meta">
-                    <span v-if="itemMeta(item)" class="node-type">{{ itemMeta(item) }}</span>
-                    <span v-if="item.missing" class="node-state missing">Missing</span>
-                  </div>
-                </component>
-              </div>
+        <div v-if="instantiations.length" class="relation-group">
+          <button
+            v-for="key in instantiations"
+            :key="key"
+            class="node-row clickable instantiation-row"
+            @click="selectUrl(key, 'Instantiation')"
+          >
+            <div class="node-main">
+              <span class="node-label">{{ key }}</span>
             </div>
-          </div>
+          </button>
         </div>
+
+        <div v-if="loadingInstantiations" class="inspector-status">Loading…</div>
+        <button
+          v-else-if="nextPageToken"
+          class="focus-back load-more"
+          data-testid="graph-load-more"
+          @click="loadInstantiations"
+        >Load more</button>
       </div>
 
       <template v-else>
@@ -278,7 +295,10 @@ export default defineComponent({
           <div class="focus-url">{{ selectedUrl }}</div>
         </div>
 
-        <div class="relation-stack">
+        <div v-if="loading" class="inspector-status">Loading…</div>
+        <div v-else-if="error" class="inspector-status error" data-testid="graph-error">{{ error }}</div>
+
+        <div v-else class="relation-stack">
           <div v-for="group in relationGroups" :key="group.label" class="relation-group">
             <button class="group-toggle" @click="toggleGroup(group.label)">
               <span class="group-caret">{{ isExpanded(group.label) ? '▾' : '▸' }}</span>
@@ -518,6 +538,20 @@ export default defineComponent({
 
 .node-state.missing {
   color: #b45309;
+}
+
+.inspector-status {
+  padding: 0.8rem;
+  color: #4b5563;
+}
+
+.inspector-status.error {
+  color: #b91c1c;
+}
+
+.load-more {
+  align-self: flex-start;
+  margin: 0.6rem 0.8rem;
 }
 
 @media (max-width: 900px) {

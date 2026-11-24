@@ -9,7 +9,6 @@ import _ from 'lodash'
 import Tooltip from './tooltip.vue'
 import CloudTable from './cloud-table.vue'
 import CloudGraphInspector from './cloud-graph-inspector.vue'
-import cloudGraphData from './cloud-graph-inspector-mock.data.json'
 import MapControls from './map-controls.vue'
 import {lookupCloudProviderAlias} from 'oc_vue_shared/util'
 
@@ -891,7 +890,7 @@ export default async function initPublicCloud() {
     },
     render() {
       if(this.showingInspector) {
-        return h(CloudGraphInspector, {graph: cloudGraphData})
+        return h(CloudGraphInspector)
       }
 
       return h(CloudTable, {data: lowerPaneData})
