@@ -683,14 +683,19 @@ function dismissWelcomeBanner() {
   welcomeBanner!.style.display = 'none'
 }
 
-// the banner is part of gitlab's page chrome, absent when running standalone
-function setupWelcomeBanner() {
+function paintWelcomeBackdrop() {
   if(!welcomeBanner) return
-
   const backdrop = welcomeBanner.children[0] as HTMLElement
   backdrop.style.background = glDark?
     'radial-gradient(rgba(18, 18, 18, 0.6), rgba(18, 18, 18, 0))':
     'radial-gradient(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0))'
+}
+
+// the banner is part of gitlab's page chrome, absent when running standalone
+function setupWelcomeBanner() {
+  if(!welcomeBanner) return
+
+  paintWelcomeBackdrop()
 
   const closeButton = document.querySelector('button.close')
   closeButton?.addEventListener('click', () => {
@@ -956,6 +961,15 @@ export default async function initPublicCloud() {
   }
 
   rerenderChart()
+  // standalone's colour-mode toggle switches the page in place (gl-dark /
+  // gl-light on <html>); the chart is drawn in one mode's colours, so redraw
+  new MutationObserver(() => {
+    const dark = !!document.querySelector('.gl-dark')
+    if(dark == glDark) return
+    glDark = dark
+    paintWelcomeBackdrop()
+    rerenderChart()
+  }).observe(document.documentElement, {attributes: true, attributeFilter: ['class']})
   setupSplitter(rerenderChart)
   window.addEventListener('resize', _.debounce(rerenderChart, 500))
 

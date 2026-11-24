@@ -4,7 +4,7 @@ import Deployment from './components/Deployment.vue'
 import Region from './components/Region.vue'
 import Account from './components/Account.vue'
 import ResourceType from './components/ResourceType.vue'
-import {nextTick, defineComponent} from 'vue'
+import {nextTick, defineComponent, markRaw} from 'vue'
 import type {PropType} from 'vue'
 import type {Node} from './index'
 
@@ -23,11 +23,24 @@ export default defineComponent({
     return {
       isMousedOver: false,
       glDark: !!document.querySelector('.gl-dark'),
+      modeObserver: null as MutationObserver | null,
       zIndex: 5,
       opacity: 1,
       adjustedLeft: -1000,
       adjustedTop: -1000,
     }
+  },
+  created() {
+    // standalone's colour-mode toggle switches the page in place
+    // raw: a MutationObserver's methods throw when called through a proxy
+    const observer = markRaw(new MutationObserver(() => {
+      this.glDark = !!document.querySelector('.gl-dark')
+    }))
+    observer.observe(document.documentElement, {attributes: true, attributeFilter: ['class']})
+    this.modeObserver = observer
+  },
+  beforeUnmount() {
+    this.modeObserver?.disconnect()
   },
   methods: {
     calcLeft() {
