@@ -190,6 +190,14 @@ const COMPONENTS_SELECT = '/name,/extends,/metadata/title,/metadata/thumbnail_ur
 
 const componentPromises: Record<string, Promise<ResourceType[]>> = {}
 
+// A blueprint lists the clouds its deployment blueprints target among its
+// dependencies, as connection types. They aren't components: the chart
+// already shows them as where the bubble sits.
+function isProvider(name: string, record?: CloudmapType) {
+    if(record?.extends) return record.extends.some(ancestor => ancestor.startsWith('tosca.relationships.'))
+    return name.includes('ConnectsTo')
+}
+
 /**
  * A blueprint type's components, what its tooltip lists: the dependencies of
  * the artifact defining it (its `source`), in one walk from the type. A
@@ -208,7 +216,7 @@ export function fetchComponents(type: ResourceType): Promise<ResourceType[]> {
         const artifact = response?.followed?.artifacts?.[type.metadata!.source as string]
         const names = _.uniq(Object.values(artifact?.dependencies || {}).flatMap(typeNames))
         const records = response?.followed?.types || {}
-        return names.map(name => records[name]
+        return names.filter(name => !isProvider(name, records[name])).map(name => records[name]
             ? cloudmapTypeToResourceType(name, records[name])
             : cloudmapTypeToResourceType(name, {name, kind: 'component'}))
     })().catch(e => {
