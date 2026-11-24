@@ -19,7 +19,7 @@ export const CATALOG_SELECT = [
     '/name', '/extends', '/source',
     '/metadata/title', '/metadata/description', '/metadata/thumbnail_url',
     '/metadata/topics', '/metadata/documentation_url',
-    `/dependencies/${PROVIDERS}`, `/${TOSCA_METADATA}/implementations`, `/${TOSCA_METADATA}/operations`,
+    `/dependencies/${PROVIDERS}`, `/${TOSCA_METADATA}/implementations`, `/${TOSCA_METADATA}/deployable`,
 ].join(',')
 const PAGE_SIZE = 200
 
@@ -32,7 +32,7 @@ function packageUrl(name: string) {
 export function cloudmapTypeToResourceType(key: string, record: CloudmapType, components?: string[]): ResourceType {
     const name = record.name || key
     const metadata = record.metadata || {}
-    const recorded = record[TOSCA_METADATA] as {implementations?: string[], operations?: string[]} | undefined
+    const recorded = record[TOSCA_METADATA] as {implementations?: string[], deployable?: boolean} | undefined
     const type: ResourceType = {
         __typename: 'ResourceType',
         name,
@@ -43,11 +43,9 @@ export function cloudmapTypeToResourceType(key: string, record: CloudmapType, co
         metadata: {
             // the category's title is what the chart groups and labels by
             ...(metadata.topics?.length ? {category: metadata.topics[0]} : {}),
-            // what formatted-data's isGenericApplication reads; absent from a
-            // record analyzed before operations were recorded
-            ...(recorded?.operations ? {operations: recorded.operations} : {}),
-            // only a blueprint's root type names the artifact defining it
-            blueprint: !!record.source,
+            // whether /cloud draws it (formatted-data.js); absent from a record
+            // analyzed before it was recorded
+            ...(typeof recorded?.deployable == 'boolean' ? {deployable: recorded.deployable} : {}),
         },
         // the file a type is defined in isn't recorded; /cloud reads only the url
         _sourceinfo: {url: packageUrl(name), file: ''},

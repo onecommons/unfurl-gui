@@ -28,7 +28,7 @@ SELECT = (
     "/name,/extends,/source,/metadata/title,/metadata/description,"
     "/metadata/thumbnail_url,/metadata/topics,/metadata/documentation_url,"
     "/dependencies/implementation_requirements,/unfurl.tosca.metadata/implementations,"
-    "/unfurl.tosca.metadata/operations"
+    "/unfurl.tosca.metadata/deployable"
 )
 # what formatted-data.js and the chart read of a /types ResourceType
 READ = (

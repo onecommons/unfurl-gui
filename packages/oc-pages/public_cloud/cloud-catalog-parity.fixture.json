@@ -21,10 +21,8 @@
       },
       "name": "AMIBootImage@unfurl.cloud/onecommons/std:aws/compute",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "configure"
-        ],
-        "operations": [
           "configure"
         ]
       }
@@ -47,10 +45,10 @@
       },
       "name": "APIServiceApp@unfurl.cloud/onecommons/std:generic_types",
       "unfurl.tosca.metadata": {
+        "deployable": false,
         "implementations": [
           "create"
-        ],
-        "operations": []
+        ]
       }
     },
     "AWSMetadata@unfurl.cloud/onecommons/std:aws/compute": {
@@ -71,10 +69,8 @@
       },
       "name": "AWSMetadata@unfurl.cloud/onecommons/std:aws/compute",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "configure"
-        ],
-        "operations": [
           "configure"
         ]
       }
@@ -109,13 +105,8 @@
       },
       "name": "AWSRedis@unfurl.cloud/onecommons/std:aws/db",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "check",
-          "create",
-          "default",
-          "delete"
-        ],
-        "operations": [
           "check",
           "create",
           "default",
@@ -138,13 +129,8 @@
       },
       "name": "AcmeCertIssuer@unfurl.cloud/onecommons/std:k8s",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "check",
-          "configure",
-          "delete",
-          "discover"
-        ],
-        "operations": [
           "check",
           "configure",
           "delete",
@@ -167,10 +153,10 @@
       },
       "name": "AcmeGoogleCloudDNSSolver@unfurl.cloud/onecommons/std:k8s",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
           "create"
-        ],
-        "operations": []
+        ]
       }
     },
     "AcmeHttpSolver@unfurl.cloud/onecommons/std:k8s": {
@@ -187,10 +173,10 @@
       },
       "name": "AcmeHttpSolver@unfurl.cloud/onecommons/std:k8s",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
           "create"
-        ],
-        "operations": []
+        ]
       }
     },
     "AtlasService@unfurl.cloud/onecommons/std:generic_types": {
@@ -211,12 +197,8 @@
       },
       "name": "AtlasService@unfurl.cloud/onecommons/std:generic_types",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "check",
-          "default",
-          "delete"
-        ],
-        "operations": [
           "check",
           "default",
           "delete"
@@ -255,13 +237,8 @@
       },
       "name": "AwsRdsMariaDB@unfurl.cloud/onecommons/std:aws/db",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "check",
-          "create",
-          "default",
-          "delete"
-        ],
-        "operations": [
           "check",
           "create",
           "default",
@@ -301,13 +278,8 @@
       },
       "name": "AwsRdsMySQL@unfurl.cloud/onecommons/std:aws/db",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "check",
-          "create",
-          "default",
-          "delete"
-        ],
-        "operations": [
           "check",
           "create",
           "default",
@@ -347,13 +319,8 @@
       },
       "name": "AwsRdsPostgres@unfurl.cloud/onecommons/std:aws/db",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "check",
-          "create",
-          "default",
-          "delete"
-        ],
-        "operations": [
           "check",
           "create",
           "default",
@@ -382,10 +349,8 @@
       },
       "name": "AzureBootImage@unfurl.cloud/onecommons/std:azure/compute",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "configure"
-        ],
-        "operations": [
           "configure"
         ]
       }
@@ -414,14 +379,8 @@
       },
       "name": "AzureCompute@unfurl.cloud/onecommons/std:azure/compute",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "check",
-          "create",
-          "default",
-          "delete",
-          "restart"
-        ],
-        "operations": [
           "check",
           "create",
           "default",
@@ -450,14 +409,8 @@
       },
       "name": "AzureDNSZone@unfurl.cloud/onecommons/std:dns_services",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "check",
-          "configure",
-          "connect",
-          "default",
-          "delete"
-        ],
-        "operations": [
           "check",
           "configure",
           "connect",
@@ -485,12 +438,8 @@
       },
       "name": "AzurePublicIP@unfurl.cloud/onecommons/std:azure/compute",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "create",
-          "default",
-          "delete"
-        ],
-        "operations": [
           "create",
           "default",
           "delete"
@@ -517,14 +466,8 @@
       },
       "name": "CloudFlareDNSZone@unfurl.cloud/onecommons/std:dns_services",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "check",
-          "configure",
-          "connect",
-          "default",
-          "delete"
-        ],
-        "operations": [
           "check",
           "configure",
           "connect",
@@ -546,10 +489,8 @@
       },
       "name": "CloudInitGenerator@unfurl.cloud/onecommons/std:generic_types",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "create"
-        ],
-        "operations": [
           "create"
         ]
       }
@@ -571,8 +512,8 @@
       },
       "name": "ConnectsTo.AzureEnvironment@unfurl.cloud/onecommons/std:azure/compute",
       "unfurl.tosca.metadata": {
-        "implementations": [],
-        "operations": []
+        "deployable": false,
+        "implementations": []
       }
     },
     "ConnectsTo.DigitalOceanEnvironment@unfurl.cloud/onecommons/std:digitalocean/compute": {
@@ -592,8 +533,8 @@
       },
       "name": "ConnectsTo.DigitalOceanEnvironment@unfurl.cloud/onecommons/std:digitalocean/compute",
       "unfurl.tosca.metadata": {
-        "implementations": [],
-        "operations": []
+        "deployable": false,
+        "implementations": []
       }
     },
     "ContainerApp@unfurl.cloud/onecommons/std:generic_types": {
@@ -614,10 +555,10 @@
       },
       "name": "ContainerApp@unfurl.cloud/onecommons/std:generic_types",
       "unfurl.tosca.metadata": {
+        "deployable": false,
         "implementations": [
           "create"
-        ],
-        "operations": []
+        ]
       }
     },
     "DigitalOceanCompute@unfurl.cloud/onecommons/std:digitalocean/compute": {
@@ -644,13 +585,8 @@
       },
       "name": "DigitalOceanCompute@unfurl.cloud/onecommons/std:digitalocean/compute",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "check",
-          "create",
-          "default",
-          "delete"
-        ],
-        "operations": [
           "check",
           "create",
           "default",
@@ -678,14 +614,8 @@
       },
       "name": "DigitalOceanDNSZone@unfurl.cloud/onecommons/std:dns_services",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "check",
-          "configure",
-          "connect",
-          "default",
-          "delete"
-        ],
-        "operations": [
           "check",
           "configure",
           "connect",
@@ -727,13 +657,8 @@
       },
       "name": "EBSVolume@unfurl.cloud/onecommons/std:aws/compute",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "check",
-          "configure",
-          "default",
-          "delete"
-        ],
-        "operations": [
           "check",
           "configure",
           "default",
@@ -759,15 +684,8 @@
       },
       "name": "EBSVolumeAttachment@unfurl.cloud/onecommons/std:aws/compute",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "add_source",
-          "add_target",
-          "default",
-          "post_configure_target",
-          "remove_source",
-          "remove_target"
-        ],
-        "operations": [
           "add_source",
           "add_target",
           "default",
@@ -801,14 +719,8 @@
       },
       "name": "EC2Compute@unfurl.cloud/onecommons/std:aws/compute",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "check",
-          "create",
-          "default",
-          "delete",
-          "restart"
-        ],
-        "operations": [
           "check",
           "create",
           "default",
@@ -836,12 +748,8 @@
       },
       "name": "EC2PublicIP@unfurl.cloud/onecommons/std:aws/compute",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "create",
-          "default",
-          "delete"
-        ],
-        "operations": [
           "create",
           "default",
           "delete"
@@ -863,15 +771,8 @@
       },
       "name": "ExternalDNS@unfurl.cloud/onecommons/std:k8s",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "check",
-          "configure",
-          "default",
-          "delete",
-          "discover",
-          "execute"
-        ],
-        "operations": [
           "check",
           "configure",
           "default",
@@ -902,10 +803,8 @@
       },
       "name": "GCPBootImage@unfurl.cloud/onecommons/std:gcp/compute",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "configure"
-        ],
-        "operations": [
           "configure"
         ]
       }
@@ -929,12 +828,8 @@
       },
       "name": "GCPComputeAddress@unfurl.cloud/onecommons/std:gcp/compute",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "create",
-          "default",
-          "delete"
-        ],
-        "operations": [
           "create",
           "default",
           "delete"
@@ -965,14 +860,8 @@
       },
       "name": "GCPComputeInstance@unfurl.cloud/onecommons/std:gcp/compute",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "check",
-          "create",
-          "default",
-          "delete",
-          "restart"
-        ],
-        "operations": [
           "check",
           "create",
           "default",
@@ -999,10 +888,8 @@
       },
       "name": "GCPMetadata@unfurl.cloud/onecommons/std:gcp/compute",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "configure"
-        ],
-        "operations": [
           "configure"
         ]
       }
@@ -1028,10 +915,8 @@
       },
       "name": "GenericComputeInstance@unfurl.cloud/onecommons/std:generic_types",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "configure"
-        ],
-        "operations": [
           "configure"
         ]
       }
@@ -1057,10 +942,8 @@
       },
       "name": "GenericContainerImageRepository@unfurl.cloud/onecommons/std:image_sources",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "connect"
-        ],
-        "operations": [
           "connect"
         ]
       }
@@ -1080,10 +963,10 @@
       },
       "name": "GenericContainerService@unfurl.cloud/onecommons/std:generic_types",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
           "create"
-        ],
-        "operations": []
+        ]
       }
     },
     "GenericRedis@unfurl.cloud/onecommons/std:generic_types": {
@@ -1106,10 +989,8 @@
       },
       "name": "GenericRedis@unfurl.cloud/onecommons/std:generic_types",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "connect"
-        ],
-        "operations": [
           "connect"
         ]
       }
@@ -1133,10 +1014,8 @@
       },
       "name": "GenericSMTPServer@unfurl.cloud/onecommons/std:generic_types",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "connect"
-        ],
-        "operations": [
           "connect"
         ]
       }
@@ -1166,11 +1045,8 @@
       },
       "name": "GithubMirroredRepoImageSource@unfurl.cloud/onecommons/std:image_sources",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "configure",
-          "connect"
-        ],
-        "operations": [
           "configure",
           "connect"
         ]
@@ -1196,14 +1072,8 @@
       },
       "name": "GoogleCloudDNSZone@unfurl.cloud/onecommons/std:dns_services",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "check",
-          "configure",
-          "connect",
-          "default",
-          "delete"
-        ],
-        "operations": [
           "check",
           "configure",
           "connect",
@@ -1226,10 +1096,10 @@
       },
       "name": "GoogleCloudExternalDNSProvider@unfurl.cloud/onecommons/std:k8s",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
           "create"
-        ],
-        "operations": []
+        ]
       }
     },
     "GoogleComputeDisk@unfurl.cloud/onecommons/std:gcp/compute": {
@@ -1265,13 +1135,8 @@
       },
       "name": "GoogleComputeDisk@unfurl.cloud/onecommons/std:gcp/compute",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "check",
-          "configure",
-          "default",
-          "delete"
-        ],
-        "operations": [
           "check",
           "configure",
           "default",
@@ -1297,15 +1162,8 @@
       },
       "name": "GoogleComputeDiskAttachment@unfurl.cloud/onecommons/std:gcp/compute",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "add_source",
-          "add_target",
-          "default",
-          "post_configure_target",
-          "remove_source",
-          "remove_target"
-        ],
-        "operations": [
           "add_source",
           "add_target",
           "default",
@@ -1345,13 +1203,8 @@
       },
       "name": "GoogleRedis@unfurl.cloud/onecommons/std:gcp/db",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "check",
-          "create",
-          "default",
-          "delete"
-        ],
-        "operations": [
           "check",
           "create",
           "default",
@@ -1391,13 +1244,8 @@
       },
       "name": "GoogleSQLStorageMySQL@unfurl.cloud/onecommons/std:gcp/db",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "check",
-          "create",
-          "default",
-          "delete"
-        ],
-        "operations": [
           "check",
           "create",
           "default",
@@ -1437,13 +1285,8 @@
       },
       "name": "GoogleSQLStoragePostgres@unfurl.cloud/onecommons/std:gcp/db",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "check",
-          "create",
-          "default",
-          "delete"
-        ],
-        "operations": [
           "check",
           "create",
           "default",
@@ -1473,10 +1316,8 @@
       },
       "name": "HttpsProxyContainerComputeHost@unfurl.cloud/onecommons/std:generic_types",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "configure"
-        ],
-        "operations": [
           "configure"
         ]
       }
@@ -1495,10 +1336,8 @@
       },
       "name": "KubernetesIngressController@unfurl.cloud/onecommons/std:k8s",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "connect"
-        ],
-        "operations": [
           "connect"
         ]
       }
@@ -1520,10 +1359,10 @@
       },
       "name": "LocalContainerHost@unfurl.cloud/onecommons/std:generic_types",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
           "create"
-        ],
-        "operations": []
+        ]
       }
     },
     "LocalImageRepoSource@unfurl.cloud/onecommons/std:image_sources": {
@@ -1549,11 +1388,8 @@
       },
       "name": "LocalImageRepoSource@unfurl.cloud/onecommons/std:image_sources",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "configure",
-          "connect"
-        ],
-        "operations": [
           "configure",
           "connect"
         ]
@@ -1581,10 +1417,10 @@
       },
       "name": "MariaDBInstance@unfurl.cloud/onecommons/std:generic_types",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
           "create"
-        ],
-        "operations": []
+        ]
       }
     },
     "MongoDBInstance@unfurl.cloud/onecommons/std:generic_types": {
@@ -1604,10 +1440,10 @@
       },
       "name": "MongoDBInstance@unfurl.cloud/onecommons/std:generic_types",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
           "create"
-        ],
-        "operations": []
+        ]
       }
     },
     "MongoDBWebApp@unfurl.cloud/onecommons/std:generic_types": {
@@ -1629,10 +1465,10 @@
       },
       "name": "MongoDBWebApp@unfurl.cloud/onecommons/std:generic_types",
       "unfurl.tosca.metadata": {
+        "deployable": false,
         "implementations": [
           "create"
-        ],
-        "operations": []
+        ]
       }
     },
     "PostgresDBInstance@unfurl.cloud/onecommons/std:generic_types": {
@@ -1657,10 +1493,10 @@
       },
       "name": "PostgresDBInstance@unfurl.cloud/onecommons/std:generic_types",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
           "create"
-        ],
-        "operations": []
+        ]
       }
     },
     "PrivateContainerComputeHost@unfurl.cloud/onecommons/std:generic_types": {
@@ -1685,10 +1521,8 @@
       },
       "name": "PrivateContainerComputeHost@unfurl.cloud/onecommons/std:generic_types",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "configure"
-        ],
-        "operations": [
           "configure"
         ]
       }
@@ -1715,11 +1549,8 @@
       },
       "name": "PrivateK8sContainerHost@unfurl.cloud/onecommons/std:k8s",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "configure",
-          "restart"
-        ],
-        "operations": [
           "configure",
           "restart"
         ]
@@ -1747,10 +1578,8 @@
       },
       "name": "PublicContainerComputeHost@unfurl.cloud/onecommons/std:generic_types",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "configure"
-        ],
-        "operations": [
           "configure"
         ]
       }
@@ -1777,11 +1606,8 @@
       },
       "name": "PublicK8sContainerHost@unfurl.cloud/onecommons/std:k8s",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "configure",
-          "restart"
-        ],
-        "operations": [
           "configure",
           "restart"
         ]
@@ -1801,10 +1627,10 @@
       },
       "name": "RFC2136ExternalDNSProvider@unfurl.cloud/onecommons/std:k8s",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
           "create"
-        ],
-        "operations": []
+        ]
       }
     },
     "RackspaceDNSZone@unfurl.cloud/onecommons/std:dns_services": {
@@ -1827,14 +1653,8 @@
       },
       "name": "RackspaceDNSZone@unfurl.cloud/onecommons/std:dns_services",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "check",
-          "configure",
-          "connect",
-          "default",
-          "delete"
-        ],
-        "operations": [
           "check",
           "configure",
           "connect",
@@ -1864,10 +1684,10 @@
       },
       "name": "RedisInstance@unfurl.cloud/onecommons/std:generic_types",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
           "create"
-        ],
-        "operations": []
+        ]
       }
     },
     "Route53DNSZone@unfurl.cloud/onecommons/std:dns_services": {
@@ -1890,14 +1710,8 @@
       },
       "name": "Route53DNSZone@unfurl.cloud/onecommons/std:dns_services",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "check",
-          "configure",
-          "connect",
-          "default",
-          "delete"
-        ],
-        "operations": [
           "check",
           "configure",
           "connect",
@@ -1925,10 +1739,10 @@
       },
       "name": "SQLWebApp@unfurl.cloud/onecommons/std:generic_types",
       "unfurl.tosca.metadata": {
+        "deployable": false,
         "implementations": [
           "create"
-        ],
-        "operations": []
+        ]
       }
     },
     "SendGrid@unfurl.cloud/onecommons/std:generic_types": {
@@ -1950,10 +1764,8 @@
       },
       "name": "SendGrid@unfurl.cloud/onecommons/std:generic_types",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "connect"
-        ],
-        "operations": [
           "connect"
         ]
       }
@@ -1980,13 +1792,8 @@
       },
       "name": "UnfurlCNamedDNSZone@unfurl.cloud/onecommons/std:dns_services",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "check",
-          "configure",
-          "default",
-          "delete"
-        ],
-        "operations": [
           "check",
           "configure",
           "default",
@@ -2009,13 +1816,8 @@
       },
       "name": "UnfurlCloudAPIDefinition@unfurl.cloud/onecommons/std:generic_types",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "check",
-          "configure",
-          "delete",
-          "discover"
-        ],
-        "operations": [
           "check",
           "configure",
           "delete",
@@ -2048,11 +1850,8 @@
       },
       "name": "UnfurlCloudMirroredRepoImageSource@unfurl.cloud/onecommons/std:image_sources",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "configure",
-          "connect"
-        ],
-        "operations": [
           "configure",
           "connect"
         ]
@@ -2076,10 +1875,8 @@
       },
       "name": "UnfurlGoogleCloudServiceAccount@unfurl.cloud/onecommons/std:gcp/compute",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "configure"
-        ],
-        "operations": [
           "configure"
         ]
       }
@@ -2104,14 +1901,8 @@
       },
       "name": "UnfurlUserDNSZone@unfurl.cloud/onecommons/std:dns_services",
       "unfurl.tosca.metadata": {
+        "deployable": true,
         "implementations": [
-          "check",
-          "configure",
-          "connect",
-          "default",
-          "delete"
-        ],
-        "operations": [
           "check",
           "configure",
           "connect",
@@ -2132,8 +1923,8 @@
       },
       "name": "VolumeAttachment@unfurl.cloud/onecommons/std:generic_types",
       "unfurl.tosca.metadata": {
-        "implementations": [],
-        "operations": []
+        "deployable": false,
+        "implementations": []
       }
     },
     "unfurl.relationships.ConfiguredBy@unfurl.cloud/onecommons/std:generic_types": {
@@ -2147,8 +1938,8 @@
       },
       "name": "unfurl.relationships.ConfiguredBy@unfurl.cloud/onecommons/std:generic_types",
       "unfurl.tosca.metadata": {
-        "implementations": [],
-        "operations": []
+        "deployable": false,
+        "implementations": []
       }
     }
   },

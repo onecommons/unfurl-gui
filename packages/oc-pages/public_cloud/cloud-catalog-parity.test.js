@@ -22,6 +22,9 @@ async function drawn(data, categoryTitle) {
         icon: type.icon,
         // the cloudmap stores the template's protocol-relative link as https
         details_url: type.details_url?.replace(/^\/\//, 'https://'),
+        // the provider type's icon a bubble overlays, from a sibling type
+        genericIcon: type.genericIcon,
+        components: (type.metadata?.components || []).map(c => c.name),
     }]))
 }
 

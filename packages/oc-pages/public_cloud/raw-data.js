@@ -14,7 +14,9 @@ function fetchTypesExport() {
 export default function getData() {
     if(!getData.promise) {
         getData.promise = getCatalog()
-            .then(catalog => Object.keys(catalog.ResourceType).length ? catalog : fetchTypesExport())
+            // a category is what an analysis that records the catalog writes;
+            // a cloudmap with none was analyzed before, so has nothing to draw
+            .then(catalog => Object.values(catalog.ResourceType).some(type => type.metadata?.category) ? catalog : fetchTypesExport())
             .catch(e => {
                 console.warn('Could not read the catalog from the cloudmap', e)
                 return fetchTypesExport()
