@@ -2,7 +2,7 @@
 // records the analyzer writes (unfurl/cloudmap/analyzers.py cloud_types_from_tosca),
 // as the ResourceType shape formatted-data.js and the chart read.
 import _ from 'lodash'
-import {getCloudmap} from 'oc_vue_shared/client_utils/unfurl-server'
+import {getCloudmap, getCloudmapFacets} from 'oc_vue_shared/client_utils/unfurl-server'
 
 import type {components} from 'oc_vue_shared/client_utils/unfurl-server-api'
 
@@ -104,6 +104,16 @@ export const BUBBLES_PER_CIRCLE = 12
 export const SELF_HOSTED = 'unassociated'
 
 type TypesPage = {result?: {types?: Record<string, CloudmapType>}, next_page_token?: string}
+type FacetsResult = components['schemas']['FacetsResult']
+
+// what /cloud draws: deployable types with a category
+const DEPLOYABLE = [
+    'kind=types',
+    'exists=/metadata/topics',
+    `filter=${encodeURIComponent(`/${TOSCA_METADATA}/deployable=true`)}`,
+]
+// /cloudmap/facets' key for the records with no value at a path
+const MISSING = '$missing'
 
 // what a type is drawn under: its category, and its first provider
 function circleOf(type: ResourceType) {
@@ -117,60 +127,76 @@ function circleKey(category: string, cloud: string) {
     return `${category}\n${cloud}`
 }
 
-// every type of each circle, for the list "+K more" opens
-let loadedCircles: Record<string, ResourceType[]> = {}
+const circlePromises: Record<string, Promise<ResourceType[]>> = {}
 
-/** Every type of a circle, in the order the chart drew its first ones. */
-export function circleTypes(category: string, cloud: string): ResourceType[] {
-    return loadedCircles[circleKey(category, cloud)] || []
-}
-
-// every deployable type with a category, cut down to what the chart draws
-async function fetchDeployableTypes(): Promise<Record<string, CloudmapType>> {
-    const records: Record<string, CloudmapType> = {}
-    let pageToken: string | undefined
-    do {
-        const query = [
-            'kind=types',
-            'exists=/metadata/topics',
-            `filter=${encodeURIComponent(`/${TOSCA_METADATA}/deployable=true`)}`,
-            `select=${encodeURIComponent(CATALOG_SELECT)}`,
-            `limit=${PAGE_SIZE}`,
-        ]
-        if(pageToken) query.push(`page_token=${encodeURIComponent(pageToken)}`)
-        const page = await getCloudmap(query) as TypesPage | undefined
-        Object.assign(records, page?.result?.types || {})
-        pageToken = page?.next_page_token
-    } while(pageToken)
-    return records
+/** Every type of a circle, for the list its "+K more" bubble opens. */
+export function fetchCircleTypes(category: string, cloud: string): Promise<ResourceType[]> {
+    // one category's types, then the circle's own: "no provider" (Self-Hosted)
+    // is an absent or empty map, which no single filter selects
+    return circlePromises[circleKey(category, cloud)] ||= (async () => {
+        const types: ResourceType[] = []
+        let pageToken: string | undefined
+        do {
+            const query = [
+                ...DEPLOYABLE,
+                `filter=${encodeURIComponent(`/metadata/topics=${JSON.stringify(category)}`)}`,
+                `select=${encodeURIComponent(CATALOG_SELECT)}`,
+                `limit=${PAGE_SIZE}`,
+            ]
+            if(pageToken) query.push(`page_token=${encodeURIComponent(pageToken)}`)
+            const page = await getCloudmap(query) as TypesPage | undefined
+            for(const [key, record] of Object.entries(page?.result?.types || {})) {
+                const type = cloudmapTypeToResourceType(key, record)
+                const circle = circleOf(type)
+                if(circle.category == category && circle.cloud == cloud) types.push(type)
+            }
+            pageToken = page?.next_page_token
+        } while(pageToken)
+        return types
+    })().catch(e => {
+        delete circlePromises[circleKey(category, cloud)]
+        throw e
+    })
 }
 
 export interface CircleOverflow {category: string, cloud: string, count: number}
 
 /**
- * /cloud's catalog: every deployable type with a category, in one narrow
- * read, of which each circle draws at most `perCircle` and counts the rest
+ * /cloud's catalog in one request: per category, how many deployable types
+ * each provider has, and the first `perCircle` of them; the rest are counted
  * ("+K more"). Null when there are none -- a cloudmap analyzed before they
- * were recorded. (A /cloudmap/facets that returned the first records of each
- * value would let the server do the capping.)
+ * were recorded.
  */
 export async function getCappedCatalog(perCircle = BUBBLES_PER_CIRCLE): Promise<(Catalog & {more: CircleOverflow[]}) | null> {
-    const records = await fetchDeployableTypes()
-    const types = Object.entries(records).map(([key, record]) => cloudmapTypeToResourceType(key, record))
-    if(!types.length) return null
-
-    loadedCircles = {}
-    for(const type of types) {
-        const {category, cloud} = circleOf(type)
-        ;(loadedCircles[circleKey(category, cloud)] ||= []).push(type)
-    }
+    const response = await getCloudmapFacets([
+        ...DEPLOYABLE,
+        'group_by=/metadata/topics',
+        `facet=/dependencies/${PROVIDERS}`,
+        `sample=${perCircle}`,
+        `select=${encodeURIComponent(CATALOG_SELECT)}`,
+        'missing=true',
+    ]) as FacetsResult | undefined
     const ResourceType: Record<string, ResourceType> = {}
     const more: CircleOverflow[] = []
-    for(const circle of Object.values(loadedCircles)) {
-        for(const type of circle.slice(0, perCircle)) ResourceType[type.name] = type
-        if(circle.length > perCircle) more.push({...circleOf(circle[0]), count: circle.length - perCircle})
+    const titles: string[] = []
+    for(const [category, group] of Object.entries(response?.groups || {})) {
+        if(category == MISSING) continue
+        titles.push(category)
+        const samples = group.samples?.[0] || {}
+        for(const [value, count] of Object.entries(group.facets?.[0] || {})) {
+            const cloud = value == MISSING ? SELF_HOSTED : value
+            const sample = Object.entries(samples[value]?.types || {})
+            for(const [key, record] of sample) {
+                const type = cloudmapTypeToResourceType(key, record as CloudmapType)
+                // a type with several categories or providers is counted under
+                // each; the chart draws it under its first
+                const circle = circleOf(type)
+                if(circle.category == category && circle.cloud == cloud) ResourceType[type.name] = type
+            }
+            if(count > sample.length) more.push({category, cloud, count: count - sample.length})
+        }
     }
-    const titles = _.uniq(types.map(type => circleOf(type).category))
+    if(!Object.keys(ResourceType).length) return null
     return {
         ResourceType,
         Overview: {categories: Object.fromEntries(titles.map(title => [title, {title}])), documentation_url_template: ''},

@@ -1,7 +1,8 @@
 <script lang="ts">
 import {defineComponent} from 'vue'
+import type {PropType} from 'vue'
 import {GlCard} from '@gitlab/ui'
-import {circleTypes, SELF_HOSTED} from './cloudmap-catalog'
+import {fetchCircleTypes, SELF_HOSTED} from './cloudmap-catalog'
 import type {ResourceType} from './cloudmap-catalog'
 import {cloudProviderFriendlyName} from 'oc_vue_shared/util'
 
@@ -12,12 +13,25 @@ export default defineComponent({
   props: {
     category: {type: String, required: true},
     cloud: {type: String, required: true},
+    fetchTypes: {type: Function as PropType<typeof fetchCircleTypes>, default: fetchCircleTypes},
+  },
+  data() {
+    return {
+      types: [] as ResourceType[],
+      loaded: false,
+      error: '',
+    }
+  },
+  async created() {
+    try {
+      this.types = await this.fetchTypes(this.category, this.cloud)
+    } catch(e) {
+      this.error = e instanceof Error ? e.message : String(e)
+    } finally {
+      this.loaded = true
+    }
   },
   computed: {
-    // loaded with the chart: the circle drew the first of them
-    types(): ResourceType[] {
-      return circleTypes(this.category, this.cloud)
-    },
     cloudTitle(): string {
       if(this.cloud == SELF_HOSTED) return 'Self-Hosted'
       return cloudProviderFriendlyName(this.cloud) || this.cloud.split('@')[0]
@@ -42,7 +56,9 @@ export default defineComponent({
         <button class="circle-close" data-testid="circle-types-close" @click="close">Close</button>
       </div>
     </template>
-    <div v-if="!types.length" class="circle-status">No types</div>
+    <div v-if="!loaded" class="circle-status">Loading…</div>
+    <div v-else-if="error" class="circle-status error" data-testid="circle-types-error">{{ error }}</div>
+    <div v-else-if="!types.length" class="circle-status">No types</div>
     <ul class="circle-list">
       <li v-for="type in types" :key="type.name" class="circle-row" data-testid="circle-type">
         <img v-if="type.icon" :src="type.icon" alt="" class="circle-icon">
@@ -108,5 +124,8 @@ export default defineComponent({
 }
 .circle-status {
   padding: 0.8rem;
+}
+.circle-status.error {
+  color: var(--gl-text-color-danger);
 }
 </style>

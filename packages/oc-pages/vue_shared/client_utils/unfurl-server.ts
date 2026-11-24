@@ -441,6 +441,16 @@ export async function getCloudmap(query: string[]): Promise<unknown> {
     return response
 }
 
+/** /cloudmap/facets on the current cloudmap: getCloudmap's source, grouped and counted. */
+export async function getCloudmapFacets(query: string[]): Promise<unknown> {
+    const source = cloudmapSource()
+    if(!source) return {}
+    const {projectPath = '', branch, cloudmapPath} = source
+    const auth = await unfurlServerAuth({projectPath, defaultSendCredentials: 'public-aware'})
+    if(cloudmapPath) query = [...query, `cloudmap_path=${encodeURIComponent(cloudmapPath)}`]
+    return await unfurlServerGet({projectPath, endpoint: '/cloudmap/facets', branch, setCurrentBranch: false, query, ...auth})
+}
+
 let cloudmapTypesPromise: Promise<Record<string, CloudmapResourceType>> | undefined
 
 // Once per page; a failure is retried by the next call, and leaves the types fetch without them.

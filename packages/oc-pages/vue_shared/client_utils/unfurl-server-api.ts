@@ -156,6 +156,7 @@ export interface paths {
                     kind?: ("repositories" | "artifacts" | "services" | "instantiations" | "components" | "types") | null;
                     type?: string[] | null;
                     filter?: string[] | null;
+                    any?: string[] | null;
                     text?: string | null;
                     exists?: string[] | null;
                     key?: string | null;
@@ -338,11 +339,15 @@ export interface paths {
                     kind?: ("repositories" | "artifacts" | "services" | "instantiations" | "components" | "types") | null;
                     type?: string[] | null;
                     filter?: string[] | null;
+                    any?: string[] | null;
                     text?: string | null;
                     exists?: string[] | null;
                     group_by: string;
                     facet?: string[] | null;
                     subtypes?: boolean;
+                    sample?: number | null;
+                    select?: string | null;
+                    missing?: boolean;
                 };
                 header?: never;
                 path?: never;
@@ -2263,6 +2268,19 @@ export interface components {
             facets: {
                 [key: string]: number;
             }[] | null;
+            /**
+             * @description Present with ``sample``: the group's first records, shaped as ``/cloudmap``'s ``result``.
+             * @default null
+             */
+            sample: components["schemas"]["CloudMapDocument"] | null;
+            /**
+             * Samples
+             * @description Present with ``sample`` and ``facet``. Aligned by index with ``facets``: the i-th map takes each of the i-th column's values to its first records, shaped as ``/cloudmap``'s ``result``.
+             * @default null
+             */
+            samples: {
+                [key: string]: components["schemas"]["CloudMapDocument"];
+            }[] | null;
         };
         /**
          * FacetsMeta
@@ -2280,6 +2298,12 @@ export interface components {
              * @description Normalized JSON Pointer of the grouping path, or ``$kind`` -- what the keys of ``groups`` are values of.
              */
             group_by: string;
+            /**
+             * Missing
+             * @description The request's ``missing``.
+             * @default false
+             */
+            missing: boolean;
             /**
              * Subtypes
              * @description True when subtype-closure rollup was actually applied: a ``type`` column was present and ``subtypes`` was not disabled. Group and facet buckets then overlap up the type hierarchy instead of partitioning the records.
@@ -3182,7 +3206,10 @@ export interface components {
              */
             status: "identical" | "ahead" | "behind" | "diverged" | "unrelated" | "missing" | "differs" | "unknown";
         };
-        /** @description A URL, or a relative one such as a path: no whitespace, as python's validate_url checks. */
+        /**
+         * URL
+         * @description A URL, or a relative one such as a path; no whitespace allowed.
+         */
         cloudmap_urlString: string;
     };
     responses: never;
