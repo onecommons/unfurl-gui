@@ -60,4 +60,20 @@ export default defineComponent({
 
 .zoom-buttons { pointer-events: all; }
 .zoom-buttons :deep(i) { font-size: 1.5em; }
+
+/* the size and corners of the Element UI controls these replaced; @gitlab/ui's
+   are smaller and rounder, and stacked flush they read as separate pills */
+.zoom-buttons :deep(.gl-button) {
+  height: 34px;
+  border-radius: 3px;
+}
+.zoom-buttons :deep(.gl-button .gl-icon) {
+  width: 18px;
+  height: 18px;
+}
+.zoom-buttons :deep(select) {
+  width: 205px;
+  height: 40px;
+  border-radius: 4px;
+}
 </style>
