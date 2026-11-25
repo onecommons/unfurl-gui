@@ -327,6 +327,16 @@ describe('fetchCloudmapServices', () => {
             expect(tokenFetches()).toEqual([])
         })
 
+        it("reads the public view on request, whatever the page's cloudmap", async () => {
+            window.gon.cloudmap = {auth_project: 'me/dashboard', branch: 'main', file_path: 'cloudmap.yaml'}
+            await server.getCloudmap(['kind=services'], {publicView: true})
+
+            const url = urlsRequested().find(url => url.includes('/cloudmap?'))
+            expect(url).not.toMatch(/auth_project|branch=|cloudmap_path/)
+            expect(cloudmapHeaders()[0]).not.toHaveProperty('x-git-credentials')
+            expect(tokenFetches()).toEqual([])
+        })
+
         it("sends them for a private project's cloudmap", async () => {
             window.gon.cloudmap = {auth_project: 'me/dashboard', branch: null, file_path: null}
             await server.getCloudmap(['kind=types'])

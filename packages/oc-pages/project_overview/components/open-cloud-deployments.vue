@@ -4,6 +4,7 @@ import {mapGetters} from 'vuex'
 import TableComponent from 'oc_vue_shared/components/oc/table.vue'
 import {DetectIcon} from 'oc_vue_shared/components/oc'
 import {lookupCloudProviderAlias, cloudProviderFriendlyName} from 'oc_vue_shared/util'
+import type {OpenCloudDeployment} from '../open-cloud-deployments'
 
 export default defineComponent({
     name: 'OpenCloudDeployments',
@@ -11,42 +12,17 @@ export default defineComponent({
         {key: 'cloud',  label: 'Cloud'},
         {key: 'testbed', label: 'Testbed Projects', s: 'Testbed', groupBy: (i: Record<string, any>) => i.testbed.url},
         {key: 'deployment', label: 'Deployments', s: 'Deployment', groupBy: (i: Record<string, any>) => i.deployment.url},
+        {key: 'publicUrl', label: 'Public URL'},
     ],
     components: {TableComponent, DetectIcon},
     methods: {cloudProviderFriendlyName},
     computed: {
         ...mapGetters(['openCloudDeployments']),
         items() {
-            const items = []
-            for(const openCloudDeployment of this.openCloudDeployments) {
-                const dashboardURL = new URL(openCloudDeployment.dashboard_url)
-
-                const cloud = lookupCloudProviderAlias(openCloudDeployment.cloud)
-
-
-                let testbed, deployment
-
-                {
-                    //const name = openCloudDeployment.testbed.name
-                    const dashboardPath = dashboardURL.pathname.split('.git')[0]
-                    const name = dashboardPath.slice(1)
-                    const url = dashboardURL.origin + dashboardPath + '/-/deployments'
-                    testbed = {name, url}
-                }
-
-                {
-                    const split = openCloudDeployment.deploy_path.split('/')
-                    const environmentName = split[1]
-
-
-                    const name = openCloudDeployment.name
-                    const url = `${testbed.url}/${environmentName}/${name}`
-                    deployment = {name, url}
-                }
-
-                items.push({deployment, cloud, testbed})
-            }
-            return items
+            return this.openCloudDeployments.map((deployment: OpenCloudDeployment) => ({
+                ...deployment,
+                cloud: deployment.cloud && lookupCloudProviderAlias(deployment.cloud) || deployment.cloud,
+            }))
         },
     }
 })
@@ -62,9 +38,15 @@ export default defineComponent({
             </div>
         </template>
         <template #cloud="scope">
-            <div class="gl-flex gl-items-center gl-ml-6">
+            <div v-if="scope.item.cloud" class="gl-flex gl-items-center gl-ml-6">
                 <detect-icon :size="20" :name="scope.item.cloud" />
-                <div class="gl-ml-2"> {{cloudProviderFriendlyName(scope.item.cloud)}} </div>
+                <div class="gl-ml-2"> {{cloudProviderFriendlyName(scope.item.cloud) || scope.item.cloud}} </div>
+            </div>
+            <div v-else class="gl-ml-6">Self-hosted</div>
+        </template>
+        <template #publicUrl="scope">
+            <div>
+                <a v-if="scope.item.publicUrl" target="_blank" rel="noopener noreferrer" :href="scope.item.publicUrl">{{scope.item.publicUrl}}</a>
             </div>
         </template>
         <template #testbed="scope">

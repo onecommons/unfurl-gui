@@ -1,9 +1,11 @@
 import axios from '~/lib/utils/axios_utils'
 import {lookupNumberOfComments} from 'oc_vue_shared/client_utils/comments'
 import project from './project'
+import {fetchOpenCloudDeployments} from '../../open-cloud-deployments'
 
 jest.mock('~/lib/utils/axios_utils', () => ({__esModule: true, default: {get: jest.fn()}}))
 jest.mock('oc_vue_shared/client_utils/comments', () => ({lookupNumberOfComments: jest.fn()}))
+jest.mock('../../open-cloud-deployments', () => ({fetchOpenCloudDeployments: jest.fn()}))
 
 const {mutations, actions, getters} = project
 
@@ -46,36 +48,32 @@ it('records the selected requirement', () => {
 })
 
 describe('fetchCloudmap', () => {
-    const cloudmap = {
-        type: 'root',
-        children: [
-            {type: 'group', name: 'aws', children: [
-                {type: 'app', name: 'wp-aws', children: [{resourceType: 'WordPress'}]},
-                {type: 'app', name: 'other', children: [{resourceType: 'Ghost'}]},
-            ]},
-            {type: 'group', name: 'gcp', children: [
-                {type: 'app', name: 'wp-gcp', children: [{resourceType: 'WordPress'}]},
-            ]},
-        ],
-    }
-
-    it('lists the cloudmap apps running this blueprint\'s primary type, with their testbed', async () => {
-        global.fetch = jest.fn(async () => ({json: async () => cloudmap}))
-        const ctx = context({...project.state(), globalVars: {cloudmap: 'https://cloudmap/map.json'}}, {getApplicationBlueprint: {primary: 'WordPress'}})
+    it("lists the cloudmap's deployments of this blueprint's primary type", async () => {
+        const deployments = [{cloud: '', testbed: {name: 't', url: 'u'}, deployment: {name: 'd', url: 'v'}}]
+        fetchOpenCloudDeployments.mockResolvedValue(deployments)
+        const ctx = context(project.state(), {getApplicationBlueprint: {primary: 'WordPress'}})
 
         await actions.fetchCloudmap(ctx)
 
-        expect(global.fetch).toHaveBeenCalledWith('https://cloudmap/map.json')
-        const apps = getters.openCloudDeployments(ctx.state)
-        expect(apps.map(a => a.name)).toEqual(['wp-aws', 'wp-gcp'])
-        expect(apps[0]).toEqual({type: 'app', name: 'wp-aws', testbed: {type: 'group', name: 'aws'}})
+        expect(fetchOpenCloudDeployments).toHaveBeenCalledWith('WordPress')
+        expect(getters.openCloudDeployments(ctx.state)).toEqual(deployments)
     })
 
-    it('does nothing without a cloudmap', async () => {
-        global.fetch = jest.fn()
-        const ctx = context()
+    it('lists nothing when the cloudmap cannot be read', async () => {
+        fetchOpenCloudDeployments.mockRejectedValue(new Error('503'))
+        jest.spyOn(console, 'warn').mockImplementation(() => {})
+        const ctx = context(project.state(), {getApplicationBlueprint: {primary: 'WordPress'}})
+
         await actions.fetchCloudmap(ctx)
-        expect(global.fetch).not.toHaveBeenCalled()
+
+        expect(getters.openCloudDeployments(ctx.state)).toEqual([])
+        console.warn.mockRestore()
+    })
+
+    it('asks nothing without a primary type', async () => {
+        const ctx = context(project.state(), {getApplicationBlueprint: {}})
+        await actions.fetchCloudmap(ctx)
+        expect(fetchOpenCloudDeployments).not.toHaveBeenCalled()
     })
 })
 

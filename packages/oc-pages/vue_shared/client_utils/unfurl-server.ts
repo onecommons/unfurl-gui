@@ -431,10 +431,12 @@ const CLOUDMAP_SERVICES_SELECT = '/type,/status,/metadata/title,/metadata/descri
 /**
  * A GET of one of the cloudmap's endpoints (/cloudmap, /cloudmap/facets,
  * /cloudmap/graph) on the cloudmap the page reads: cloudmapSource's project,
- * branch and file, with the user's credentials.
+ * branch and file, with the user's credentials. With `publicView`, the
+ * server's public cloudmaps alone: no project, so none of a dashboard's
+ * private records.
  */
-export async function getFromCloudmap(endpoint: string, query: string[]): Promise<unknown> {
-    const source = cloudmapSource()
+export async function getFromCloudmap(endpoint: string, query: string[], {publicView = false} = {}): Promise<unknown> {
+    const source = publicView ? (window.gon?.cloudmap === false ? null : {}) : cloudmapSource()
     // a server without a cloudmap: an empty answer, cached like any other
     if(!source) return {}
     const {projectPath = '', branch, cloudmapPath} = source
@@ -449,8 +451,8 @@ export async function getFromCloudmap(endpoint: string, query: string[]): Promis
     return await unfurlServerGet({projectPath, endpoint, branch, setCurrentBranch: false, query, ...auth})
 }
 
-export async function getCloudmap(query: string[]): Promise<unknown> {
-    const response = await getFromCloudmap('/cloudmap', query) as ExportResponse | undefined
+export async function getCloudmap(query: string[], options: {publicView?: boolean} = {}): Promise<unknown> {
+    const response = await getFromCloudmap('/cloudmap', query, options) as ExportResponse | undefined
     if(response?.followed_truncated) {
         console.warn('/cloudmap stopped following at its cap; some records may be missing', query)
     }

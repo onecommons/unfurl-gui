@@ -1,20 +1,11 @@
 import type {ActionContext, Module} from '@gitlab/vuex-vue3'
 import axios from '~/lib/utils/axios_utils'
 import {lookupNumberOfComments} from 'oc_vue_shared/client_utils/comments'
+import {fetchOpenCloudDeployments} from '../../open-cloud-deployments'
+import type {OpenCloudDeployment} from '../../open-cloud-deployments'
 
 // The unfurl export JSON; typed loosely until the payload types exist.
 type Json = Record<string, any>
-
-// A node of the cloudmap tree: groups of apps, apps of resources.
-interface CloudmapNode {
-    type?: string
-    resourceType?: string
-    children?: CloudmapNode[]
-    [key: string]: unknown
-}
-
-// An app from the cloudmap, with the group (testbed) it sits in.
-type OpenCloudDeployment = Omit<CloudmapNode, 'children'> & {testbed: Omit<CloudmapNode, 'children'>}
 
 interface State {
     commentsIssueUrl: string | null
@@ -64,41 +55,16 @@ const mutations = {
 
 const actions = {
 
-    async fetchCloudmap( {state, commit, rootGetters}: Context ) {
-        const cloudmapURL = state.globalVars.cloudmap
-
-        if(!cloudmapURL) return
-
-        const primaryType = rootGetters.getApplicationBlueprint.primary
-
-        function prepareApp(app: CloudmapNode, testbed: CloudmapNode | undefined): OpenCloudDeployment {
-            const item = {...app, testbed: {...testbed}}
-            delete item.children
-            delete item.testbed.children
-            return item
+    // the deployments of this blueprint's primary type the cloudmap records
+    async fetchCloudmap( {commit, rootGetters}: Context ) {
+        const primaryType = rootGetters.getApplicationBlueprint?.primary
+        if(!primaryType) return
+        try {
+            commit('setOpenCloudDeployments', await fetchOpenCloudDeployments(primaryType))
+        } catch(e) {
+            // the tab stays hidden: it shows only when there's something to list
+            console.warn('Could not list the open cloud deployments', e)
         }
-
-        function* matchingApps(d: CloudmapNode, parent?: CloudmapNode): Generator<OpenCloudDeployment> {
-            if(d.type == 'app') {
-                if(d.children!.some(c => c.resourceType == primaryType)) {
-                    yield prepareApp(d, parent)
-                }
-            } else {
-                for(const child of d.children || []) {
-                    for(const app of matchingApps(child, d)) {
-                        yield app
-                    }
-                }
-            }
-        }
-
-        const cloudmap: CloudmapNode = await fetch(cloudmapURL).then(res => res.json())
-        const openCloudDeployments: OpenCloudDeployment[] = []
-        for(const app of matchingApps(cloudmap)) {
-            openCloudDeployments.push(app)
-        }
-
-        commit('setOpenCloudDeployments', openCloudDeployments)
     },
 
     async fetchCommentsIssue({ state, commit }: Context) {
