@@ -16429,6 +16429,318 @@ types:
           - metadata/title
           - name
         dependent: true
+  cloudmap.artifacts.Root:
+    name: cloudmap.artifacts.Root
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: Root
+      description: Namespace root for every cloudmap.artifacts.* type. Consumers can
+        use this to filter "is this artifact a cloudmap-known kind?".
+  cloudmap.artifacts.Attestation:
+    name: cloudmap.artifacts.Attestation
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.Attestation
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: Attestation
+      description: Base for supply-chain evidence documents (in-toto, SPDX, CycloneDX,
+        SLSA, BuildKit provenance, etc.). These are signed or unsigned attestations
+        about other artifacts.
+  cloudmap.artifacts.CloudMapAnalyzer:
+    name: cloudmap.artifacts.CloudMapAnalyzer
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.CloudMapAnalyzer
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: CloudMapAnalyzer
+      description: 'A source of a cloud map record, as the analyzers that produced
+        the record from it: each is the git URL of its class in ``instantiated_by``.'
+  cloudmap.artifacts.Pipeline:
+    name: cloudmap.artifacts.Pipeline
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.Pipeline
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: Pipeline
+      description: Base for CI/CD pipeline *definitions* (e.g., a GitHub Actions workflow
+        YAML or a GitLab .gitlab-ci.yml). Pipeline runs (i.e., the records of individual
+        executions) extend CIRun instead.
+  cloudmap.artifacts.GenericPackage:
+    name: cloudmap.artifacts.GenericPackage
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.GenericPackage
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: GenericPackage
+      description: Catch-all artifact type for generic ``pkg:`` PURLs (npm, pypi,
+        maven, cargo, etc.) that the cloudmap doesn't model with a dedicated type.
+  cloudmap.artifacts.Empty:
+    name: cloudmap.artifacts.Empty
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.Empty
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: Empty
+      description: Null artifact used to represent empty documents or placeholders.
+  cloudmap.artifacts.Group:
+    name: cloudmap.artifacts.Group
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.Group
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: Group
+      description: Generic grouping of artifacts (use ``notable`` to declare members).
+  cloudmap.artifacts.AbstractBlueprint:
+    name: cloudmap.artifacts.AbstractBlueprint
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.AbstractBlueprint
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: AbstractBlueprint
+      description: Artifact definition that does not correspond to a concrete artifact.
+  cloudmap.artifacts.Containerfile:
+    name: cloudmap.artifacts.Containerfile
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.Containerfile
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: Containerfile
+      description: A Dockerfile / Containerfile that defines a container image build.
+  cloudmap.artifacts.CloudMap:
+    name: cloudmap.artifacts.CloudMap
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.CloudMap
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: CloudMap
+      description: A CloudMap document (this very schema).
+  cloudmap.artifacts.tosca.ServiceTemplate:
+    name: cloudmap.artifacts.tosca.ServiceTemplate
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.tosca.ServiceTemplate
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: ServiceTemplate
+      description: A TOSCA service template describing a cloud blueprint.
+  cloudmap.artifacts.tosca.TypeLibrary:
+    name: cloudmap.artifacts.tosca.TypeLibrary
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.tosca.TypeLibrary
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: TypeLibrary
+      description: A TOSCA type library (a reusable bundle of node, capability, and
+        relationship type definitions).
+  cloudmap.artifacts.unfurl.Ensemble:
+    name: cloudmap.artifacts.unfurl.Ensemble
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.unfurl.Ensemble
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: Ensemble
+      description: 'An Unfurl ensemble: a TOSCA topology together with its deployment
+        state and operation history.'
+  cloudmap.artifacts.unfurl.Project:
+    name: cloudmap.artifacts.unfurl.Project
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.unfurl.Project
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: Project
+      description: An Unfurl project (i.e., an ``unfurl.yaml`` and the surrounding
+        directory layout).
+  cloudmap.artifacts.unfurl.Package:
+    name: cloudmap.artifacts.unfurl.Package
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.unfurl.Package
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: Package
+      description: 'A versioned repository, roughly analogous to a language-agnostic
+        Go module: a repo URL plus a semver tag.'
+  cloudmap.artifacts.oci.Image:
+    name: cloudmap.artifacts.oci.Image
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.oci.Image
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: Image
+      description: An OCI / Docker container image, identified by a ``pkg:oci`` PURL.
+  cloudmap.artifacts.PullRequest:
+    name: cloudmap.artifacts.PullRequest
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.PullRequest
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: PullRequest
+      description: A pull request / merge request record.
+  cloudmap.artifacts.CommitMessage:
+    name: cloudmap.artifacts.CommitMessage
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.CommitMessage
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: CommitMessage
+      description: A commit message record.
+  cloudmap.artifacts.CIRun:
+    name: cloudmap.artifacts.CIRun
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.CIRun
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: CIRun
+      description: A record of an individual CI pipeline execution (a workflow run,
+        a GitLab pipeline run, etc.). See ``cloudmap.artifacts.Pipeline`` for the
+        pipeline *definition*.
+  cloudmap.artifacts.GitLabPipelineRun:
+    name: cloudmap.artifacts.GitLabPipelineRun
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.GitLabPipelineRun
+    - cloudmap.artifacts.CIRun
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: GitLabPipelineRun
+      description: A record of an individual GitLab CI pipeline execution.
+  cloudmap.artifacts.GitHubRun:
+    name: cloudmap.artifacts.GitHubRun
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.GitHubRun
+    - cloudmap.artifacts.CIRun
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: GitHubRun
+      description: A record of an individual GitHub Actions workflow run.
+  cloudmap.artifacts.GitHubWorkflow:
+    name: cloudmap.artifacts.GitHubWorkflow
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.GitHubWorkflow
+    - cloudmap.artifacts.Pipeline
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: GitHubWorkflow
+      description: A GitHub Actions workflow definition (a YAML file under ``.github/workflows/``).
+  cloudmap.artifacts.GitLabPipeline:
+    name: cloudmap.artifacts.GitLabPipeline
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.GitLabPipeline
+    - cloudmap.artifacts.Pipeline
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: GitLabPipeline
+      description: A GitLab CI pipeline definition (typically ``.gitlab-ci.yml``).
+  cloudmap.artifacts.InTotoAttestation:
+    name: cloudmap.artifacts.InTotoAttestation
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.InTotoAttestation
+    - cloudmap.artifacts.Attestation
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: InTotoAttestation
+      description: An in-toto attestation (media type ``application/vnd.in-toto+json``).
+  cloudmap.artifacts.SpdxDocument:
+    name: cloudmap.artifacts.SpdxDocument
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.SpdxDocument
+    - cloudmap.artifacts.Attestation
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: SpdxDocument
+      description: An SPDX SBOM document.
+  cloudmap.artifacts.CycloneDxBom:
+    name: cloudmap.artifacts.CycloneDxBom
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.CycloneDxBom
+    - cloudmap.artifacts.Attestation
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: CycloneDxBom
+      description: A CycloneDX SBOM document.
+  cloudmap.artifacts.SlsaProvenance02:
+    name: cloudmap.artifacts.SlsaProvenance02
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.SlsaProvenance02
+    - cloudmap.artifacts.Attestation
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: SlsaProvenance02
+      description: A SLSA v0.2 provenance attestation.
+  cloudmap.artifacts.SlsaProvenance1:
+    name: cloudmap.artifacts.SlsaProvenance1
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.SlsaProvenance1
+    - cloudmap.artifacts.Attestation
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: SlsaProvenance1
+      description: A SLSA v1 provenance attestation.
+  cloudmap.artifacts.BuildkitProvenance:
+    name: cloudmap.artifacts.BuildkitProvenance
+    kind: artifact
+    extends:
+    - cloudmap.artifacts.BuildkitProvenance
+    - cloudmap.artifacts.Attestation
+    - cloudmap.artifacts.Root
+    - tosca.artifacts.Root
+    metadata:
+      title: BuildkitProvenance
+      description: A BuildKit provenance attestation. See https://github.com/moby/buildkit/blob/master/docs/attestations/slsa-definitions.md
 services:
   https://discourse.example.com:
     type:

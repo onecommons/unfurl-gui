@@ -35,11 +35,11 @@ at all.
 | `00_visitor/dev_settings.cy.js`                             |  | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | n/a | unknown |
 | `00_visitor/fork_inputs.cy.js`                              |  | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | n/a | unknown |
 | `00_visitor/form_fixture.cy.js`                             |  | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | n/a | unknown |
-| `00_visitor/gallery.cy.js`                                  |  | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | n/a | unknown |
-| `00_visitor/light_mode.cy.js`                               |  | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | pass 2026-09-15 | unknown |
-| `00_visitor/mobile_layout.cy.js`                            |  | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | pass 2026-11-21 | unknown |
+| `00_visitor/gallery.cy.js`                                  |  | pass 2026-11-25 (latest with the built-in cloudmap types in the fixture) | n/a | unknown |
+| `00_visitor/light_mode.cy.js`                               |  | pass 2026-11-25 (latest with the built-in cloudmap types in the fixture) | pass 2026-09-15 | unknown |
+| `00_visitor/mobile_layout.cy.js`                            |  | pass 2026-11-25 (latest with the built-in cloudmap types in the fixture) | pass 2026-11-21 | unknown |
 | `00_visitor/route_smoke.cy.js`                              |  | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | pass 2026-09-15 | unknown |
-| `00_visitor/visit_cloudchart.cy.js`                         |  | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | pass 2026-09-15 | unknown |
+| `00_visitor/visit_cloudchart.cy.js`                         |  | pass 2026-11-25 (latest with the built-in cloudmap types in the fixture) | pass 2026-09-15 | unknown |
 | `01_environments/a10.cy.js`                                 |  | n/a | failed 2026-09-15 | unknown |
 | `01_environments/aws.cy.js`                                 |  | n/a | pass 2026-09-17 | unknown |
 | `01_environments/aws_role_arn.cy.js`                        |  | n/a | pass 2026-09-15 | unknown |
@@ -90,7 +90,7 @@ at all.
 | `blueprints/k8s__wordpress__wordpress.cy.js`                | dryrun, deploy | unknown | pass 2026-11-22 (dryrun, unfurl 6ee21805) | unknown |
 | `deployments/blueprint-deployment-count.cy.js`              | dryrun | n/a | pass 2026-11-21 | unknown |
 | `deployments/clone-draft.cy.js`                             | dryrun, deploy | skip, failed 2026-11-19 | pass 2026-11-21 (dryrun) | unknown |
-| `deployments/cloudmap-connect.cy.js`                        | dryrun | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | pass 2026-11-19 | unknown |
+| `deployments/cloudmap-connect.cy.js`                        | dryrun | pass 2026-11-25 (latest with the built-in cloudmap types in the fixture) | pass 2026-11-19 | unknown |
 | `deployments/drafts.cy.js`                                  | dryrun, deploy | pass 2026-11-21 | skip | unknown |
 | `deployments/index-table-actions.cy.js`                     | dryrun | n/a | pass 2026-09-16 | unknown |
 | `deployments/k8s-secondary-provider.cy.js`                  | dryrun, deploy | unknown | pass 2026-11-22 (dryrun, unfurl 245d61a5: k8s host now dry-run) | unknown |

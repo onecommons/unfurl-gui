@@ -57,3 +57,12 @@ export function searchLocation(hash = window.location.hash): string {
 export function searchHash(text: string) {
   return `#search=${encodeURIComponent(text)}`
 }
+
+/** The section the hash lists: #section=<name>, e.g. artifacts. */
+export function sectionLocation(hash = window.location.hash): string {
+  return hashValue('section', hash)
+}
+
+export function sectionHash(section: string) {
+  return `#section=${encodeURIComponent(section)}`
+}

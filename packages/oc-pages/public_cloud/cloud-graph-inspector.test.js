@@ -30,6 +30,12 @@ jest.mock('oc_vue_shared/client_utils/unfurl-server', () => ({}))
 const ROOT_URL = graph.roots[0].url
 const SOURCE_URL = graph.sections.Instantiations[ROOT_URL].rels.source[0].url
 
+// a type in a record's types box: its name and constraint, as they read
+function typeLabel(type) {
+    const constraint = type.find('.record-type-constraint')
+    return [type.find('.record-type-name').text(), constraint.exists() ? constraint.text() : ''].filter(Boolean).join(' ')
+}
+
 // a type whose name is also read as a repository's url, as /cloudmap/graph answers for a blueprint's type
 const TYPE = 'App@example.com/org/app'
 const TYPE_GRAPH = {
@@ -72,6 +78,10 @@ function fetchers(overrides = {}) {
             nextPageToken: undefined,
         })),
         findKey: jest.fn(() => Promise.resolve([])),
+        fetchRecord: jest.fn(() => Promise.resolve(undefined)),
+        listSection: jest.fn((section, token) => Promise.resolve(token ?
+            {hits: [{section, key: 'git://x#:c'}]} :
+            {hits: [{section, key: 'git://x#:a', title: 'A'}, {section, key: 'git://x#:b'}], nextPageToken: 'git://x#:b'})),
         reportFoundTypes: jest.fn(),
         ...overrides,
     }
@@ -452,4 +462,135 @@ test("a type's parent opens as a Type, though the walk didn't reach it", async (
 
     expect(window.location.hash).toEqual(graphHash('WebApp', 'Type'))
     expect(fetchGraph).toHaveBeenLastCalledWith('WebApp')
+})
+
+test("shows a record's type, which the graph puts on references to it, not on its node", async () => {
+    const ART = 'git://example.com/app.git#:ensemble-template.yaml'
+    const typed = {
+        roots: [{url: ART, kind: 'Artifact', type_refs: [{type: 'cloudmap.artifacts.tosca.ServiceTemplate', constraints: {version: 0.1}}]}],
+        sections: {Artifacts: {[ART]: {kind: 'Artifact', url: ART, rels: {}}}},
+    }
+    const wrapper = await mountAt(graphHash(ART, 'Artifact'), fetchers({fetchGraph: jest.fn(() => Promise.resolve(typed))}))
+
+    // until the record itself is read
+    const type = wrapper.find('[data-testid="graph-record-type"]')
+    expect(typeLabel(type)).toBe('ServiceTemplate v0.1')
+    expect(type.find('.focus-key').text()).toBe('cloudmap.artifacts.tosca.ServiceTemplate')
+})
+
+test('shows every field of the record, its type as the badge and its relationships as groups', async () => {
+    const SERVICE = 'https://app.example.com'
+    const graphForService = {
+        roots: [{url: SERVICE, kind: 'Service'}],
+        sections: {Services: {[SERVICE]: {kind: 'Service', url: SERVICE, rels: {instantiated_by: [{url: 'git://x#:e.yaml', kind: 'Instantiation'}]}}}},
+    }
+    const record = {
+        type: {'App@example.com/app': {status: 'present'}},
+        instantiated_by: {'git://x#:e.yaml': null},
+        status: 'ok',
+        metadata: {title: 'Our app', topics: ['web', 'blog'], discovery: {applied: {'git://x': ['type']}}},
+    }
+    const fetchRecord = jest.fn(() => Promise.resolve(record))
+    const wrapper = await mountAt(graphHash(SERVICE, 'Service'), fetchers({fetchGraph: jest.fn(() => Promise.resolve(graphForService)), fetchRecord}))
+
+    expect(fetchRecord).toHaveBeenCalledWith('Service', SERVICE)
+    // its type, linked to its card, under its key
+    const types = wrapper.findAll('[data-testid="graph-record-type"]')
+    expect(types.map(typeLabel)).toEqual(['App (present)'])
+    expect(types[0].attributes('href')).toBe(graphHash('App@example.com/app', 'Type'))
+    const fields = wrapper.findAll('[data-testid="graph-field"]').map(row => [row.find('.field-name').text(), row.find('.field-value, .field-block').text()])
+    // its title is above its key, not one of its other fields
+    expect(wrapper.find('[data-testid="graph-title"]').text()).toBe('Our app')
+    expect(fields.map(([name]) => name)).toEqual(['status', 'metadata.topics', 'metadata.discovery'])
+    expect(fields[1][1]).toBe('web, blog')
+    // deeper than two levels: shown as JSON
+    expect(wrapper.findAll('.field-block')).toHaveLength(1)
+    // its relationship is a group, not a field; the other fields come last
+    expect(groupLabels(wrapper)).toEqual(['instantiated_by (1)', 'other fields (3)'])
+})
+
+test('lists each of a record\'s types', async () => {
+    const A = 'git://x#:a'
+    const graphOfA = {roots: [{url: A, kind: 'Artifact'}], sections: {Artifacts: {[A]: {kind: 'Artifact', url: A, rels: {}}}}}
+    const fetchRecord = jest.fn(() => Promise.resolve({type: {'One@x/p': null, 'Two@x/p': {version: '2.0'}}}))
+    const wrapper = await mountAt(graphHash(A, 'Artifact'), fetchers({fetchGraph: jest.fn(() => Promise.resolve(graphOfA)), fetchRecord}))
+
+    expect(wrapper.findAll('[data-testid="graph-record-type"]').map(typeLabel)).toEqual(['One', 'Two v2.0'])
+})
+
+test("the overview's counts each list their section's records, a page at a time", async () => {
+    const props = fetchers()
+    const wrapper = await mountAt('', props)
+    const links = wrapper.findAll('[data-testid="graph-count"]')
+    expect(links.map(a => [a.text(), a.attributes('href')])).toEqual([
+        ['112 types', '#section=types'], ['74 artifacts', '#section=artifacts'], ['1 service', '#section=services'],
+    ])
+    expect(wrapper.find('[data-testid="graph-counts"]').text().replace(/\s+/g, ' ')).toBe('This cloudmap holds 112 types, 74 artifacts and 1 service.')
+
+    window.location.hash = '#section=artifacts'
+    await navigated()
+    expect(wrapper.find('.inspector-title').text()).toBe('Artifacts')
+    const rows = () => wrapper.findAll('[data-testid="graph-section-record"] .node-label').map(r => r.text())
+    expect(rows()).toEqual(['A', 'git://x#:b'])
+
+    await wrapper.find('[data-testid="graph-section-more"]').trigger('click')
+    await flushPromises()
+    expect(props.listSection).toHaveBeenLastCalledWith('artifacts', 'git://x#:b')
+    expect(rows()).toEqual(['A', 'git://x#:b', 'git://x#:c'])
+    expect(wrapper.find('[data-testid="graph-section-more"]').exists()).toBe(false)
+
+    await wrapper.findAll('[data-testid="graph-section-record"]')[0].trigger('click')
+    await navigated()
+    expect(window.location.hash).toBe(graphHash('git://x#:a', 'Artifact'))
+})
+
+test("a type's kind is a chip by its name, not one of its other fields", async () => {
+    const fetchRecord = jest.fn(() => Promise.resolve({kind: 'component', name: TYPE, metadata: {title: 'The App'}}))
+    const wrapper = await mountAt(graphHash(TYPE, 'Type'), fetchers({fetchRecord}))
+
+    expect(wrapper.find('[data-testid="graph-type-kind"]').text()).toBe('component')
+    const fieldNames = wrapper.findAll('[data-testid="graph-field"] .field-name').map(f => f.text())
+    expect(fieldNames).toEqual(['name'])
+})
+
+test("a built-in cloudmap type opens its card though the cloudmap doesn't record it", async () => {
+    const BUILTIN = 'cloudmap.artifacts.InTotoAttestation'
+    const fetchGraph = jest.fn(() => Promise.reject(new Error(`Record not found: ${BUILTIN}`)))
+    const fetchRecord = jest.fn(() => Promise.reject(new Error(`key '${BUILTIN}' not found`)))
+    const wrapper = await mountAt(graphHash(BUILTIN, 'Type'), fetchers({fetchGraph, fetchRecord}))
+
+    expect(wrapper.find('[data-testid="graph-error"]').exists()).toBe(false)
+    expect(wrapper.find('.inspector-title').text()).toBe('Type')
+    expect(wrapper.find('.focus-key').text()).toBe(BUILTIN)
+    expect(wrapper.find('[data-testid="graph-fields"]').exists()).toBe(false)
+    // any other name the cloudmap lacks is still an error
+    const other = await mountAt(graphHash('Unknown@x/y', 'Type'), fetchers({fetchGraph: jest.fn(() => Promise.reject(new Error('Record not found: Unknown@x/y')))}))
+    expect(other.find('[data-testid="graph-error"]').exists()).toBe(true)
+})
+
+test('names its types with "type:", and links the other record at the same URL', async () => {
+    const ENSEMBLE = 'git://x/dashboard.git#:environments/aws/app/ensemble.yaml'
+    const both = {
+        roots: [{url: ENSEMBLE, kind: 'Artifact'}, {url: ENSEMBLE, kind: 'Instantiation'}],
+        sections: {
+            Artifacts: {[ENSEMBLE]: {kind: 'Artifact', url: ENSEMBLE, rels: {}}},
+            Instantiations: {[ENSEMBLE]: {kind: 'Instantiation', url: ENSEMBLE, rels: {}}},
+        },
+    }
+    const fetchRecord = jest.fn(() => Promise.resolve({type: {'cloudmap.artifacts.unfurl.Ensemble': null}}))
+    const wrapper = await mountAt(graphHash(ENSEMBLE, 'Artifact'), fetchers({fetchGraph: jest.fn(() => Promise.resolve(both)), fetchRecord}))
+
+    expect(wrapper.find('[data-testid="graph-record-type"] .focus-title').text().replace(/\s+/g, ' ')).toBe('type:Ensemble')
+    const other = wrapper.find('[data-testid="graph-other-kinds"] a')
+    expect(other.text()).toBe('Instantiation')
+    expect(other.attributes('href')).toBe(graphHash(ENSEMBLE, 'Instantiation'))
+})
+
+test("shows a record's description under its key, and a type's records last", async () => {
+    const fetchRecord = jest.fn(() => Promise.resolve({kind: 'component', name: TYPE, metadata: {title: 'The App', description: 'An app.'}}))
+    const wrapper = await mountAt(graphHash(TYPE, 'Type'), fetchers({fetchRecord}))
+
+    expect(wrapper.find('[data-testid="graph-description"]').text()).toBe('An app.')
+    expect(wrapper.findAll('[data-testid="graph-field"] .field-name').map(f => f.text())).toEqual(['name'])
+    expect(groupLabels(wrapper).slice(-2)).toEqual(['other fields (1)', 'records of this type (2)'])
 })

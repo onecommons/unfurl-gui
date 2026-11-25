@@ -98,3 +98,35 @@ export async function findKey(key: string): Promise<SearchHit[]> {
 export function looksLikeKey(text: string) {
   return /^[A-Za-z][A-Za-z0-9+.-]*:\S/.test(text) || /^\S+@\S+$/.test(text)
 }
+
+// the /cloudmap section each record kind /cloudmap/graph names is in
+const SECTION_OF_KIND: Record<string, string> = {
+  Repository: 'repositories',
+  Artifact: 'artifacts',
+  Component: 'components',
+  Instantiation: 'instantiations',
+  Service: 'services',
+  Type: 'types',
+}
+
+/**
+ * The record itself: /cloudmap/graph gives a record's relationships, not its
+ * fields (its type, metadata, status...), so a card that shows them reads it.
+ */
+export async function fetchRecord(kind: string, key: string): Promise<Json | undefined> {
+  const section = SECTION_OF_KIND[kind]
+  if(!section) return undefined
+  const body = await cloudmapGet('/cloudmap', {kind: section, key})
+  return body.result?.[section]?.[key]
+}
+
+/** A page of one section's records, for the overview's counts to list. */
+export async function listSection(section: string, pageToken?: string): Promise<SearchPage> {
+  const body = await cloudmapGet('/cloudmap', {
+    kind: section,
+    select: SEARCH_SELECT,
+    limit: String(SEARCH_PAGE_SIZE),
+    page_token: pageToken,
+  })
+  return {hits: hitsOf(body.result), nextPageToken: body.next_page_token}
+}

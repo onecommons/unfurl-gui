@@ -1,6 +1,6 @@
 // The cloud graph inspector's reads (graph-data.ts): each goes to the page's
 // cloudmap through getFromCloudmap, which adds its project, branch and file
-import {fetchGraph, fetchSectionCounts, findKey, isUnloaded, looksLikeKey, searchable, searchRecords} from './graph-data'
+import {fetchGraph, fetchRecord, fetchSectionCounts, findKey, isUnloaded, looksLikeKey, searchable, searchRecords} from './graph-data'
 
 let mockAnswer
 const mockRequests = []
@@ -95,4 +95,13 @@ test('a reference the walk did not look up has a url and nothing else', () => {
     expect(isUnloaded({url: 'git://x', kind: 'Artifact'})).toBe(false)
     expect(isUnloaded({url: 'git://x', missing: true})).toBe(false)
     expect(isUnloaded('SomeType')).toBe(false)
+})
+
+test("reads a record itself from its kind's section", async () => {
+    respond({result: {artifacts: {'git://x#:a': {type: {T: null}}}}})
+
+    expect(await fetchRecord('Artifact', 'git://x#:a')).toEqual({type: {T: null}})
+    expect(requested().params.get('kind')).toBe('artifacts')
+    expect(requested().params.get('key')).toBe('git://x#:a')
+    expect(await fetchRecord('Unknown', 'k')).toBeUndefined()
 })

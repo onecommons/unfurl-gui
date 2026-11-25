@@ -2,11 +2,11 @@
 import {defineComponent} from 'vue'
 import type {PropType} from 'vue'
 import { GlBadge, GlCard, GlIcon } from '@gitlab/ui'
-import {fetchGraph, fetchSectionCounts, findKey, isUnloaded, looksLikeKey, searchable, searchRecords, SEARCH_SECTIONS} from './graph-data'
+import {fetchGraph, fetchRecord, fetchSectionCounts, findKey, isUnloaded, listSection, looksLikeKey, searchable, searchRecords, SEARCH_SECTIONS} from './graph-data'
 import type {Graph, GraphNode, RelationEntry, SearchHit} from './graph-data'
 import {fetchTypeRecord, fetchTypeRecords} from './cloudmap-catalog'
 import type {TypeRecord} from './cloudmap-catalog'
-import {graphHash, graphLocation, paneDepth, searchHash, searchLocation} from './pane-history'
+import {graphHash, graphLocation, paneDepth, searchHash, searchLocation, sectionHash, sectionLocation} from './pane-history'
 import {isPaneMaximized, togglePaneMaximized} from './pane-size'
 
 type Json = Record<string, any>
@@ -57,6 +57,65 @@ function relationEntriesToItems(entries: RelationEntry[] | undefined): Json[] {
   })
 }
 
+// unfurl's own artifact types (unfurl/tosca_plugins/cloudmap_types.yaml),
+// which a cloudmap may not record
+function isBuiltinType(name: string) {
+  return name.startsWith('cloudmap.')
+}
+
+// a field's name and its value as text; `block` for one shown as JSON
+interface RecordField {name: string, value: string, block: boolean}
+
+// a record's fields, nested objects flattened to dotted names two levels
+// deep; what's deeper (metadata.discovery, say) is shown as JSON
+function recordFields(record: Json, exclude: Set<string>): RecordField[] {
+  const fields: RecordField[] = []
+  function walk(name: string, value: unknown, depth: number) {
+    if(value === null || value === undefined || value === '') return
+    if(typeof value == 'object' && !Array.isArray(value)) {
+      const entries = Object.entries(value as Json)
+      if(!entries.length) return
+      if(depth < 2) {
+        for(const [key, child] of entries) walk(name ? `${name}.${key}` : key, child, depth + 1)
+        return
+      }
+      fields.push({name, value: JSON.stringify(value, null, 2), block: true})
+      return
+    }
+    if(Array.isArray(value)) {
+      if(!value.length) return
+      const scalars = value.every(item => item === null || typeof item != 'object')
+      fields.push(scalars ?
+        {name, value: value.join(', '), block: false} :
+        {name, value: JSON.stringify(value, null, 2), block: true})
+      return
+    }
+    fields.push({name, value: String(value), block: false})
+  }
+  for(const [key, value] of Object.entries(record)) {
+    if(!exclude.has(key)) walk(key, value, 1)
+  }
+  return fields
+}
+
+// a record's types: a TypeRefs value -- {name: constraint}, or a name
+interface RecordType {name: string, title: string, constraint: string}
+
+function constraintText(constraint: Json | null | undefined) {
+  const version = constraint?.version
+  const status = constraint?.status
+  return [version !== undefined ? `v${version}` : '', status ? `(${status})` : ''].filter(Boolean).join(' ')
+}
+
+function recordTypes(type: unknown): RecordType[] {
+  const entries: [string, Json | null][] = typeof type == 'string' ? [[type, null]] :
+    type && typeof type == 'object' ? Object.entries(type as Json).filter(([key]) => key != 'metadata') : []
+  // a name's own part: "ServiceTemplate" of cloudmap.artifacts.tosca.ServiceTemplate, "Magento" of Magento@...
+  return entries.map(([name, constraint]) => ({
+    name, title: name.split('@')[0].split('.').pop() || name, constraint: constraintText(constraint),
+  }))
+}
+
 function emptySearch(text = '') {
   return {text, hits: [] as SearchHit[], nextPageToken: undefined as string | undefined, loaded: false, loading: false, error: ''}
 }
@@ -88,6 +147,14 @@ export default defineComponent({
     fetchTypeRecord: {
       type: Function as PropType<typeof fetchTypeRecord>,
       default: fetchTypeRecord,
+    },
+    fetchRecord: {
+      type: Function as PropType<typeof fetchRecord>,
+      default: fetchRecord,
+    },
+    listSection: {
+      type: Function as PropType<typeof listSection>,
+      default: listSection,
     },
     searchRecords: {
       type: Function as PropType<typeof searchRecords>,
@@ -128,7 +195,14 @@ export default defineComponent({
       // the last search, kept so Back to it needs no request
       search: emptySearch(),
       searching: false,
+      // a section's records, a page at a time, from the overview's counts
+      browse: emptySearch(),
+      browsing: false,
       maximized: isPaneMaximized(),
+      requestedKind: '',
+      // the selected record itself: the graph has its relationships, not its fields
+      record: null as Json | null,
+      recordError: '',
     }
   },
   computed: {
@@ -136,7 +210,7 @@ export default defineComponent({
       return this.searching
     },
     isOverview(): boolean {
-      return !this.selectedUrl && !this.isSearch
+      return !this.selectedUrl && !this.isSearch && !this.isBrowse
     },
     searchGroups(): {section: string, hits: SearchHit[]}[] {
       const bySection: Record<string, SearchHit[]> = {}
@@ -144,19 +218,66 @@ export default defineComponent({
       const order = [...SEARCH_SECTIONS, ...Object.keys(bySection).filter(s => !SEARCH_SECTIONS.includes(s))]
       return order.filter(section => bySection[section]).map(section => ({section, hits: bySection[section]}))
     },
-    availableKinds() {
-      return (this.graph?.roots || [])
-        .filter(root => root.url === this.selectedUrl)
-        .map(root => root.kind)
-    },
     selectedNode(): GraphNode | null {
       return this.nodeFor(this.selectedUrl, this.selectedKind)
     },
     relationGroups() {
       return this.relationGroupsFor(this.selectedNode)
     },
-    selectedMeta() {
+    selectedMeta(): string {
       return this.metaFor(this.selectedNode, this.selectedKind)
+    },
+    // the other records at this key: an ensemble's url is its artifact's and
+    // its instantiation's
+    otherKinds(): string[] {
+      return (this.graph?.roots || [])
+        .filter(root => root.url === this.selectedUrl && root.kind != this.selectedKind)
+        .map(root => root.kind)
+    },
+    // shown above the key: a type's title, or a record's metadata.title
+    recordTitle(): string {
+      if(this.isType) return this.typeTitle
+      const title = this.record?.metadata?.title
+      return typeof title == 'string' ? title : ''
+    },
+    recordDescription(): string {
+      const description = this.record?.metadata?.description
+      return typeof description == 'string' ? description : ''
+    },
+    // a type record's kind: component, artifact...
+    typeKind(): string {
+      return this.isType && typeof this.record?.kind == 'string' ? this.record.kind : ''
+    },
+    recordTypes(): RecordType[] {
+      if(this.record?.type) return recordTypes(this.record.type)
+      // until the record is read: the type on a reference to it, if the graph has one
+      const ref = this.selectedUrl ? this.typeRefFor(this.selectedUrl, this.selectedKind) : undefined
+      return ref?.type ? [{name: ref.type, title: ref.type.split('@')[0].split('.').pop(), constraint: constraintText(ref.constraints)}] : []
+    },
+    countLinks(): {section: string, text: string, href: string}[] {
+      if(!this.counts) return []
+      return SECTION_NOUNS
+        .filter(([section]) => this.counts![section])
+        .map(([section, one, many]) => ({
+          section,
+          text: `${this.counts![section]} ${this.counts![section] == 1 ? one : many}`,
+          href: sectionHash(section),
+        }))
+    },
+    isBrowse(): boolean {
+      return this.browsing
+    },
+    fields(): RecordField[] {
+      if(!this.record) return []
+      // its relationships are the groups below, its types the boxes above,
+      // and a type's kind the chip by its name
+      const exclude = new Set(['type', ...Object.keys(this.selectedNode?.rels || {})])
+      if(this.typeKind) exclude.add('kind')
+      // the title is shown above the key
+      // the title and description are shown with the key
+      return recordFields(this.record, exclude).filter(field =>
+        !(field.name == 'metadata.title' && this.recordTitle) &&
+        !(field.name == 'metadata.description' && this.recordDescription))
     },
     typeRecordsGroup(): string {
       return TYPE_RECORDS_GROUP
@@ -173,14 +294,6 @@ export default defineComponent({
         meta: KIND_FOR_SECTION[record.section] || record.section,
       }))
     },
-    countsText(): string {
-      if(!this.counts) return ''
-      const parts = SECTION_NOUNS
-        .filter(([section]) => this.counts![section])
-        .map(([section, one, many]) => `${this.counts![section]} ${this.counts![section] == 1 ? one : many}`)
-      if(parts.length < 2) return parts.join('')
-      return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
-    },
   },
   created() {
     this.onHashChange()
@@ -192,15 +305,28 @@ export default defineComponent({
   methods: {
     onHashChange() {
       this.depth = paneDepth()
+      // a new view starts at its top, not where the last one was scrolled to
+      this.scrollToTop()
       const text = searchLocation()
       if(text) {
         this.runSearch(text)
         return
       }
       if(this.isSearch) this.endSearch()
+      const section = sectionLocation()
+      if(section) {
+        this.runBrowse(section)
+        return
+      }
+      this.browsing = false
       const {url, kind} = graphLocation()
       if(url) this.focus(url, kind)
       else this.overview()
+    },
+    scrollToTop() {
+      let element = (this.$el as HTMLElement | undefined)?.parentElement
+      while(element && !/(auto|scroll)/.test(getComputedStyle(element).overflowY)) element = element.parentElement
+      if(element) element.scrollTop = 0
     },
     submitSearch() {
       const text = this.searchInput.trim()
@@ -250,6 +376,40 @@ export default defineComponent({
       } finally {
         if(request == this.request) this.search.loading = false
       }
+    },
+    async runBrowse(section: string) {
+      this.browsing = true
+      this.selectedUrl = ''
+      this.selectedKind = ''
+      if(section == this.browse.text && !this.browse.error && (this.browse.loaded || this.browse.loading)) return
+      this.browse = emptySearch(section)
+      await this.loadMoreBrowse()
+    },
+    async loadMoreBrowse() {
+      const state = this.browse
+      if(state.loading || (state.loaded && !state.nextPageToken)) return
+      state.loading = true
+      state.error = ''
+      try {
+        const page = await this.listSection(state.text, state.nextPageToken)
+        if(state !== this.browse) return
+        state.hits = [...state.hits, ...page.hits]
+        state.nextPageToken = page.nextPageToken
+        state.loaded = true
+      } catch(e) {
+        state.error = errorMessage(e)
+      } finally {
+        state.loading = false
+      }
+    },
+    otherKindHref(kind: string) {
+      return graphHash(this.selectedUrl, kind)
+    },
+    typeHref(name: string) {
+      return graphHash(name, 'Type')
+    },
+    sectionTitle(section: string) {
+      return section.charAt(0).toUpperCase() + section.slice(1)
     },
     async loadMoreSearch() {
       const {text, nextPageToken} = this.search
@@ -319,6 +479,8 @@ export default defineComponent({
       const previous = `${this.selectedKind}:${this.selectedUrl}`
       this.selectedUrl = url
       this.error = ''
+      // what the header shows while the record loads: the kind the link names
+      this.requestedKind = kind
 
       const known = this.kindForUrl(url, kind)
       if(!known || this.atEdge(url, known)) {
@@ -333,6 +495,11 @@ export default defineComponent({
         }
         if(request != this.request) return
         this.loading = false
+        if(error && kind == 'Type' && isBuiltinType(url)) {
+          // unfurl defines it (cloudmap_types.yaml); a cloudmap needn't record it
+          graph = {roots: [{url, kind}], sections: {Types: {[url]: {kind, url, rels: {}}}}}
+          error = ''
+        }
         this.graph = graph
         this.error = error
       }
@@ -342,6 +509,17 @@ export default defineComponent({
         this.error = `Nothing in the cloudmap is at ${url}`
       }
       if(this.isType && previous != `Type:${url}`) this.loadType(url)
+      if(this.selectedKind && previous != `${this.selectedKind}:${url}`) this.loadRecord(url, this.selectedKind)
+    },
+    async loadRecord(url: string, kind: string) {
+      this.record = null
+      this.recordError = ''
+      try {
+        const record = await this.fetchRecord(kind, url)
+        if(this.selectedUrl == url && this.selectedKind == kind) this.record = record || null
+      } catch(e) {
+        if(this.selectedUrl == url && !(kind == 'Type' && isBuiltinType(url))) this.recordError = errorMessage(e)
+      }
     },
     loadType(name: string) {
       this.typeTitle = ''
@@ -403,9 +581,29 @@ export default defineComponent({
         entries: relationEntriesToItems(entries as RelationEntry[]),
       }))
     },
+    // a record's type is on the references to it -- the walk's root entry or
+    // another record's -- not on its own node
+    typeRefFor(url: string, kind: string): Json | undefined {
+      const matches = (entry: Json) => entry?.url == url && (!entry.kind || entry.kind == kind) && entry.type_refs?.length
+      const root = (this.graph?.roots || []).find(matches)
+      if(root) return root.type_refs[0]
+      for(const nodes of Object.values(this.graph?.sections || {})) {
+        for(const node of Object.values(nodes || {})) {
+          for(const entries of Object.values(node.rels || {})) {
+            const ref = (entries as RelationEntry[]).find(entry => typeof entry == 'object' && matches(entry)) as Json | undefined
+            if(ref) return ref.type_refs[0]
+          }
+        }
+      }
+      return undefined
+    },
     metaFor(node: GraphNode | null, kind: string) {
-      const typeRef = node?.type_refs?.[0]
-      return typeRef?.type || node?.kind || kind || ''
+      const typeRef = node?.type_refs?.[0] || (node?.url ? this.typeRefFor(node.url as string, kind) : undefined)
+      if(typeRef?.type) {
+        const version = typeRef.constraints?.version
+        return version ? `${typeRef.type} v${version}` : typeRef.type
+      }
+      return node?.kind || kind || ''
     },
     itemKind(item: Json) {
       if(item.kind) return item.kind
@@ -453,12 +651,25 @@ export default defineComponent({
         <div>
           <div class="inspector-kicker">Cloud Graph Inspector</div>
           <div class="title-row">
-            <h2 class="inspector-title">{{ isOverview ? 'Cloudmap' : isSearch ? 'Search' : (selectedKind || 'Record') }}</h2>
-            <gl-badge v-if="!isOverview && selectedMeta && selectedMeta != selectedKind" variant="info">{{ selectedMeta }}</gl-badge>
-            <gl-badge v-if="!isOverview && availableKinds.length > 1">{{ availableKinds.join(' / ') }}</gl-badge>
+            <h2 class="inspector-title">{{ isOverview ? 'Cloudmap' : isSearch ? 'Search' : isBrowse ? sectionTitle(browse.text) : (selectedKind || requestedKind) }}</h2>
           </div>
         </div>
+        <form class="search-form" role="search" @submit.prevent="submitSearch">
+          <input
+            v-model="searchInput"
+            class="search-input"
+            type="search"
+            aria-label="Search the cloudmap"
+            placeholder="Search the cloudmap by text or URL"
+            data-testid="graph-search-input"
+          >
+          <button class="focus-back" type="submit" data-testid="graph-search-submit">Search</button>
+        </form>
         <div class="head-actions">
+          <button v-if="depth > 0 && !isOverview" class="focus-back icon-button" data-testid="graph-back" @click="back">
+            <span class="group-caret">←</span>
+            <span>Back</span>
+          </button>
           <button
             class="focus-back icon-button"
             :title="maximized ? 'Restore' : 'Maximize'"
@@ -476,30 +687,13 @@ export default defineComponent({
     </template>
 
     <div class="inspector-body">
-      <form class="search-form" role="search" @submit.prevent="submitSearch">
-        <input
-          v-model="searchInput"
-          class="search-input"
-          type="search"
-          aria-label="Search the cloudmap"
-          placeholder="Search the cloudmap by text or URL"
-          data-testid="graph-search-input"
-        >
-        <button class="focus-back" type="submit" data-testid="graph-search-submit">Search</button>
-      </form>
       <div v-if="searchHint" class="inspector-status" data-testid="graph-search-hint">{{ searchHint }}</div>
 
       <div v-if="isSearch" class="relation-stack" data-testid="graph-search-results">
-        <div v-if="depth > 0" class="focus-header">
-          <button class="focus-back" data-testid="graph-back" @click="back">
-            <span class="group-caret">←</span>
-            <span>Back</span>
-          </button>
-        </div>
         <div v-if="search.error" class="inspector-status error" data-testid="graph-search-error">{{ search.error }}</div>
         <div v-else-if="search.loaded && !search.hits.length" class="inspector-status" data-testid="graph-search-empty">Nothing in the cloudmap matches “{{ search.text }}”</div>
         <div v-for="group in searchGroups" :key="group.section" class="relation-group">
-          <button class="group-toggle" :aria-expanded="String(isExpanded(`search:${group.section}`))" @click="toggleGroup(`search:${group.section}`)">
+          <button class="group-toggle" @mousedown.prevent :aria-expanded="String(isExpanded(`search:${group.section}`))" @click="toggleGroup(`search:${group.section}`)">
             <gl-icon class="group-chevron" :name="isExpanded(`search:${group.section}`) ? 'chevron-down' : 'chevron-right'" :size="16" />
             <span class="group-label">{{ group.section }} <span class="group-count">({{ group.hits.length }}{{ search.nextPageToken ? '+' : '' }})</span></span>
           </button>
@@ -527,22 +721,68 @@ export default defineComponent({
         >Load more</button>
       </div>
 
+      <div v-else-if="isBrowse" class="relation-stack" data-testid="graph-section">
+        <div v-if="browse.error" class="inspector-status error">{{ browse.error }}</div>
+        <div v-else-if="browse.loaded && !browse.hits.length" class="inspector-status">The cloudmap has no {{ browse.text }}</div>
+        <div v-if="browse.hits.length" class="relation-group">
+          <div class="group-body">
+            <button
+              v-for="hit in browse.hits"
+              :key="hit.key"
+              class="node-row clickable"
+              data-testid="graph-section-record"
+              @click="selectUrl(hit.key, sectionKind(hit.section))"
+            >
+              <div class="node-main">
+                <span class="node-label">{{ hit.title || hit.key }}</span>
+                <span v-if="hit.title" class="node-key">{{ hit.key }}</span>
+              </div>
+            </button>
+          </div>
+        </div>
+        <div v-if="browse.loading" class="inspector-status">Loading…</div>
+        <button
+          v-else-if="browse.nextPageToken"
+          class="focus-back load-more"
+          data-testid="graph-section-more"
+          @click="loadMoreBrowse"
+        >Load more ({{ browse.hits.length }} of {{ counts?.[browse.text] ?? '?' }})</button>
+      </div>
+
       <div v-else-if="isOverview" class="overview" data-testid="graph-overview">
         <p class="overview-hint">Select a type on the chart to see its records.</p>
-        <p v-if="countsText" class="overview-counts" data-testid="graph-counts">This cloudmap holds {{ countsText }}.</p>
+        <p v-if="countLinks.length" class="overview-counts" data-testid="graph-counts">This cloudmap holds
+          <span v-for="(link, index) in countLinks" :key="link.section"><a :href="link.href" data-testid="graph-count">{{ link.text }}</a>{{ index == countLinks.length - 1 ? '.' : index == countLinks.length - 2 ? ' and ' : ', ' }}</span>
+        </p>
         <p v-else-if="countsError" class="inspector-status error" data-testid="graph-counts-error">{{ countsError }}</p>
       </div>
 
       <template v-else>
         <div class="focus-header">
-          <button v-if="depth > 0" class="focus-back" data-testid="graph-back" @click="back">
-            <span class="group-caret">←</span>
-            <span>Back</span>
-          </button>
           <div class="focus-url">
-            <div v-if="isType && typeTitle" class="focus-title" data-testid="graph-title">{{ typeTitle }}</div>
-            <div class="focus-key">{{ selectedUrl }}</div>
+            <div v-if="recordTitle" class="focus-title" data-testid="graph-title">{{ recordTitle }}</div>
+            <div class="focus-key-row">
+              <span class="focus-key">{{ selectedUrl }}</span>
+              <span v-if="typeKind" class="kind-chip" data-testid="graph-type-kind">{{ typeKind }}</span>
+            </div>
+            <div v-if="recordDescription" class="record-description" data-testid="graph-description">{{ recordDescription }}</div>
+            <div v-if="otherKinds.length" class="other-kinds" data-testid="graph-other-kinds">
+              Also at this URL:
+              <a v-for="kind in otherKinds" :key="kind" :href="otherKindHref(kind)" class="other-kind">{{ kind }}</a>
+            </div>
           </div>
+        </div>
+        <div v-if="recordTypes.length" class="record-types" data-testid="graph-record-types">
+          <a
+            v-for="type in recordTypes"
+            :key="type.name"
+            :href="typeHref(type.name)"
+            class="focus-url record-type"
+            data-testid="graph-record-type"
+          >
+            <span class="focus-title"><span class="record-type-label">type:</span><span class="record-type-name">{{ type.title }}</span><span v-if="type.constraint" class="record-type-constraint">{{ type.constraint }}</span></span>
+            <span class="focus-key">{{ type.name }}</span>
+          </a>
         </div>
 
         <div v-if="loading" class="inspector-status">Loading…</div>
@@ -553,7 +793,7 @@ export default defineComponent({
             Some records around this one weren't loaded; those listed as not loaded open with their own.
           </div>
           <div v-for="group in relationGroups" :key="group.label" class="relation-group">
-            <button class="group-toggle" :aria-expanded="String(isExpanded(group.label))" @click="toggleGroup(group.label)">
+            <button class="group-toggle" @mousedown.prevent :aria-expanded="String(isExpanded(group.label))" @click="toggleGroup(group.label)">
               <gl-icon class="group-chevron" :name="isExpanded(group.label) ? 'chevron-down' : 'chevron-right'" :size="16" />
               <span class="group-label">{{ group.label }} <span class="group-count">({{ group.entries.length }})</span></span>
             </button>
@@ -579,8 +819,22 @@ export default defineComponent({
             </div>
           </div>
 
+          <div v-if="fields.length || recordError" class="relation-group" data-testid="graph-fields">
+            <button class="group-toggle" @mousedown.prevent :aria-expanded="String(isExpanded('other fields'))" @click="toggleGroup('other fields')">
+              <gl-icon class="group-chevron" :name="isExpanded('other fields') ? 'chevron-down' : 'chevron-right'" :size="16" />
+              <span class="group-label">other fields <span class="group-count">({{ fields.length }})</span></span>
+            </button>
+            <div v-if="isExpanded('other fields')" class="group-body">
+              <div v-if="recordError" class="inspector-status error">{{ recordError }}</div>
+              <div v-for="field in fields" :key="field.name" class="field-row" data-testid="graph-field">
+                <span class="field-name">{{ field.name }}</span>
+                <pre v-if="field.block" class="field-block">{{ field.value }}</pre>
+                <span v-else class="field-value">{{ field.value }}</span>
+              </div>
+            </div>
+          </div>
           <div v-if="isType" class="relation-group" data-testid="graph-type-records">
-            <button class="group-toggle" :aria-expanded="String(isExpanded(typeRecordsGroup))" @click="toggleGroup(typeRecordsGroup)">
+            <button class="group-toggle" @mousedown.prevent :aria-expanded="String(isExpanded(typeRecordsGroup))" @click="toggleGroup(typeRecordsGroup)">
               <gl-icon class="group-chevron" :name="isExpanded(typeRecordsGroup) ? 'chevron-down' : 'chevron-right'" :size="16" />
               <span class="group-label">{{ typeRecordsGroup }} <span v-if="typeRecords.loaded" class="group-count">({{ typeRecords.records.length }}{{ typeRecords.nextPageToken ? '+' : '' }})</span></span>
             </button>
@@ -624,8 +878,8 @@ export default defineComponent({
 
 .inspector-head {
   display: flex;
-  justify-content: space-between;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
   align-items: center;
 }
 
@@ -688,7 +942,7 @@ export default defineComponent({
   align-items: center;
   gap: 0.35rem;
   flex: none;
-  border: 1px solid rgba(36, 123, 125, 0.16);
+  border: 1px solid var(--gl-border-color-default);
   border-radius: 10px;
   background: var(--gl-background-color-subtle);
   color: var(--gl-text-color-link);
@@ -703,7 +957,7 @@ export default defineComponent({
 
 .focus-url {
   flex: 1 1 auto;
-  border: 1px solid rgba(36, 123, 125, 0.16);
+  border: 1px solid var(--gl-border-color-default);
   border-radius: 10px;
   background: var(--gl-background-color-subtle);
   /* the record shown, not a link: only rows that open a record are link-coloured */
@@ -721,7 +975,7 @@ export default defineComponent({
 }
 
 .relation-group {
-  border: 1px solid rgba(36, 123, 125, 0.12);
+  border: 1px solid var(--gl-border-color-default);
   border-radius: 12px;
   overflow: hidden;
   background: var(--gl-background-color-default);
@@ -734,7 +988,8 @@ export default defineComponent({
   align-items: center;
   gap: 0.6rem;
   border: 0;
-  background: var(--gl-background-color-subtle);
+  /* strong, not subtle: subtle is all but the card's own white in light mode */
+  background: var(--gl-background-color-strong);
   color: inherit;
   padding: 0.6rem 0.8rem;
   text-align: left;
@@ -755,6 +1010,18 @@ export default defineComponent({
 .group-chevron {
   flex: none;
   color: var(--gl-text-color-default);
+}
+
+/* a header is a button, so Tab and Enter work it; a mouse press doesn't
+   focus it (@mousedown.prevent), and the keyboard's ring is drawn inside it,
+   since the group's rounded box clips anything outside */
+.group-toggle:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.group-toggle:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--gl-focus-ring-outer-color);
 }
 
 .group-toggle:hover {
@@ -778,7 +1045,7 @@ export default defineComponent({
 }
 
 .subgroup {
-  border-top: 1px solid rgba(36, 123, 125, 0.08);
+  border-top: 1px solid var(--gl-border-color-default);
 }
 
 .subgroup-toggle {
@@ -787,7 +1054,7 @@ export default defineComponent({
   align-items: center;
   gap: 0.6rem;
   border: 0;
-  border-top: 1px solid rgba(36, 123, 125, 0.06);
+  border-top: 1px solid var(--gl-border-color-default);
   background: var(--gl-background-color-subtle);
   color: inherit;
   padding: 0.52rem 0.8rem;
@@ -804,13 +1071,117 @@ export default defineComponent({
   justify-content: space-between;
   gap: 0.75rem;
   border: 0;
-  border-top: 1px solid rgba(36, 123, 125, 0.08);
+  border-top: 1px solid var(--gl-border-color-default);
   background: var(--gl-background-color-default);
   padding: 0.6rem 0.8rem;
   text-align: left;
   /* a button sizes to its text; a long key has to wrap inside the card */
   width: 100%;
   min-width: 0;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 14rem) 1fr;
+  gap: 0.75rem;
+  padding: 0.45rem 0.8rem;
+  border-top: 1px solid var(--gl-border-color-default);
+  align-items: baseline;
+}
+
+.field-name {
+  color: var(--gl-text-color-subtle);
+  font-family: var(--default-mono-font, monospace);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.field-value {
+  color: var(--gl-text-color-default);
+  overflow-wrap: anywhere;
+}
+
+.field-block {
+  margin: 0;
+  max-height: 16rem;
+  overflow: auto;
+  font-size: 0.78rem;
+  color: var(--gl-text-color-default);
+  background: var(--gl-background-color-subtle);
+  border-radius: 6px;
+  padding: 0.4rem 0.6rem;
+}
+
+.focus-key-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.kind-chip {
+  flex: none;
+  padding: 0.1rem 0.7rem;
+  border: 1px solid var(--gl-border-color-default);
+  border-radius: 999px;
+  background: var(--gl-background-color-strong);
+  color: var(--gl-text-color-default);
+  font-family: var(--default-sans-serif-font, sans-serif);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.record-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.7rem;
+}
+
+.record-type {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 18rem;
+  text-decoration: none;
+}
+
+.record-type:hover .focus-key,
+.record-type:focus-visible .focus-key {
+  text-decoration: underline;
+}
+
+.record-type .focus-key {
+  color: var(--gl-text-color-link);
+}
+
+.record-type-label {
+  color: var(--gl-text-color-subtle);
+  font-weight: 400;
+  margin-right: 0.4em;
+}
+
+.record-description {
+  margin-top: 0.35rem;
+  color: var(--gl-text-color-default);
+  font-family: var(--default-sans-serif-font, sans-serif);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.other-kinds {
+  margin-top: 0.35rem;
+  color: var(--gl-text-color-subtle);
+  font-family: var(--default-sans-serif-font, sans-serif);
+  font-size: 0.85rem;
+}
+
+.other-kind {
+  margin-left: 0.4em;
+}
+
+.record-type-constraint {
+  color: var(--gl-text-color-subtle);
+  font-weight: 400;
+  margin-left: 0.4em;
 }
 
 /* a row that opens another record reads as a link; the rest stay plain text */
@@ -824,9 +1195,11 @@ export default defineComponent({
 .search-form {
   display: flex;
   gap: 0.5rem;
-  margin-bottom: 0.7rem;
-  /* a full-width box on a wide screen reads as a page header, not a search */
-  max-width: 40rem;
+  /* between the title and the actions; a full-width box on a wide screen
+     reads as a page header, not a search */
+  flex: 1 1 18rem;
+  max-width: 32rem;
+  margin: 0 0 0 auto;
 }
 
 .head-actions {
