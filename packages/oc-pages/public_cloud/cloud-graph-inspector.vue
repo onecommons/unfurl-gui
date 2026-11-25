@@ -409,7 +409,8 @@ export default defineComponent({
     },
     itemKind(item: Json) {
       if(item.kind) return item.kind
-      if(item.type && this.graph?.sections?.Types?.[item.type]) return 'Type'
+      // a bare type name (extends, a typeRef): opening it walks from the type
+      if(item.type && !item.url) return 'Type'
       return ''
     },
     isUnloaded(item: Json) {
@@ -430,7 +431,9 @@ export default defineComponent({
     itemTargetUrl(item: Json) {
       if(item.missing) return ''
       if(item.url) return item.url
-      if(item.type && this.graph?.sections?.Types?.[item.type]) return item.type
+      // whether or not the walk reached it; a type the cloudmap doesn't hold
+      // (a TOSCA builtin) opens to say so
+      if(item.type) return item.type
       return ''
     },
     toggleGroup(label: string) {

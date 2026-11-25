@@ -440,3 +440,16 @@ test("a cut walk says so, and a reference it didn't look up loads when opened", 
 
     expect(fetchGraph).toHaveBeenLastCalledWith(BEYOND)
 })
+
+test("a type's parent opens as a Type, though the walk didn't reach it", async () => {
+    const fetchGraph = graphFetcher()
+    const wrapper = await mountAt(graphHash(TYPE, 'Type'), fetchers({fetchGraph}))
+    const parent = wrapper.findAll('.node-row').find(row => row.text().includes('WebApp'))
+
+    expect(parent.classes()).toContain('clickable')
+    await parent.trigger('click')
+    await navigated()
+
+    expect(window.location.hash).toEqual(graphHash('WebApp', 'Type'))
+    expect(fetchGraph).toHaveBeenLastCalledWith('WebApp')
+})
