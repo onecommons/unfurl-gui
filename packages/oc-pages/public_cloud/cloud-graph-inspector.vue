@@ -2,11 +2,12 @@
 import {defineComponent} from 'vue'
 import type {PropType} from 'vue'
 import { GlBadge, GlCard, GlIcon } from '@gitlab/ui'
-import {fetchGraph, fetchSectionCounts} from './graph-data'
-import type {Graph, GraphNode, RelationEntry} from './graph-data'
+import {fetchGraph, fetchSectionCounts, findKey, looksLikeKey, searchable, searchRecords, SEARCH_SECTIONS} from './graph-data'
+import type {Graph, GraphNode, RelationEntry, SearchHit} from './graph-data'
 import {fetchTypeRecord, fetchTypeRecords} from './cloudmap-catalog'
 import type {TypeRecord} from './cloudmap-catalog'
-import {graphHash, graphLocation, paneDepth} from './pane-history'
+import {graphHash, graphLocation, paneDepth, searchHash, searchLocation} from './pane-history'
+import {isPaneMaximized, togglePaneMaximized} from './pane-size'
 
 type Json = Record<string, any>
 
@@ -56,6 +57,10 @@ function relationEntriesToItems(entries: RelationEntry[] | undefined): Json[] {
   })
 }
 
+function emptySearch(text = '') {
+  return {text, hits: [] as SearchHit[], nextPageToken: undefined as string | undefined, loaded: false, loading: false, error: ''}
+}
+
 function emptyTypeRecords() {
   return {records: [] as TypeRecord[], nextPageToken: undefined as string | undefined, loaded: false, loading: false, error: ''}
 }
@@ -84,6 +89,19 @@ export default defineComponent({
       type: Function as PropType<typeof fetchTypeRecord>,
       default: fetchTypeRecord,
     },
+    searchRecords: {
+      type: Function as PropType<typeof searchRecords>,
+      default: searchRecords,
+    },
+    findKey: {
+      type: Function as PropType<typeof findKey>,
+      default: findKey,
+    },
+    // told the types a search found, for the chart to mark; [] when it ends
+    reportFoundTypes: {
+      type: Function as PropType<(names: string[]) => void>,
+      default: () => {},
+    },
   },
   data() {
     return {
@@ -104,11 +122,27 @@ export default defineComponent({
       // a type's own record, for its title, and the records typed with it
       typeTitle: '',
       typeRecords: emptyTypeRecords(),
+      // what the box holds, and the search the hash names
+      searchInput: '',
+      searchHint: '',
+      // the last search, kept so Back to it needs no request
+      search: emptySearch(),
+      searching: false,
+      maximized: isPaneMaximized(),
     }
   },
   computed: {
-    isOverview() {
-      return !this.selectedUrl
+    isSearch(): boolean {
+      return this.searching
+    },
+    isOverview(): boolean {
+      return !this.selectedUrl && !this.isSearch
+    },
+    searchGroups(): {section: string, hits: SearchHit[]}[] {
+      const bySection: Record<string, SearchHit[]> = {}
+      for(const hit of this.search.hits) (bySection[hit.section] ||= []).push(hit)
+      const order = [...SEARCH_SECTIONS, ...Object.keys(bySection).filter(s => !SEARCH_SECTIONS.includes(s))]
+      return order.filter(section => bySection[section]).map(section => ({section, hits: bySection[section]}))
     },
     availableKinds() {
       return (this.graph?.roots || [])
@@ -158,9 +192,96 @@ export default defineComponent({
   methods: {
     onHashChange() {
       this.depth = paneDepth()
+      const text = searchLocation()
+      if(text) {
+        this.runSearch(text)
+        return
+      }
+      if(this.isSearch) this.endSearch()
       const {url, kind} = graphLocation()
       if(url) this.focus(url, kind)
       else this.overview()
+    },
+    submitSearch() {
+      const text = this.searchInput.trim()
+      this.searchHint = ''
+      if(!text) return
+      if(!searchable(text) && !looksLikeKey(text)) {
+        this.searchHint = 'Search for at least 3 letters or digits in a row'
+        return
+      }
+      if(text == this.search.text && this.searching) return
+      window.location.hash = searchHash(text)
+    },
+    endSearch() {
+      this.searching = false
+      this.reportFoundTypes([])
+    },
+    async runSearch(text: string) {
+      this.searching = true
+      this.searchInput = text
+      this.selectedUrl = ''
+      this.selectedKind = ''
+      if(text == this.search.text && !this.search.error && (this.search.loaded || this.search.loading)) {
+        this.reportFoundTypes(this.typeHits())
+        return
+      }
+      const request = ++this.request
+      this.selectedUrl = ''
+      this.selectedKind = ''
+      this.loading = false
+      this.error = ''
+      this.searchInput = text
+      this.search = emptySearch(text)
+      this.search.loading = true
+      try {
+        // a url or a type's name is also looked up as a key, which text= doesn't search
+        const [exact, page] = await Promise.all([
+          looksLikeKey(text) ? this.findKey(text) : Promise.resolve([]),
+          searchable(text) ? this.searchRecords(text) : Promise.resolve({hits: [], nextPageToken: undefined}),
+        ])
+        if(request != this.request) return
+        this.addHits([...exact, ...page.hits])
+        this.search.nextPageToken = page.nextPageToken
+        this.search.loaded = true
+      } catch(e) {
+        if(request != this.request) return
+        this.search.error = errorMessage(e)
+      } finally {
+        if(request == this.request) this.search.loading = false
+      }
+    },
+    async loadMoreSearch() {
+      const {text, nextPageToken} = this.search
+      if(!nextPageToken || this.search.loading) return
+      this.search.loading = true
+      try {
+        const page = await this.searchRecords(text, nextPageToken)
+        if(text != this.search.text) return
+        this.addHits(page.hits)
+        this.search.nextPageToken = page.nextPageToken
+      } catch(e) {
+        this.search.error = errorMessage(e)
+      } finally {
+        this.search.loading = false
+      }
+    },
+    addHits(hits: SearchHit[]) {
+      const seen = new Set(this.search.hits.map(hit => `${hit.section}\n${hit.key}`))
+      for(const hit of hits) {
+        const id = `${hit.section}\n${hit.key}`
+        if(!seen.has(id)) {
+          seen.add(id)
+          this.search.hits.push(hit)
+        }
+      }
+      this.reportFoundTypes(this.typeHits())
+    },
+    typeHits() {
+      return this.search.hits.filter(hit => hit.section == 'types').map(hit => hit.key)
+    },
+    sectionKind(section: string) {
+      return KIND_FOR_SECTION[section] || section
     },
     selectUrl(url: string, kind = '') {
       if(!url) return
@@ -168,10 +289,14 @@ export default defineComponent({
       if(url == this.selectedUrl && (!kind || kind == this.selectedKind)) return
       window.location.hash = graphHash(url, kind)
     },
+    toggleMaximized() {
+      this.maximized = togglePaneMaximized()
+    },
     back() {
       window.history.back()
     },
-    close() {
+    home() {
+      this.searchInput = ''
       window.location.hash = ''
     },
     overview() {
@@ -314,17 +439,81 @@ export default defineComponent({
         <div>
           <div class="inspector-kicker">Cloud Graph Inspector</div>
           <div class="title-row">
-            <h2 class="inspector-title">{{ isOverview ? 'Cloudmap' : (selectedKind || 'Record') }}</h2>
+            <h2 class="inspector-title">{{ isOverview ? 'Cloudmap' : isSearch ? 'Search' : (selectedKind || 'Record') }}</h2>
             <gl-badge v-if="!isOverview && selectedMeta && selectedMeta != selectedKind" variant="info">{{ selectedMeta }}</gl-badge>
             <gl-badge v-if="!isOverview && availableKinds.length > 1">{{ availableKinds.join(' / ') }}</gl-badge>
           </div>
         </div>
-        <button v-if="!isOverview" class="focus-back" data-testid="graph-close" @click="close">Close</button>
+        <div class="head-actions">
+          <button
+            class="focus-back icon-button"
+            :title="maximized ? 'Restore' : 'Maximize'"
+            :aria-label="maximized ? 'Restore the chart' : 'Maximize'"
+            :aria-pressed="String(maximized)"
+            data-testid="graph-maximize"
+            @click="toggleMaximized"
+          ><gl-icon :name="maximized ? 'minimize' : 'maximize'" :size="16" /></button>
+          <button v-if="!isOverview" class="focus-back icon-button" title="Home: the chart's overview" data-testid="graph-home" @click="home">
+            <gl-icon name="home" :size="16" />
+            <span>Home</span>
+          </button>
+        </div>
       </div>
     </template>
 
     <div class="inspector-body">
-      <div v-if="isOverview" class="overview" data-testid="graph-overview">
+      <form class="search-form" role="search" @submit.prevent="submitSearch">
+        <input
+          v-model="searchInput"
+          class="search-input"
+          type="search"
+          aria-label="Search the cloudmap"
+          placeholder="Search the cloudmap by text or URL"
+          data-testid="graph-search-input"
+        >
+        <button class="focus-back" type="submit" data-testid="graph-search-submit">Search</button>
+      </form>
+      <div v-if="searchHint" class="inspector-status" data-testid="graph-search-hint">{{ searchHint }}</div>
+
+      <div v-if="isSearch" class="relation-stack" data-testid="graph-search-results">
+        <div v-if="depth > 0" class="focus-header">
+          <button class="focus-back" data-testid="graph-back" @click="back">
+            <span class="group-caret">←</span>
+            <span>Back</span>
+          </button>
+        </div>
+        <div v-if="search.error" class="inspector-status error" data-testid="graph-search-error">{{ search.error }}</div>
+        <div v-else-if="search.loaded && !search.hits.length" class="inspector-status" data-testid="graph-search-empty">Nothing in the cloudmap matches “{{ search.text }}”</div>
+        <div v-for="group in searchGroups" :key="group.section" class="relation-group">
+          <button class="group-toggle" :aria-expanded="String(isExpanded(`search:${group.section}`))" @click="toggleGroup(`search:${group.section}`)">
+            <gl-icon class="group-chevron" :name="isExpanded(`search:${group.section}`) ? 'chevron-down' : 'chevron-right'" :size="16" />
+            <span class="group-label">{{ group.section }} <span class="group-count">({{ group.hits.length }}{{ search.nextPageToken ? '+' : '' }})</span></span>
+          </button>
+          <div v-if="isExpanded(`search:${group.section}`)" class="group-body">
+            <button
+              v-for="hit in group.hits"
+              :key="hit.key"
+              class="node-row clickable"
+              data-testid="graph-search-hit"
+              @click="selectUrl(hit.key, sectionKind(hit.section))"
+            >
+              <div class="node-main">
+                <span class="node-label">{{ hit.title || hit.key }}</span>
+                <span v-if="hit.title" class="node-key">{{ hit.key }}</span>
+              </div>
+            </button>
+          </div>
+        </div>
+        <div v-if="search.loading" class="inspector-status">Searching…</div>
+        <button
+          v-else-if="search.nextPageToken"
+          class="focus-back load-more"
+          data-testid="graph-search-more"
+          @click="loadMoreSearch"
+        >Load more</button>
+      </div>
+
+      <div v-else-if="isOverview" class="overview" data-testid="graph-overview">
         <p class="overview-hint">Select a type on the chart to see its records.</p>
         <p v-if="countsText" class="overview-counts" data-testid="graph-counts">This cloudmap holds {{ countsText }}.</p>
         <p v-else-if="countsError" class="inspector-status error" data-testid="graph-counts-error">{{ countsError }}</p>
@@ -607,6 +796,44 @@ export default defineComponent({
 }
 
 /* a row that opens another record reads as a link; the rest stay plain text */
+.node-key {
+  color: var(--gl-text-color-subtle);
+  font-family: var(--default-mono-font, monospace);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.search-form {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.7rem;
+  /* a full-width box on a wide screen reads as a page header, not a search */
+  max-width: 40rem;
+}
+
+.head-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.icon-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+.search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 1px solid var(--gl-border-color-default);
+  border-radius: 10px;
+  background: var(--gl-background-color-default);
+  color: var(--gl-text-color-default);
+  padding: 0.55rem 0.8rem;
+}
+
 .node-row.clickable .node-label {
   color: var(--gl-text-color-link);
   text-decoration: underline;

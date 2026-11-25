@@ -1,16 +1,17 @@
 <script lang="ts">
 import {defineComponent} from 'vue'
 import type {PropType} from 'vue'
-import {GlCard} from '@gitlab/ui'
+import {GlCard, GlIcon} from '@gitlab/ui'
 import {fetchCircleTypes, SELF_HOSTED} from './cloudmap-catalog'
 import type {ResourceType} from './cloudmap-catalog'
 import {cloudProviderFriendlyName} from 'oc_vue_shared/util'
 import {graphHash} from './pane-history'
+import {isPaneMaximized, togglePaneMaximized} from './pane-size'
 
 // every type of one circle of the cloud chart, what its "+K more" bubble opens
 export default defineComponent({
   name: 'CircleTypes',
-  components: {GlCard},
+  components: {GlCard, GlIcon},
   props: {
     category: {type: String, required: true},
     cloud: {type: String, required: true},
@@ -21,6 +22,7 @@ export default defineComponent({
       types: [] as ResourceType[],
       loaded: false,
       error: '',
+      maximized: isPaneMaximized(),
     }
   },
   async created() {
@@ -42,7 +44,10 @@ export default defineComponent({
     typeHref(type: ResourceType) {
       return graphHash(type.name, 'Type')
     },
-    close() {
+    toggleMaximized() {
+      this.maximized = togglePaneMaximized()
+    },
+    home() {
       window.location.hash = ''
     },
   },
@@ -54,7 +59,20 @@ export default defineComponent({
     <template #header>
       <div class="circle-head">
         <h2 class="circle-title">{{ category }} &middot; {{ cloudTitle }}</h2>
-        <button class="circle-close" data-testid="circle-types-close" @click="close">Close</button>
+        <div class="circle-actions">
+          <button
+            class="circle-close"
+            :title="maximized ? 'Restore' : 'Maximize'"
+            :aria-label="maximized ? 'Restore the chart' : 'Maximize'"
+            :aria-pressed="String(maximized)"
+            data-testid="circle-types-maximize"
+            @click="toggleMaximized"
+          ><gl-icon :name="maximized ? 'minimize' : 'maximize'" :size="16" /></button>
+          <button class="circle-close circle-home" title="Home: the chart's overview" data-testid="circle-types-home" @click="home">
+            <gl-icon name="home" :size="16" />
+            <span>Home</span>
+          </button>
+        </div>
       </div>
     </template>
     <div v-if="!loaded" class="circle-status">Loading…</div>
@@ -128,5 +146,14 @@ export default defineComponent({
 }
 .circle-status.error {
   color: var(--gl-text-color-danger);
+}
+.circle-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+.circle-home {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
 }
 </style>

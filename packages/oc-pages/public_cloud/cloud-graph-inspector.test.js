@@ -67,6 +67,12 @@ function fetchers(overrides = {}) {
         fetchSectionCounts: jest.fn(() => Promise.resolve({types: 112, services: 1, artifacts: 74})),
         fetchTypeRecords: jest.fn(() => Promise.resolve(typeRecords)),
         fetchTypeRecord: jest.fn(name => Promise.resolve({section: 'types', key: name, title: 'The App'})),
+        searchRecords: jest.fn(() => Promise.resolve({
+            hits: [{section: 'artifacts', key: 'git://example.com/org/app.git#:unfurl.yaml'}, {section: 'types', key: TYPE, title: 'The App'}],
+            nextPageToken: undefined,
+        })),
+        findKey: jest.fn(() => Promise.resolve([])),
+        reportFoundTypes: jest.fn(),
         ...overrides,
     }
 }
@@ -261,10 +267,10 @@ test('Back returns to the record before, and shows only when there is one', asyn
     }
 })
 
-test('Close goes to the overview', async () => {
+test('Home goes to the overview', async () => {
     const wrapper = await mountAt(`#graph=${encodeURIComponent(ROOT_URL)}`)
 
-    await wrapper.find('[data-testid="graph-close"]').trigger('click')
+    await wrapper.find('[data-testid="graph-home"]').trigger('click')
     await navigated()
 
     expect(wrapper.find('[data-testid="graph-overview"]').exists()).toBe(true)
@@ -277,4 +283,112 @@ test('re-selecting the focused node does not stack history entries', async () =>
     wrapper.vm.selectUrl(ROOT_URL, wrapper.vm.selectedKind)
 
     expect(window.location.hash).toEqual(hash)
+})
+
+async function searchFor(wrapper, text) {
+    await wrapper.find('[data-testid="graph-search-input"]').setValue(text)
+    await wrapper.find('form').trigger('submit')
+    await navigated()
+}
+
+function searchHits(wrapper) {
+    return wrapper.findAll('[data-testid="graph-search-hit"]').map(hit => hit.find('.node-label').text())
+}
+
+test('searches the cloudmap, lists the hits by section, and marks the types found', async () => {
+    const props = fetchers()
+    const wrapper = await mountAt('', props)
+
+    await searchFor(wrapper, 'app')
+
+    expect(window.location.hash).toEqual('#search=app')
+    expect(props.searchRecords).toHaveBeenCalledWith('app')
+    // a word isn't a key: no exact lookup
+    expect(props.findKey).not.toHaveBeenCalled()
+    expect(groupLabels(wrapper)).toEqual(['types (1)', 'artifacts (1)'])
+    expect(searchHits(wrapper)).toEqual(['The App', 'git://example.com/org/app.git#:unfurl.yaml'])
+    expect(props.reportFoundTypes).toHaveBeenLastCalledWith([TYPE])
+})
+
+test('a url is also looked up as a key, its record listed once', async () => {
+    const key = 'git://example.com/org/app.git#:unfurl.yaml'
+    const props = fetchers({findKey: jest.fn(() => Promise.resolve([{section: 'artifacts', key}]))})
+    const wrapper = await mountAt('', props)
+
+    await searchFor(wrapper, key)
+
+    expect(props.findKey).toHaveBeenCalledWith(key)
+    expect(searchHits(wrapper).filter(label => label == key)).toHaveLength(1)
+})
+
+test('a hit opens its card, and Back returns to the search without searching again', async () => {
+    window.addEventListener('hashchange', stampHistory)
+    try {
+        const props = fetchers()
+        const wrapper = await mountAt('', props)
+        await searchFor(wrapper, 'app')
+
+        await wrapper.findAll('[data-testid="graph-search-hit"]')[0].trigger('click')
+        await navigated()
+        expect(window.location.hash).toEqual(graphHash(TYPE, 'Type'))
+        expect(wrapper.vm.selectedKind).toEqual('Type')
+        // leaving the search clears the chart's marks
+        expect(props.reportFoundTypes).toHaveBeenLastCalledWith([])
+
+        await wrapper.find('[data-testid="graph-back"]').trigger('click')
+        await new Promise(resolve => setTimeout(resolve, 20))
+        await navigated()
+
+        expect(searchHits(wrapper)).toHaveLength(2)
+        expect(props.searchRecords).toHaveBeenCalledTimes(1)
+        expect(props.reportFoundTypes).toHaveBeenLastCalledWith([TYPE])
+    } finally {
+        window.removeEventListener('hashchange', stampHistory)
+    }
+})
+
+test("says what the server can't search for, without asking it", async () => {
+    const props = fetchers()
+    const wrapper = await mountAt('', props)
+
+    await searchFor(wrapper, 'a b')
+
+    expect(wrapper.find('[data-testid="graph-search-hint"]').exists()).toBe(true)
+    expect(props.searchRecords).not.toHaveBeenCalled()
+})
+
+test('says when nothing matches, and when the search fails', async () => {
+    const empty = await mountAt('', fetchers({searchRecords: () => Promise.resolve({hits: []})}))
+    await searchFor(empty, 'zzzz')
+    expect(empty.find('[data-testid="graph-search-empty"]').text()).toContain('zzzz')
+
+    const failing = await mountAt('', fetchers({searchRecords: () => Promise.reject(new Error("can't search for 'x'"))}))
+    await searchFor(failing, 'yyyy')
+    expect(failing.find('[data-testid="graph-search-error"]').text()).toEqual("can't search for 'x'")
+})
+
+test('maximizes the pane over the chart, and restores it', async () => {
+    const layout = document.createElement('div')
+    layout.id = 'public-cloud-layout'
+    document.body.appendChild(layout)
+    const resized = jest.fn()
+    window.addEventListener('resize', resized)
+    try {
+        const wrapper = await mountAt('')
+        const button = wrapper.find('[data-testid="graph-maximize"]')
+
+        await button.trigger('click')
+        expect(layout.classList.contains('pane-maximized')).toBe(true)
+        expect(button.find('.gl-icon').attributes('data-name')).toEqual('minimize')
+        expect(resized).not.toHaveBeenCalled()
+
+        await button.trigger('click')
+        expect(layout.classList.contains('pane-maximized')).toBe(false)
+        expect(button.attributes('aria-pressed')).toEqual('false')
+        // the chart redraws at its size, having skipped redraws while hidden
+        expect(resized).toHaveBeenCalledTimes(1)
+    } finally {
+        window.removeEventListener('resize', resized)
+        layout.remove()
+    }
 })

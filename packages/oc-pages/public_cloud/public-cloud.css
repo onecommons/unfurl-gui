@@ -66,6 +66,12 @@
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
 }
 
+/* the lower pane maximized (pane-size.ts): the chart steps aside, sized as it was */
+#public-cloud-layout.pane-maximized #public-cloud-chart-pane,
+#public-cloud-layout.pane-maximized #cloud-splitter {
+  display: none;
+}
+
 #public-cloud-table-pane {
   flex: 1 1 0;
   min-height: 0;

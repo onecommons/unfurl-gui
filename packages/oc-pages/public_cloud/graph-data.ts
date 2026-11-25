@@ -46,3 +46,59 @@ export async function fetchSectionCounts(): Promise<Record<string, number>> {
   const groups = (body.groups || {}) as Record<string, {count?: number}>
   return Object.fromEntries(Object.entries(groups).map(([section, group]) => [section, group.count || 0]))
 }
+
+// /cloudmap's sections, the order search results list them in
+export const SEARCH_SECTIONS = ['types', 'services', 'instantiations', 'artifacts', 'components', 'repositories']
+export const SEARCH_PAGE_SIZE = 50
+const SEARCH_SELECT = '$key,/metadata/title,/name'
+
+export interface SearchHit {section: string, key: string, title?: string}
+export interface SearchPage {hits: SearchHit[], nextPageToken?: string}
+
+function hitsOf(result: Json | undefined): SearchHit[] {
+  const hits: SearchHit[] = []
+  for(const [section, records] of Object.entries(result || {})) {
+    for(const [key, record] of Object.entries((records || {}) as Json)) {
+      const title = record?.metadata?.title
+      hits.push({section, key, ...(title && title != key ? {title} : {})})
+    }
+  }
+  return hits
+}
+
+/**
+ * Whether the server can search for `text`: it needs 3 letters or digits in
+ * a row (git-sync's RecordQuery::text, unfurl's _search_text), and 400s otherwise.
+ */
+export function searchable(text: string) {
+  return /[\p{L}\p{N}]{3}/u.test(text) && text.length <= 256 && !/[\n\0]/.test(text)
+}
+
+/** A page of the records with `text` in one of their string values, in every section. */
+export async function searchRecords(text: string, pageToken?: string): Promise<SearchPage> {
+  const body = await getJson(serverUrl('cloudmap', {
+    text,
+    select: SEARCH_SELECT,
+    limit: String(SEARCH_PAGE_SIZE),
+    page_token: pageToken,
+  }))
+  return {hits: hitsOf(body.result), nextPageToken: body.next_page_token}
+}
+
+/**
+ * The records whose key is exactly `key`, in any section. text= doesn't search
+ * keys, and key= is only honoured with a kind, so this asks each section.
+ */
+export async function findKey(key: string): Promise<SearchHit[]> {
+  const pages = await Promise.all(SEARCH_SECTIONS.map(kind =>
+    getJson(serverUrl('cloudmap', {kind, key, select: SEARCH_SELECT}))
+      // a section without the key answers 404
+      .catch((): Json => ({}))
+  ))
+  return pages.flatMap(page => hitsOf(page.result))
+}
+
+/** Whether `text` reads as a record's key -- a url or a qualified type name -- worth looking up exactly. */
+export function looksLikeKey(text: string) {
+  return /^[A-Za-z][A-Za-z0-9+.-]*:\S/.test(text) || /^\S+@\S+$/.test(text)
+}

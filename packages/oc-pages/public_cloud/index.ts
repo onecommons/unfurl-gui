@@ -10,6 +10,7 @@ import Tooltip from './tooltip.vue'
 import CloudGraphInspector from './cloud-graph-inspector.vue'
 import CircleTypes from './circle-types.vue'
 import {graphHash, graphLocation, stampHistory} from './pane-history'
+import {isPaneMaximized} from './pane-size'
 import {SELF_HOSTED} from './cloudmap-catalog'
 import MapControls from './map-controls.vue'
 import {lookupCloudProviderAlias} from 'oc_vue_shared/util'
@@ -385,10 +386,12 @@ const chart = (appendTo: HTMLElement, data: Datum, width: number, height: number
 
     .on('click', onClickAppIcon)
 
-  // ring the selected type's bubble
+  // ring the selected type's bubble, and more faintly the types a search found
   markSelectedType = () => {
     const selected = selectedType()
-    appIconInner.style('box-shadow', d => d.data.name == selected ? '0 0 0 3px #00d2d9' : null)
+    appIconInner.style('box-shadow', d =>
+      d.data.name == selected ? '0 0 0 3px #00d2d9' :
+      foundTypes.has(d.data.name) ? '0 0 0 3px rgba(0, 210, 217, 0.55)' : null)
   }
   markSelectedType()
 
@@ -733,6 +736,13 @@ function identity(obj: Datum) {
 }
 
 let markSelectedType: () => void = () => {}
+// the types the lower pane's search found
+let foundTypes = new Set<string>()
+
+function setFoundTypes(names: string[]) {
+  foundTypes = new Set(names)
+  markSelectedType()
+}
 
 // the type whose record card the lower pane shows
 function selectedType(): string | null {
@@ -893,8 +903,8 @@ export default async function initPublicCloud() {
       if(this.circle) {
         return h(CircleTypes, {...this.circle, key: `${this.circle.category}/${this.circle.cloud}`})
       }
-      // a record (#graph=<url>), or with nothing selected the overview
-      return h(CloudGraphInspector)
+      // a record (#graph=<url>), a search (#search=<text>), or the overview
+      return h(CloudGraphInspector, {reportFoundTypes: setFoundTypes})
     },
   })
 
@@ -912,6 +922,8 @@ export default async function initPublicCloud() {
   }).mount('#map-controls')
 
   const rerenderChart = () => {
+    // hidden behind the maximized pane it has no size; restoring redraws it
+    if(isPaneMaximized()) return
     const {topMargin} = mountChart(data)
     navbarProps.top = topMargin
   }

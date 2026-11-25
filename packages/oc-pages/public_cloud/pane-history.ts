@@ -48,3 +48,12 @@ export function graphLocation(hash = window.location.hash): {url: string, kind: 
 export function graphHash(url: string, kind = '') {
   return `#graph=${encodeURIComponent(url)}${kind ? `&kind=${encodeURIComponent(kind)}` : ''}`
 }
+
+/** The search the hash holds: #search=<text>. */
+export function searchLocation(hash = window.location.hash): string {
+  return hashValue('search', hash)
+}
+
+export function searchHash(text: string) {
+  return `#search=${encodeURIComponent(text)}`
+}
