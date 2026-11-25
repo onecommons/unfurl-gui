@@ -1,4 +1,4 @@
-import {DEFAULT_UNFURL_SERVER_URL, unfurlServerUrlOverride} from 'oc_vue_shared/storage-keys'
+import {getFromCloudmap} from 'oc_vue_shared/client_utils/unfurl-server'
 
 type Json = Record<string, any>
 
@@ -6,43 +6,42 @@ type Json = Record<string, any>
 export interface GraphRoot {url: string, kind: string, [key: string]: unknown}
 export type RelationEntry = string | Json
 export interface GraphNode {kind?: string, url?: string, rels?: Record<string, RelationEntry[]>, type_refs?: Json[], [key: string]: unknown}
-export interface Graph {roots?: GraphRoot[], sections?: Record<string, Record<string, GraphNode> | undefined>}
+// `truncated`: the server's limit cut the walk (the rust server; python walks it all)
+export interface Graph {roots?: GraphRoot[], sections?: Record<string, Record<string, GraphNode> | undefined>, truncated?: boolean}
 
+// how far a card's walk goes: the record, what it names, and what those name.
+// A reference past it comes back unlooked-up (`isUnloaded`); opening the
+// record it names walks from there. The python server ignores it.
+export const GRAPH_DEPTH = 2
 
-function serverUrl(path: string, params: Record<string, string | undefined>) {
-  const base = unfurlServerUrlOverride() || DEFAULT_UNFURL_SERVER_URL
-  const search = new URLSearchParams()
-  for(const [key, value] of Object.entries(params)) {
-    if(value) search.set(key, value)
-  }
-  // standalone's base is '/', which would make a protocol-relative '//cloudmap/graph'
-  return `${base}/${path}?${search}`.replace(/^\/+/, '/')
+/**
+ * A reference the walk didn't look up -- past its depth or its limit: a url
+ * with no kind and not marked missing, and no node for it.
+ */
+export function isUnloaded(entry: RelationEntry | undefined): boolean {
+  return !!entry && typeof entry == 'object' && !!entry.url && !entry.kind && !entry.missing
 }
 
-async function getJson(url: string): Promise<Json> {
-  const response = await fetch(url)
-  let body: Json | undefined
-  try {
-    body = await response.json()
-  } catch(e) {
-    // a proxy error page or an empty body: report the status rather than the parse failure
-  }
-  if(!response.ok) {
-    throw new Error(body?.message || body?.error || `${response.status} ${response.statusText}`)
-  }
-  return body || {}
+
+// every request reads the cloudmap the chart does: its project, branch and
+// file, with the user's credentials (getFromCloudmap)
+async function cloudmapGet(endpoint: string, params: Record<string, string | undefined>): Promise<Json> {
+  const query = Object.entries(params)
+    .filter(([, value]) => value)
+    .map(([key, value]) => `${key}=${encodeURIComponent(value!)}`)
+  return ((await getFromCloudmap(endpoint, query)) || {}) as Json
 }
 
 /** The neighbourhood of one record: its node and every record a walk from it reaches. */
 export async function fetchGraph(url: string): Promise<Graph> {
-  const graph = await getJson(serverUrl('cloudmap/graph', {url}))
+  const graph = await cloudmapGet('/cloudmap/graph', {url, depth: String(GRAPH_DEPTH)})
   if(graph.error) throw new Error(graph.error)
   return graph as Graph
 }
 
 /** How many records each section of the cloudmap holds, from one /cloudmap/facets. */
 export async function fetchSectionCounts(): Promise<Record<string, number>> {
-  const body = await getJson(serverUrl('cloudmap/facets', {group_by: '$kind'}))
+  const body = await cloudmapGet('/cloudmap/facets', {group_by: '$kind'})
   const groups = (body.groups || {}) as Record<string, {count?: number}>
   return Object.fromEntries(Object.entries(groups).map(([section, group]) => [section, group.count || 0]))
 }
@@ -76,12 +75,12 @@ export function searchable(text: string) {
 
 /** A page of the records with `text` in one of their string values, in every section. */
 export async function searchRecords(text: string, pageToken?: string): Promise<SearchPage> {
-  const body = await getJson(serverUrl('cloudmap', {
+  const body = await cloudmapGet('/cloudmap', {
     text,
     select: SEARCH_SELECT,
     limit: String(SEARCH_PAGE_SIZE),
     page_token: pageToken,
-  }))
+  })
   return {hits: hitsOf(body.result), nextPageToken: body.next_page_token}
 }
 
@@ -91,7 +90,7 @@ export async function searchRecords(text: string, pageToken?: string): Promise<S
  */
 export async function findKey(key: string): Promise<SearchHit[]> {
   const pages = await Promise.all(SEARCH_SECTIONS.map(kind =>
-    getJson(serverUrl('cloudmap', {kind, key, select: SEARCH_SELECT}))
+    cloudmapGet('/cloudmap', {kind, key, select: SEARCH_SELECT})
       // a section without the key answers 404
       .catch((): Json => ({}))
   ))

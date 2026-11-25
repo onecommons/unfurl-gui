@@ -2,7 +2,7 @@
 import {defineComponent} from 'vue'
 import type {PropType} from 'vue'
 import { GlBadge, GlCard, GlIcon } from '@gitlab/ui'
-import {fetchGraph, fetchSectionCounts, findKey, looksLikeKey, searchable, searchRecords, SEARCH_SECTIONS} from './graph-data'
+import {fetchGraph, fetchSectionCounts, findKey, isUnloaded, looksLikeKey, searchable, searchRecords, SEARCH_SECTIONS} from './graph-data'
 import type {Graph, GraphNode, RelationEntry, SearchHit} from './graph-data'
 import {fetchTypeRecord, fetchTypeRecords} from './cloudmap-catalog'
 import type {TypeRecord} from './cloudmap-catalog'
@@ -320,7 +320,8 @@ export default defineComponent({
       this.selectedUrl = url
       this.error = ''
 
-      if(!this.kindForUrl(url, kind)) {
+      const known = this.kindForUrl(url, kind)
+      if(!known || this.atEdge(url, known)) {
         this.selectedKind = ''
         this.loading = true
         let graph: Graph | null = null
@@ -369,6 +370,13 @@ export default defineComponent({
         state.loading = false
       }
     },
+    // a record the last walk reached but didn't walk on from: its card would
+    // list references it never looked up, so walk again from it
+    atEdge(url: string, kind: string) {
+      if((this.graph?.roots || []).some(root => root.url == url)) return false
+      const rels = this.nodeFor(url, kind)?.rels || {}
+      return Object.values(rels).some(entries => (entries as RelationEntry[]).some(isUnloaded))
+    },
     sectionFor(kind: string) {
       const sections = this.graph?.sections || {}
       // an unfurl older than its "Component": "Components" mapping files them under the kind itself
@@ -403,6 +411,9 @@ export default defineComponent({
       if(item.kind) return item.kind
       if(item.type && this.graph?.sections?.Types?.[item.type]) return 'Type'
       return ''
+    },
+    isUnloaded(item: Json) {
+      return isUnloaded(item as RelationEntry)
     },
     itemMeta(item: Json) {
       if(item.meta) return item.meta
@@ -535,6 +546,9 @@ export default defineComponent({
         <div v-else-if="error" class="inspector-status error" data-testid="graph-error">{{ error }}</div>
 
         <div v-else class="relation-stack">
+          <div v-if="graph?.truncated" class="inspector-status" data-testid="graph-truncated">
+            Some records around this one weren't loaded; those listed as not loaded open with their own.
+          </div>
           <div v-for="group in relationGroups" :key="group.label" class="relation-group">
             <button class="group-toggle" :aria-expanded="String(isExpanded(group.label))" @click="toggleGroup(group.label)">
               <gl-icon class="group-chevron" :name="isExpanded(group.label) ? 'chevron-down' : 'chevron-right'" :size="16" />
@@ -556,6 +570,7 @@ export default defineComponent({
                 <div class="node-meta">
                   <span v-if="itemMeta(item)" class="node-type">{{ itemMeta(item) }}</span>
                   <span v-if="item.missing" class="node-state missing">Missing</span>
+                  <span v-else-if="isUnloaded(item)" class="node-state unloaded" title="Not in the part of the cloudmap loaded for this card: open it to load it">Not loaded</span>
                 </div>
               </component>
             </div>
@@ -880,6 +895,10 @@ export default defineComponent({
 
 .node-state.missing {
   color: var(--gl-text-color-warning);
+}
+
+.node-state.unloaded {
+  color: var(--gl-text-color-subtle);
 }
 
 .inspector-status {

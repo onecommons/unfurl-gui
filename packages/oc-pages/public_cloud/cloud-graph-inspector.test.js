@@ -392,3 +392,51 @@ test('maximizes the pane over the chart, and restores it', async () => {
         layout.remove()
     }
 })
+
+// as the rust server answers a bounded walk: the root, a record one hop out,
+// and that record's own reference, past the depth, not looked up
+const EDGE_ROOT = 'git://example.com/root'
+const EDGE = 'git://example.com/edge'
+const BEYOND = 'git://example.com/beyond'
+function boundedGraph(root, truncated = false) {
+    const node = (url, rels) => ({kind: 'Artifact', url, rels})
+    if(root == EDGE) {
+        return {
+            roots: [{url: EDGE, kind: 'Artifact'}],
+            sections: {Artifacts: {[EDGE]: node(EDGE, {source: [{url: BEYOND, kind: 'Artifact'}]}), [BEYOND]: node(BEYOND, {})}},
+        }
+    }
+    return {
+        roots: [{url: EDGE_ROOT, kind: 'Artifact'}],
+        truncated,
+        sections: {Artifacts: {
+            [EDGE_ROOT]: node(EDGE_ROOT, {source: [{url: EDGE, kind: 'Artifact'}, ...(truncated ? [{url: BEYOND}] : [])]}),
+            [EDGE]: node(EDGE, {source: [{url: BEYOND}]}),
+        }},
+    }
+}
+
+test('a record at the edge of the walk is walked again from itself', async () => {
+    const fetchGraph = jest.fn(url => Promise.resolve(boundedGraph(url)))
+    const wrapper = await mountAt(graphHash(EDGE_ROOT, 'Artifact'), fetchers({fetchGraph}))
+
+    wrapper.vm.selectUrl(EDGE, 'Artifact')
+    await navigated()
+
+    expect(fetchGraph).toHaveBeenLastCalledWith(EDGE)
+    expect(wrapper.find('.node-state.unloaded').exists()).toBe(false)
+})
+
+test("a cut walk says so, and a reference it didn't look up loads when opened", async () => {
+    const fetchGraph = jest.fn(url => Promise.resolve(boundedGraph(url, true)))
+    const wrapper = await mountAt(graphHash(EDGE_ROOT, 'Artifact'), fetchers({fetchGraph}))
+
+    expect(wrapper.find('[data-testid="graph-truncated"]').exists()).toBe(true)
+    const unloaded = wrapper.findAll('.node-row').find(row => row.text().includes(BEYOND))
+    expect(unloaded.find('.node-state.unloaded').text()).toEqual('Not loaded')
+
+    await unloaded.trigger('click')
+    await navigated()
+
+    expect(fetchGraph).toHaveBeenLastCalledWith(BEYOND)
+})

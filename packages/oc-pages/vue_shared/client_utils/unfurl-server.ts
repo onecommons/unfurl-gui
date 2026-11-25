@@ -427,14 +427,23 @@ const CLOUDMAP_SELECT = '/instantiates,/dependencies,/metadata/title,/metadata/d
 // must match SELECT in testing-shared/cloudmap-services-fixture.py
 const CLOUDMAP_SERVICES_SELECT = '/type,/status,/metadata/title,/metadata/description,/instantiated_by,/instantiated,/source,/instantiates'
 
-export async function getCloudmap(query: string[]): Promise<unknown> {
+/**
+ * A GET of one of the cloudmap's endpoints (/cloudmap, /cloudmap/facets,
+ * /cloudmap/graph) on the cloudmap the page reads: cloudmapSource's project,
+ * branch and file, with the user's credentials.
+ */
+export async function getFromCloudmap(endpoint: string, query: string[]): Promise<unknown> {
     const source = cloudmapSource()
     // a server without a cloudmap: an empty answer, cached like any other
     if(!source) return {}
     const {projectPath = '', branch, cloudmapPath} = source
     const auth = await unfurlServerAuth({projectPath, defaultSendCredentials: 'public-aware'})
     if(cloudmapPath) query = [...query, `cloudmap_path=${encodeURIComponent(cloudmapPath)}`]
-    const response = await unfurlServerGet({projectPath, endpoint: '/cloudmap', branch, setCurrentBranch: false, query, ...auth})
+    return await unfurlServerGet({projectPath, endpoint, branch, setCurrentBranch: false, query, ...auth})
+}
+
+export async function getCloudmap(query: string[]): Promise<unknown> {
+    const response = await getFromCloudmap('/cloudmap', query) as ExportResponse | undefined
     if(response?.followed_truncated) {
         console.warn('/cloudmap stopped following at its cap; some records may be missing', query)
     }
@@ -442,13 +451,8 @@ export async function getCloudmap(query: string[]): Promise<unknown> {
 }
 
 /** /cloudmap/facets on the current cloudmap: getCloudmap's source, grouped and counted. */
-export async function getCloudmapFacets(query: string[]): Promise<unknown> {
-    const source = cloudmapSource()
-    if(!source) return {}
-    const {projectPath = '', branch, cloudmapPath} = source
-    const auth = await unfurlServerAuth({projectPath, defaultSendCredentials: 'public-aware'})
-    if(cloudmapPath) query = [...query, `cloudmap_path=${encodeURIComponent(cloudmapPath)}`]
-    return await unfurlServerGet({projectPath, endpoint: '/cloudmap/facets', branch, setCurrentBranch: false, query, ...auth})
+export function getCloudmapFacets(query: string[]): Promise<unknown> {
+    return getFromCloudmap('/cloudmap/facets', query)
 }
 
 let cloudmapTypesPromise: Promise<Record<string, CloudmapResourceType>> | undefined

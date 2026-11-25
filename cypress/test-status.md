@@ -35,11 +35,11 @@ at all.
 | `00_visitor/dev_settings.cy.js`                             |  | CI | n/a | unknown |
 | `00_visitor/fork_inputs.cy.js`                              |  | CI | n/a | unknown |
 | `00_visitor/form_fixture.cy.js`                             |  | CI | n/a | unknown |
-| `00_visitor/gallery.cy.js`                                  |  | CI | n/a | unknown |
-| `00_visitor/light_mode.cy.js`                               |  | CI | pass 2026-09-15 | unknown |
-| `00_visitor/mobile_layout.cy.js`                            |  | CI | pass 2026-11-21 | unknown |
-| `00_visitor/route_smoke.cy.js`                              |  | CI | pass 2026-09-15 | unknown |
-| `00_visitor/visit_cloudchart.cy.js`                         |  | CI | pass 2026-09-15 | unknown |
+| `00_visitor/gallery.cy.js`                                  |  | pass 2026-11-24 (nine times; latest with the inspector reading the page's cloudmap) | n/a | unknown |
+| `00_visitor/light_mode.cy.js`                               |  | pass 2026-11-24 (nine times; latest with the inspector reading the page's cloudmap) | pass 2026-09-15 | unknown |
+| `00_visitor/mobile_layout.cy.js`                            |  | pass 2026-11-24 (twice; latest with the maximizable pane) | pass 2026-11-21 | unknown |
+| `00_visitor/route_smoke.cy.js`                              |  | pass 2026-11-24 (seven times; 5 pass, 1 pending) | pass 2026-09-15 | unknown |
+| `00_visitor/visit_cloudchart.cy.js`                         |  | pass 2026-11-24 (nine times; latest with the inspector reading the page's cloudmap; before: the bounded graph walk, the maximizable pane, the cloudmap search, record card for types, the one-request facets loader, fixture cloudmap takes the /types fallback; before: type selection, colour-toggle redraw, themed inspector; earlier: tooltip components per hover, capped catalog) | pass 2026-09-15 | unknown |
 | `01_environments/a10.cy.js`                                 |  | n/a | failed 2026-09-15 | unknown |
 | `01_environments/aws.cy.js`                                 |  | n/a | pass 2026-09-17 | unknown |
 | `01_environments/aws_role_arn.cy.js`                        |  | n/a | pass 2026-09-15 | unknown |
@@ -86,8 +86,8 @@ at all.
 | `blueprints/gcp__nextcloud__volume.cy.js`                   | dryrun, deploy | unknown | pass 2026-11-22 | unknown |
 | `blueprints/gcp__openvscode-server__openvscode-server.cy.js`| dryrun, deploy | unknown | unknown | unknown |
 | `blueprints/k8s__container-webapp5__container-webapp.cy.js` | dryrun, deploy | skip | skip | unknown |
-| `blueprints/k8s__ghost__ghost.cy.js`                        | dryrun, deploy | unknown | unknown | unknown |
-| `blueprints/k8s__wordpress__wordpress.cy.js`                | dryrun, deploy | unknown | failed 2026-11-22: GUI part passes; dry-run deploy blocked in unfurl (Unfurl DNS zone needs the Ingress IP) | unknown |
+| `blueprints/k8s__ghost__ghost.cy.js`                        | dryrun, deploy | unknown | pass 2026-11-22 (dryrun, unfurl 49f78b87) | unknown |
+| `blueprints/k8s__wordpress__wordpress.cy.js`                | dryrun, deploy | unknown | pass 2026-11-22 (dryrun, unfurl 6ee21805) | unknown |
 | `deployments/blueprint-deployment-count.cy.js`              | dryrun | n/a | pass 2026-11-21 | unknown |
 | `deployments/clone-draft.cy.js`                             | dryrun, deploy | skip, failed 2026-11-19 | pass 2026-11-21 (dryrun) | unknown |
 | `deployments/cloudmap-connect.cy.js`                        | dryrun | CI | pass 2026-11-19 | unknown |
@@ -400,7 +400,22 @@ at all.
   (host-for-container_service -> host-for-container-service). The deploy job
   (unfurl 245d61a5, which now dry-runs the k8s host) is then blocked:
   unfurl_dns_zone's record needs the host's Ingress load-balancer IP, the host
-  requires the zone first, and a dry run never produces the IP.
+  requires the zone first, and a dry run never produces the IP. Fixed in unfurl
+  7b9ba9bd (reading `.instances` of an undeployed node is a live dependency,
+  so the host goes first) and 6ee21805 (Kompose gives each dry-run Ingress a
+  placeholder IP, 192.0.2.1): with that image the job runs 18 tasks, 0 blocked,
+  and the spec passes. (One earlier run on 5098c172 exited 1 with cypress
+  reporting 1 passing, 0 failing; not seen again.)
+
+- **gdk, 2026-11-22: `k8s__ghost__ghost`** passes as a dry run on unfurl
+  49f78b87 (pipeline 876: dockerhost, its Ingress/Deployment/Service/PVC,
+  then unfurl_dns_zone; 11 tasks, 0 blocked). gdk had no
+  `onecommons/blueprints/ghost`, and GitLab 19 will not create one: since 18.2
+  a new path is checked against the organization's user aliases, and the
+  built-in Ghost user holds `ghost`. It was created as `ghost-tmp` and its
+  path, project namespace and route set to `ghost` in the database; gitlab.com's
+  copy predates the check. Pushed from
+  `onecommons/repos/onecommons/blueprints/ghost` at 76e30bbe.
 
   **Before that, `k8s__wordpress__wordpress` could not pass on this instance** and the spec is
   not at fault: `onecommons/blueprints` has only `minecraft` seeded, and there

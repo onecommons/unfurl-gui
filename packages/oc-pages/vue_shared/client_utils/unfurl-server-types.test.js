@@ -296,6 +296,12 @@ describe('fetchCloudmapServices', () => {
         expect(urlsRequested()[0]).toMatch(/\/cloudmap\?auth_project=me%2Fdashboard&kind=services&.*&cloudmap_path=cloudmap\.yaml$/)
     })
 
+    it("sends /cloudmap's other endpoints to the same cloudmap", async () => {
+        window.gon.cloudmap = {auth_project: 'me/dashboard', branch: null, file_path: 'cloudmap.yaml'}
+        await server.getFromCloudmap('/cloudmap/graph', ['url=git%3A%2F%2Fx'])
+        expect(urlsRequested()[0]).toMatch(/\/cloudmap\/graph\?auth_project=me%2Fdashboard&url=git%3A%2F%2Fx&cloudmap_path=cloudmap\.yaml$/)
+    })
+
     it('answers nothing when /cloudmap fails, and asks again next time', async () => {
         failing = true
         expect(await server.fetchCloudmapServices(TYPE)).toBeUndefined()
