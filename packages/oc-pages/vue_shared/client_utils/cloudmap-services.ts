@@ -72,7 +72,15 @@ function repositoryPath(repoUrl: string) {
     return repoUrl.replace(/^[a-z+]+:\/\/[^/]*\//, '').replace(/\.git$/, '')
 }
 
-// a service's key is its deployment's url output, or the ensemble's uri without one
+/**
+ * Whether a service's key is somewhere to connect to: its deployment's url
+ * output. A cloudmap analyzed before unfurl stopped recording one without it
+ * keys the service by the ensemble's uri, the git url of its file.
+ */
+export function isServiceUrl(url: string) {
+    return /^https?:\/\//i.test(url) && !url.includes('#')
+}
+
 function displayUrl(url: string) {
     try {
         const {host, pathname} = new URL(url)
@@ -91,6 +99,7 @@ export function cloudmapConnections(
     const result: CloudmapInstance[] = []
 
     for(const [serviceUrl, service] of Object.entries(response?.result?.services || {})) {
+        if(!isServiceUrl(serviceUrl)) continue
         const [typeName] = typeRefNames(service.type as TypeRefs)
         const ensembleUrl = typedUrls(service.instantiated_by)[0]?.[1]
         const instantiation = ensembleUrl && instantiations[ensembleUrl]

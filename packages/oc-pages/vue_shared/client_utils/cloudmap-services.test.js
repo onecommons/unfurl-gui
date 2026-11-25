@@ -36,12 +36,13 @@ it("keeps the home project's services without its path", () => {
         .toEqual(['home-odoo__the_app', 'odoo-aws-1__the_app'])
 })
 
-it("labels a service with no url output by its key as it is", () => {
+// recorded by an unfurl that keyed a service with no url output by the ensemble's uri
+it("offers no service that isn't a url to connect to", () => {
     const response = JSON.parse(JSON.stringify(fixture.response))
     const services = response.result.services
-    services['ensemble-uri:odoo-aws-1'] = services['https://example.com/oodo']
+    services['https://example.com/dashboard.git#:environments/aws/odoo-aws-1/ensemble.yaml'] = services['https://example.com/oodo']
     delete services['https://example.com/oodo']
-    expect(cloudmapConnections(response, options).map(i => i.title)).toEqual(['Odoo (ensemble-uri:odoo-aws-1)'])
+    expect(cloudmapConnections(response, options)).toEqual([])
 })
 
 it('makes none from a missing response', () => {
