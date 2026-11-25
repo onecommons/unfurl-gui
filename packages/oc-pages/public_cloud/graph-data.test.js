@@ -1,6 +1,6 @@
 // The cloud graph inspector's reads (graph-data.ts): each goes to the page's
 // cloudmap through getFromCloudmap, which adds its project, branch and file
-import {fetchGraph, fetchSectionCounts, findKey, isUnloaded, looksLikeKey, searchable, searchRecords, SEARCH_SECTIONS} from './graph-data'
+import {fetchGraph, fetchSectionCounts, findKey, isUnloaded, looksLikeKey, searchable, searchRecords} from './graph-data'
 
 let mockAnswer
 const mockRequests = []
@@ -70,15 +70,14 @@ test('searches every section for text, a page at a time', async () => {
     expect(requested().params.get('page_token')).toEqual('before')
 })
 
-test('looks a key up in each section, a section without it answering 404', async () => {
+test('looks a key up in every section, in one request', async () => {
     const key = 'git://example.com/app.git'
-    mockAnswer = (_endpoint, params) => params.get('kind') == 'repositories' ?
-        Promise.resolve({result: {repositories: {[key]: {$key: key}}}}) :
-        Promise.reject(new Error(`key '${key}' not found`))
+    respond({result: {repositories: {[key]: {$key: key}}, artifacts: {}}})
 
     expect(await findKey(key)).toEqual([{section: 'repositories', key}])
-    expect(mockRequests.map(r => r.params.get('kind')).sort()).toEqual([...SEARCH_SECTIONS].sort())
-    expect(mockRequests.every(r => r.params.get('key') == key)).toBe(true)
+    expect(mockRequests).toHaveLength(1)
+    expect(requested().params.get('key')).toEqual(key)
+    expect(requested().params.has('kind')).toBe(false)
 })
 
 test('what the server can search for, and what reads as a key', () => {

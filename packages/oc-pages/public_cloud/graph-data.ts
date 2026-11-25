@@ -85,16 +85,13 @@ export async function searchRecords(text: string, pageToken?: string): Promise<S
 }
 
 /**
- * The records whose key is exactly `key`, in any section. text= doesn't search
- * keys, and key= is only honoured with a kind, so this asks each section.
+ * The records at `key`, in every section: key= without kind= looks in all of
+ * them (the rust server also through the key's aliases). text= finds them too,
+ * but a page at a time, so this puts the exact match first.
  */
 export async function findKey(key: string): Promise<SearchHit[]> {
-  const pages = await Promise.all(SEARCH_SECTIONS.map(kind =>
-    cloudmapGet('/cloudmap', {kind, key, select: SEARCH_SELECT})
-      // a section without the key answers 404
-      .catch((): Json => ({}))
-  ))
-  return pages.flatMap(page => hitsOf(page.result))
+  const body = await cloudmapGet('/cloudmap', {key, select: SEARCH_SELECT})
+  return hitsOf(body.result)
 }
 
 /** Whether `text` reads as a record's key -- a url or a qualified type name -- worth looking up exactly. */
