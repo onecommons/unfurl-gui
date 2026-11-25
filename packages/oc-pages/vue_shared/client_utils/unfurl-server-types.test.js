@@ -302,6 +302,39 @@ describe('fetchCloudmapServices', () => {
         expect(urlsRequested()[0]).toMatch(/\/cloudmap\/graph\?auth_project=me%2Fdashboard&url=git%3A%2F%2Fx&cloudmap_path=cloudmap\.yaml$/)
     })
 
+    describe('credentials', () => {
+        const cloudmapHeaders = () => axios.get.mock.calls
+            .filter(([url]) => url.includes('/cloudmap?'))
+            .map(([, config]) => config?.headers || {})
+        const tokenFetches = () => urlsRequested().filter(url => url.includes('unfurl_access_token'))
+        beforeEach(() => {
+            // Unfurl Cloud: the token and visibility come from gitlab
+            window.gon.unfurl_gui = false
+            axios.get.mockImplementation(async url => {
+                if(url.includes('unfurl_access_token')) return {data: {token: 't'}}
+                if(url.startsWith('/api/v4/projects/')) return {data: {visibility: 'private'}}
+                return {data: {result: {services: {}}}}
+            })
+        })
+
+        // /cloud: nothing names a project, so the server reads its public cloudmaps
+        it('sends none, and fetches no token, when no project is named', async () => {
+            window.gon.cloudmap = {auth_project: null, branch: null, file_path: null}
+            await server.getCloudmap(['kind=types'])
+
+            expect(urlsRequested().find(url => url.includes('/cloudmap?'))).not.toContain('auth_project')
+            expect(cloudmapHeaders()[0]).not.toHaveProperty('x-git-credentials')
+            expect(tokenFetches()).toEqual([])
+        })
+
+        it("sends them for a private project's cloudmap", async () => {
+            window.gon.cloudmap = {auth_project: 'me/dashboard', branch: null, file_path: null}
+            await server.getCloudmap(['kind=types'])
+
+            expect(cloudmapHeaders()[0]).toHaveProperty('x-git-credentials')
+        })
+    })
+
     it('answers nothing when /cloudmap fails, and asks again next time', async () => {
         failing = true
         expect(await server.fetchCloudmapServices(TYPE)).toBeUndefined()

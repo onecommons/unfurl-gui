@@ -192,7 +192,8 @@ async function unfurlServerAuth({projectPath, sendCredentials, defaultSendCreden
         !window.gon.unfurl_gui
     const fetchProjectInfoPromise = shouldFetchProjectInfo ? projectVisibility(projectPath) : null
     const [password, visibility] = await Promise.all([
-        fetchUserAccessToken(),
+        // only sent with credentials, so not worth a fetch without them
+        sendCredentials === false ? undefined : fetchUserAccessToken(),
         fetchProjectInfoPromise,
     ])
     await healthCheckErrorHelper(projectPath)
@@ -437,7 +438,13 @@ export async function getFromCloudmap(endpoint: string, query: string[]): Promis
     // a server without a cloudmap: an empty answer, cached like any other
     if(!source) return {}
     const {projectPath = '', branch, cloudmapPath} = source
-    const auth = await unfurlServerAuth({projectPath, defaultSendCredentials: 'public-aware'})
+    // credentials unlock a project's private records; with no project named
+    // the server reads its public cloudmaps, and they'd unlock nothing
+    const auth = await unfurlServerAuth({
+        projectPath,
+        sendCredentials: projectPath ? undefined : false,
+        defaultSendCredentials: 'public-aware',
+    })
     if(cloudmapPath) query = [...query, `cloudmap_path=${encodeURIComponent(cloudmapPath)}`]
     return await unfurlServerGet({projectPath, endpoint, branch, setCurrentBranch: false, query, ...auth})
 }
