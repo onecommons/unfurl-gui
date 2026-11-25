@@ -1,4 +1,6 @@
 import type {Store} from '@gitlab/vuex-vue3'
+import {USER_HOME_PROJECT} from './util'
+import {normpath} from './lib/normalize'
 
 declare global {
     interface Window {
@@ -124,6 +126,23 @@ export function cloudmapRepo() {
 
 interface CloudmapSource {projectPath?: string, branch?: string, cloudmapPath?: string}
 
+/**
+ * The user's dashboard: "<namespace>/<dashboard>", from gon.home_project (which
+ * only standalone sets), else the defaultNamespace option or the user's name
+ * and "dashboard". '' without a namespace (nobody logged in; standalone's
+ * single project), null where the page has no home project. The store's
+ * getHomeProjectPath passes the dashboard it has switched to.
+ */
+export function homeProjectPath(
+    namespace: string | null = window.gon?.home_project?.split('/')?.shift() || null,
+    dashboard: string | null = window.gon?.home_project?.split('/')?.slice(1)?.join('/') || null,
+): string | null {
+    if(window.gon?.home_project === null) return null
+    const owner = normpath(namespace || lookupKey( HIDDEN_OPTION_KEYS.defaultNamespace ) || window.gon?.current_username)
+    if(!owner) return ''
+    return normpath(`${owner}/${dashboard || USER_HOME_PROJECT}`) as string
+}
+
 // Where /cloudmap reads, anything absent left out of the request: the "Use another
 // cloudmap repo" setting, "<project>[#<branch>]", if set; else what the standalone
 // server puts in gon.cloudmap, null when it has no cloudmap; else, from GitLab, the
@@ -141,9 +160,12 @@ export function cloudmapSource(): CloudmapSource | null {
         const {auth_project, branch, file_path} = window.gon.cloudmap
         source = {projectPath: auth_project, branch, cloudmapPath: file_path}
     } else {
-        // the URL's dashboard, the deployment's, or else the user's own
-        const homeProjectPath = window.$store?.getters.getHomeProjectPath as string | null | undefined
-        source = {projectPath: homeProjectPath, branch: null, cloudmapPath: null}
+        // the URL's dashboard, the deployment's, or else the user's own; a page
+        // without the store (/cloud) works the user's own out the same way
+        const projectPath = window.$store ?
+            window.$store.getters.getHomeProjectPath as string | null | undefined :
+            homeProjectPath()
+        source = {projectPath, branch: null, cloudmapPath: null}
     }
     return Object.fromEntries(Object.entries(source).filter(([, value]) => value)) as CloudmapSource
 }

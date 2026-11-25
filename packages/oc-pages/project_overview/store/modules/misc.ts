@@ -1,12 +1,11 @@
 import _ from 'lodash'
 import type {ActionContext, Module} from '@gitlab/vuex-vue3'
 import type {NavigationGuard} from '@gitlab/vue-router-vue3'
-import { USER_HOME_PROJECT} from 'oc_vue_shared/util'
 import { fetchUser } from 'oc_vue_shared/client_utils/user'
 import {fetchProjectInfo} from 'oc_vue_shared/client_utils/projects'
 import {createFlash, hideLastFlash, FLASH_TYPES} from 'oc_vue_shared/client_utils/oc-flash'
 import {unfurlServerUrlOverride} from 'oc_vue_shared/storage-keys'
-import {lookupKey} from 'oc_vue_shared/storage-keys'
+import {homeProjectPath, lookupKey} from 'oc_vue_shared/storage-keys'
 import {normpath} from 'oc_vue_shared/lib/normalize'
 import {projectPathToHomeRoute} from 'oc_vue_shared/client_utils/dashboard'
 
@@ -96,15 +95,11 @@ const getters = {
         if(window.gon.home_project !== null) return normpath(state.namespace || lookupKey('defaultNamespace') || getters.getUsername)
         return null
     },
-    getHomeProjectPath(state: State, getters: MiscGetters)  {
-        if(window.gon.home_project !== null) {
-            // standalone serves a single local project and names no namespace;
-            // the endpoints read an empty path as that project. Qualifying it
-            // instead yields the bare USER_HOME_PROJECT, which does not exist.
-            if(!getters.getCurrentNamespace) return ''
-            return normpath(`${getters.getCurrentNamespace}/${state.dashboard || USER_HOME_PROJECT}`)
-        }
-        return null
+    // standalone serves a single local project and names no namespace; the
+    // endpoints read an empty path as that project. Qualifying it instead
+    // yields the bare USER_HOME_PROJECT, which does not exist.
+    getHomeProjectPath(state: State)  {
+        return homeProjectPath(state.namespace, state.dashboard)
     },
     getHomeProjectName(state: State) {
         if(window.gon.home_project !== null)

@@ -65,6 +65,23 @@ describe('setting and looking up keys', () => {
             expect(cloudmapSource()).toEqual({projectPath: 'shared/testbed'})
         })
 
+        // /cloud has no store: the user's own dashboard, worked out as the store does
+        it("is the user's own dashboard on a page without the store", () => {
+            const username = window.gon.current_username
+            try {
+                window.gon.current_username = 'me'
+                expect(cloudmapSource()).toEqual({projectPath: 'me/dashboard'})
+                window.gon.home_project = 'team/board'
+                expect(cloudmapSource()).toEqual({projectPath: 'team/board'})
+                delete window.gon.home_project
+                // nobody logged in: the public view
+                window.gon.current_username = undefined
+                expect(cloudmapSource()).toEqual({})
+            } finally {
+                window.gon.current_username = username
+            }
+        })
+
         it("is what the standalone server says, nulls left out", () => {
             window.$store = {getters: {getHomeProjectPath: 'me/dashboard'}}
             window.gon.cloudmap = {auth_project: null, branch: null, file_path: null}
