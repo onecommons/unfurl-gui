@@ -23,8 +23,7 @@ describe('Cloudmap', () => {
       'Volume',
       'Compute',
       'Key-Value Store',
-      // 'Application' renders no <text> in the chart. Unresolved whether the
-      // category is missing from the cloudmap or the layout drops the label.
+      'Application',
       'Mail'
     ].forEach(categoryTest)
 

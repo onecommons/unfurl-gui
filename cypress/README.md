@@ -347,13 +347,12 @@ instance, and it hides exactly this class of gap.
   no setting brings those back -- a spec depending on either needs rewriting,
   not configuring.
 
-- **The instance CI variable `UNFURL_CLOUDMAP_JSON`**, for
-  `00_visitor/visit_cloudchart.cy.js`. `PublicCloudController#cloudmap` reads
-  it and `oc/app/views/public_cloud/index.html.haml` renders
-  `#chart{ data: { cloudmap: cloudmap } }`, so an unset variable emits
-  `<div id="chart">` with no attribute and the chart never draws -- all seven
-  of that spec's cases time out on `#chart svg` or a category label. Confirmed
-  on gdk.test 2026-09-15 by reading the served HTML.
+- **The instance CI variable `UNFURL_CLOUDMAP_JSON`** is no longer read.
+  `/cloud` draws from the instance's cloudmap (`/cloudmap/facets`), with no
+  `/types` fallback, and the project overview's "Open Cloud Deployments" reads
+  the cloudmap's public view. A cloudmap that records no deployable types
+  (analyzed before 2026-11) draws an empty chart. Until 2026-11 an unset
+  variable left the chart empty.
 
 - **The blueprint projects the specs deploy.** Only `onecommons/blueprints/
   minecraft` is seeded on gdk.test today, so `blueprints/aws__baserow__baserow`

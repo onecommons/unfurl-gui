@@ -35,11 +35,11 @@ at all.
 | `00_visitor/dev_settings.cy.js`                             |  | CI | n/a | unknown |
 | `00_visitor/fork_inputs.cy.js`                              |  | CI | n/a | unknown |
 | `00_visitor/form_fixture.cy.js`                             |  | CI | n/a | unknown |
-| `00_visitor/gallery.cy.js`                                  |  | pass 2026-11-24 (nine times; latest with the inspector reading the page's cloudmap) | n/a | unknown |
-| `00_visitor/light_mode.cy.js`                               |  | pass 2026-11-24 (nine times; latest with the inspector reading the page's cloudmap) | pass 2026-09-15 | unknown |
+| `00_visitor/gallery.cy.js`                                  |  | pass 2026-11-25 (latest with no /types fallback; earlier: nine times on 2026-11-24) | n/a | unknown |
+| `00_visitor/light_mode.cy.js`                               |  | pass 2026-11-25 (latest with no /types fallback; earlier: nine times on 2026-11-24) | pass 2026-09-15 | unknown |
 | `00_visitor/mobile_layout.cy.js`                            |  | pass 2026-11-24 (twice; latest with the maximizable pane) | pass 2026-11-21 | unknown |
-| `00_visitor/route_smoke.cy.js`                              |  | pass 2026-11-24 (seven times; 5 pass, 1 pending) | pass 2026-09-15 | unknown |
-| `00_visitor/visit_cloudchart.cy.js`                         |  | pass 2026-11-24 (nine times; latest with the inspector reading the page's cloudmap; before: the bounded graph walk, the maximizable pane, the cloudmap search, record card for types, the one-request facets loader, fixture cloudmap takes the /types fallback; before: type selection, colour-toggle redraw, themed inspector; earlier: tooltip components per hover, capped catalog) | pass 2026-09-15 | unknown |
+| `00_visitor/route_smoke.cy.js`                              |  | pass 2026-11-25 (5 pass, 1 pending) | pass 2026-09-15 | unknown |
+| `00_visitor/visit_cloudchart.cy.js`                         |  | pass 2026-11-25 (twice: from the fixture cloudmap with no /types fallback, 8 cases with Application) | pass 2026-09-15 | unknown |
 | `01_environments/a10.cy.js`                                 |  | n/a | failed 2026-09-15 | unknown |
 | `01_environments/aws.cy.js`                                 |  | n/a | pass 2026-09-17 | unknown |
 | `01_environments/aws_role_arn.cy.js`                        |  | n/a | pass 2026-09-15 | unknown |
