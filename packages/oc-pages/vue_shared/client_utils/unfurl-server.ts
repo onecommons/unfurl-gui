@@ -364,8 +364,10 @@ export async function unfurlServerExport({format, branch, projectPath, includeDe
 }
 
 const unfurlTypesResponsesCache: Record<string, Promise<ExportResponse | undefined> | undefined> = {}
-// cloudmap: false leaves the cloudmap's types out of fetchTypeRepositories
-type TypesParams = {implementation_requirements?: string | string[], cloudmap?: boolean}
+// cloudmap: false leaves the cloudmap's types out of fetchTypeRepositories;
+// connections, the environment's connection types by their full names, keeps
+// only the cloudmap types whose implementation requirements those meet
+type TypesParams = {implementation_requirements?: string | string[], cloudmap?: boolean, connections?: string[]}
 
 export async function unfurlServerGetTypes({file, branch, projectPath, sendCredentials}: ExportParams, _params: TypesParams = {}) {
     // TODO remove when unfurl server types supports params
@@ -419,10 +421,10 @@ export async function unfurlServerGetTypes({file, branch, projectPath, sendCrede
     return await result
 }
 
-const CLOUDMAP_BLUEPRINT_TYPE = 'cloudmap.artifacts.tosca.ServiceTemplate'
-// what cloudmapTypes reads, across the artifact, type and repository records;
-// must match SELECT in testing-shared/cloudmap-types-oracle.py
-const CLOUDMAP_SELECT = '/instantiates,/dependencies,/metadata/title,/metadata/description,/metadata/thumbnail_url,/name,/extends,/protocols,/unfurl.tosca.metadata/implementations'
+// what cloudmapTypes reads, across the type, its source artifact and that artifact's repository
+const CLOUDMAP_SELECT = '/extends,/source,/metadata/title,/metadata/description,/metadata/thumbnail_url,/dependencies,/protocols,/unfurl.tosca.metadata/implementations'
+// mirrors IMPLEMENTATION_REQUIREMENTS_LABEL in unfurl
+const PROVIDERS_PATH = '/dependencies/implementation_requirements'
 
 // what cloudmapConnections reads, across the service, instantiation and ensemble artifact;
 // must match SELECT in testing-shared/cloudmap-services-fixture.py
@@ -464,28 +466,39 @@ export function getCloudmapFacets(query: string[]): Promise<unknown> {
     return getFromCloudmap('/cloudmap/facets', query)
 }
 
-let cloudmapTypesPromise: Promise<Record<string, CloudmapResourceType>> | undefined
+const cloudmapTypesPromises: Record<string, Promise<Record<string, CloudmapResourceType>>> = {}
 
-// Once per page; a failure is retried by the next call, and leaves the types fetch without them.
-function fetchCloudmapTypes() {
-    if(!cloudmapTypesPromise) {
-        cloudmapTypesPromise = (async () => {
-            try {
-                return cloudmapTypes(await getCloudmap([
-                    'kind=artifacts',
-                    `type=${encodeURIComponent(CLOUDMAP_BLUEPRINT_TYPE)}`,
-                    'follow=1000',
-                    'rels=instantiates,repository',
-                    `select=${encodeURIComponent(CLOUDMAP_SELECT)}`,
-                ]) as CloudmapResponse | undefined)
-            } catch(e) {
-                console.warn('Could not fetch the cloudmap types', e)
-                cloudmapTypesPromise = undefined
-                return {}
+/**
+ * The published blueprints' root types, the types that record a `source`,
+ * with that artifact and its repository; with `connections`, only those
+ * needing no provider or one of these connection types, or a supertype of
+ * one, provides. Once a page for each set of connections; a failure is retried
+ * by the next call, and leaves the types fetch without them.
+ */
+function fetchCloudmapTypes(connections?: string[]) {
+    const key = connections ? JSON.stringify([...connections].sort()) : ''
+    return cloudmapTypesPromises[key] ||= (async () => {
+        try {
+            const query = [
+                'kind=types',
+                `exists=${encodeURIComponent('/source')}`,
+                'follow=1000',
+                `rels=${encodeURIComponent('source,source/repository')}`,
+                `select=${encodeURIComponent(CLOUDMAP_SELECT)}`,
+            ]
+            if(connections) {
+                // always the array form: a server without the operator 400s
+                // on it, rather than reading it as a path that never exists
+                const any = `!${PROVIDERS_PATH},${PROVIDERS_PATH}:>${JSON.stringify(connections)}`
+                query.push(`any=${encodeURIComponent(any)}`)
             }
-        })()
-    }
-    return cloudmapTypesPromise
+            return cloudmapTypes(await getCloudmap(query) as CloudmapResponse | undefined)
+        } catch(e) {
+            console.warn('Could not fetch the cloudmap types', e)
+            delete cloudmapTypesPromises[key]
+            return {}
+        }
+    })()
 }
 
 const cloudmapServicesPromises: Record<string, Promise<CloudmapServicesResponse | undefined> | undefined> = {}
@@ -581,7 +594,7 @@ export async function fetchTypeRepositories(repositories: Repository[], params?:
 
     const [typesDictionaries, cloudmapResourceTypes] = await Promise.all([
         Promise.all(exportParams.map(p => unfurlServerGetTypes(p, params))) as Promise<ExportResponse[]>,
-        exportParams.length && params?.cloudmap !== false ? fetchCloudmapTypes() : {},
+        exportParams.length && params?.cloudmap !== false ? fetchCloudmapTypes(params?.connections) : {},
     ])
 
     let nestedTemplatesByPrimary = {}

@@ -1,5 +1,6 @@
 // NOTE: hardcoded names
-const GENERIC_FALLBACK = 'unfurl.relationships.ConnectsTo.ComputeMachines'
+// what an environment with no connections is taken to provide
+export const GENERIC_FALLBACK = 'unfurl.relationships.ConnectsTo.ComputeMachines'
 
 export interface ResourceType {
     name: string

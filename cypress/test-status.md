@@ -32,14 +32,14 @@ at all.
 | Spec                                                        | type | standalone | gdk | staging |
 |-------------------------------------------------------------|------|------------|-----|---------|
 | `00_visitor/crawl_blueprints.cy.js`                         |  | unknown | unknown | unknown |
-| `00_visitor/dev_settings.cy.js`                             |  | CI | n/a | unknown |
-| `00_visitor/fork_inputs.cy.js`                              |  | CI | n/a | unknown |
-| `00_visitor/form_fixture.cy.js`                             |  | CI | n/a | unknown |
-| `00_visitor/gallery.cy.js`                                  |  | pass 2026-11-25 (latest with no /types fallback; earlier: nine times on 2026-11-24) | n/a | unknown |
-| `00_visitor/light_mode.cy.js`                               |  | pass 2026-11-25 (latest with no /types fallback; earlier: nine times on 2026-11-24) | pass 2026-09-15 | unknown |
-| `00_visitor/mobile_layout.cy.js`                            |  | pass 2026-11-24 (twice; latest with the maximizable pane) | pass 2026-11-21 | unknown |
-| `00_visitor/route_smoke.cy.js`                              |  | pass 2026-11-25 (5 pass, 1 pending) | pass 2026-09-15 | unknown |
-| `00_visitor/visit_cloudchart.cy.js`                         |  | pass 2026-11-25 (twice: from the fixture cloudmap with no /types fallback, 8 cases with Application) | pass 2026-09-15 | unknown |
+| `00_visitor/dev_settings.cy.js`                             |  | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | n/a | unknown |
+| `00_visitor/fork_inputs.cy.js`                              |  | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | n/a | unknown |
+| `00_visitor/form_fixture.cy.js`                             |  | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | n/a | unknown |
+| `00_visitor/gallery.cy.js`                                  |  | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | n/a | unknown |
+| `00_visitor/light_mode.cy.js`                               |  | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | pass 2026-09-15 | unknown |
+| `00_visitor/mobile_layout.cy.js`                            |  | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | pass 2026-11-21 | unknown |
+| `00_visitor/route_smoke.cy.js`                              |  | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | pass 2026-09-15 | unknown |
+| `00_visitor/visit_cloudchart.cy.js`                         |  | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | pass 2026-09-15 | unknown |
 | `01_environments/a10.cy.js`                                 |  | n/a | failed 2026-09-15 | unknown |
 | `01_environments/aws.cy.js`                                 |  | n/a | pass 2026-09-17 | unknown |
 | `01_environments/aws_role_arn.cy.js`                        |  | n/a | pass 2026-09-15 | unknown |
@@ -50,12 +50,12 @@ at all.
 | `01_environments/generic.cy.js`                             |  | n/a | pass 2026-09-16 | unknown |
 | `01_environments/github_token.cy.js`                        |  | n/a | failed 2026-09-15 | unknown |
 | `01_environments/repeated_save.cy.js`                       |  | n/a | pass 2026-09-16 | unknown |
-| `blueprints/aws__baserow__baserow.cy.js`                    | dryrun, deploy | CI | n/a | unknown |
+| `blueprints/aws__baserow__baserow.cy.js`                    | dryrun, deploy | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | n/a | unknown |
 | `blueprints/aws__container-webapp__container-webapp.cy.js`  | dryrun, deploy | skip | skip | unknown |
 | `blueprints/aws__container-webapp__dockerhub.cy.js`         | dryrun, deploy | skip | skip | unknown |
 | `blueprints/aws__mediawiki__mariadb.cy.js`                  | dryrun, deploy | unknown | unknown | unknown |
-| `blueprints/aws__minecraft__minecraft.cy.js`                | dryrun, deploy | CI | pass 2026-09-15 | unknown |
-| `blueprints/aws__nestedcloud__nestedcloud.cy.js`            | dryrun, deploy | CI | unknown | unknown |
+| `blueprints/aws__minecraft__minecraft.cy.js`                | dryrun, deploy | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | pass 2026-09-15 | unknown |
+| `blueprints/aws__nestedcloud__nestedcloud.cy.js`            | dryrun, deploy | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | unknown | unknown |
 | `blueprints/aws__nextcloud__floatingip.cy.js`               | dryrun, deploy | pass 2026-11-20 | pass 2026-11-22 | unknown |
 | `blueprints/aws__nextcloud__memorydb.cy.js`                 | dryrun, deploy | pass 2026-11-20 | unknown | unknown |
 | `blueprints/aws__nextcloud__postgres.cy.js`                 | dryrun, deploy | pass 2026-11-20 | unknown | unknown |
@@ -90,7 +90,7 @@ at all.
 | `blueprints/k8s__wordpress__wordpress.cy.js`                | dryrun, deploy | unknown | pass 2026-11-22 (dryrun, unfurl 6ee21805) | unknown |
 | `deployments/blueprint-deployment-count.cy.js`              | dryrun | n/a | pass 2026-11-21 | unknown |
 | `deployments/clone-draft.cy.js`                             | dryrun, deploy | skip, failed 2026-11-19 | pass 2026-11-21 (dryrun) | unknown |
-| `deployments/cloudmap-connect.cy.js`                        | dryrun | CI | pass 2026-11-19 | unknown |
+| `deployments/cloudmap-connect.cy.js`                        | dryrun | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | pass 2026-11-19 | unknown |
 | `deployments/drafts.cy.js`                                  | dryrun, deploy | pass 2026-11-21 | skip | unknown |
 | `deployments/index-table-actions.cy.js`                     | dryrun | n/a | pass 2026-09-16 | unknown |
 | `deployments/k8s-secondary-provider.cy.js`                  | dryrun, deploy | unknown | pass 2026-11-22 (dryrun, unfurl 245d61a5: k8s host now dry-run) | unknown |
@@ -101,7 +101,7 @@ at all.
 | `deployments/shared-redis.cy.js`                            | dryrun, deploy | n/a | pass 2026-11-22 | unknown |
 | `deployments/shared-volume-aws.cy.js`                       | dryrun, deploy | n/a | pass 2026-11-22 (dryrun) | unknown |
 | `deployments/shared-volume-gcp.cy.js`                       | dryrun, deploy | n/a | pass 2026-11-20 | unknown |
-| `deployments/smorgasbord.cy.js`                             |  | CI | pass 2026-11-19 | unknown |
+| `deployments/smorgasbord.cy.js`                             |  | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | pass 2026-11-19 | unknown |
 | `yarn test:ufsv-patch`                                      | dryrun | unknown | n/a | n/a |
 
 ## Provenance of the dated cells

@@ -4,7 +4,6 @@
 
 jest.mock('~/lib/utils/axios_utils', () => ({__esModule: true, default: {get: jest.fn(), post: jest.fn()}}))
 jest.mock('./crossorigin-xhr', () => ({XhrIFrame: jest.fn()}))
-import cloudmapFixture from './cloudmap-types.fixture.json'
 
 // The module caches /types responses, the cloudmap combination and the health
 // check in module scope, so each test loads its own copy.
@@ -110,22 +109,52 @@ describe('fetchTypeRepositories', () => {
         }})
     })
 
-    it('merges in the cloudmap types from one /cloudmap request a page, not from /types', async () => {
+    // a published blueprint's root type, its source artifact and repository
+    const BLUEPRINT = 'Blog@gitlab.example/org/blog'
+    const SOURCE = 'git://gitlab.example/org/blog.git#:ensemble-template.yaml'
+    const blueprintTypes = {
+        result: {types: {[BLUEPRINT]: {extends: [BLUEPRINT], source: SOURCE, metadata: {title: 'Blog'}}}},
+        followed: {artifacts: {[SOURCE]: {}}, repositories: {'git://gitlab.example/org/blog.git': {protocols: ['https']}}},
+    }
+    const cloudmapParams = () => new URLSearchParams(cloudmapRequested()[0].split('?')[1])
+
+    it("merges in the published blueprints' root types, from one /cloudmap request a page", async () => {
         window.$store = {getters: {getHomeProjectPath: 'tester/dashboard'}}
-        cloudmapResponse = cloudmapFixture.response
+        cloudmapResponse = blueprintTypes
         const {types} = await server.fetchTypeRepositories(repositories)
         await server.fetchTypeRepositories(repositories.slice(0, 1), {implementation_requirements: 'x'})
 
         expect(typesRequested().filter(url => url.includes('cloudmap'))).toEqual([])
         expect(cloudmapRequested()).toEqual([expect.stringContaining('auth_project=tester%2Fdashboard')])
-        expect(cloudmapRequested()[0]).toContain(
-            'kind=artifacts&type=cloudmap.artifacts.tosca.ServiceTemplate&follow=1000&rels=instantiates,repository&select=')
-        expect(types).toMatchObject(cloudmapFixture.expected)
+        const params = cloudmapParams()
+        expect(params.get('kind')).toBe('types')
+        expect(params.get('exists')).toBe('/source')
+        expect(params.get('rels')).toBe('source,source/repository')
+        // no environment: every blueprint, as before
+        expect(params.has('any')).toBe(false)
+        expect(types[BLUEPRINT]).toMatchObject({
+            title: 'Blog', directives: ['substitute'],
+            _sourceinfo: {url: 'https://gitlab.example/org/blog.git', file: 'ensemble-template.yaml', incomplete: true},
+        })
         expect(types.Shared.from).toBe('base')
     })
 
+    it("keeps only the blueprints an environment's connections can implement, a request for each", async () => {
+        const AWS = 'unfurl.relationships.ConnectsTo.AWSAccount'
+        cloudmapResponse = blueprintTypes
+        await server.fetchTypeRepositories(repositories.slice(0, 1), {connections: [AWS]})
+        await server.fetchTypeRepositories(repositories.slice(0, 1), {connections: [AWS]})
+        await server.fetchTypeRepositories(repositories.slice(0, 1))
+
+        expect(cloudmapRequested()).toHaveLength(2)
+        expect(cloudmapParams().get('any')).toBe(
+            `!/dependencies/implementation_requirements,/dependencies/implementation_requirements:>${JSON.stringify([AWS])}`)
+        // the connections go to the cloudmap, not to /types
+        expect(typesRequested().some(url => url.includes('connections'))).toBe(false)
+    })
+
     it('warns when /cloudmap stopped following at its cap', async () => {
-        cloudmapResponse = cloudmapFixture.truncatedResponse
+        cloudmapResponse = {...blueprintTypes, followed_truncated: true}
         await server.fetchTypeRepositories(repositories.slice(0, 1))
         expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('stopped following at its cap'), expect.anything())
     })

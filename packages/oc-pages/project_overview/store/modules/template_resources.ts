@@ -8,7 +8,7 @@ import {constraintTypeFromRequirement} from 'oc_vue_shared/lib/resource-template
 import { importsAreEqual } from  'oc_vue_shared/client_utils/unfurl-server'
 import type {Repository} from 'oc_vue_shared/client_utils/unfurl-server'
 import {applyInputsSchema, customMerge} from 'oc_vue_shared/lib/node-filter'
-import {isConfigurable} from 'oc_vue_shared/client_utils/resource_types'
+import {GENERIC_FALLBACK, isConfigurable} from 'oc_vue_shared/client_utils/resource_types'
 
 // The unfurl export JSON; typed loosely until the payload types exist.
 type Json = Record<string, any>
@@ -347,7 +347,9 @@ const actions = {
 
             const typeRequiresUserInteraction = (
                 req.visibility == 'hidden' ||
-                Object.keys(type.inputsSchema.properties).length > 0
+                // a cloudmap placeholder: its inputs are unknown until it's picked
+                type._sourceinfo?.incomplete ||
+                Object.keys(type.inputsSchema?.properties || {}).length > 0
             )
 
             if(!typeRequiresUserInteraction) {
@@ -687,6 +689,13 @@ const actions = {
             environmentName
         )?.name
 
+
+        if(params && environmentName && !params.connections) {
+            // the cloudmap's blueprint types this environment can implement:
+            // the exported connection types are full names, as the type records'
+            const connections = rootGetters.providerTypesForEnvironment(environmentName) as string[]
+            params = {...params, connections: connections.length ? connections : [GENERIC_FALLBACK]}
+        }
 
         if(params) {
             // for now we are assuming that these two fetches are redundant

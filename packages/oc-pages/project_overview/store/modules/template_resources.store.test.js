@@ -475,10 +475,20 @@ describe('fetching types for params', () => {
 
         await store.dispatch('fetchTypesForParams', {params: {implementation_requirements: ['P']}})
 
-        expect(fetchTypeRepositories.mock.calls.map(([, params]) => params)).toEqual([
-            {implementation_requirements: ['P']},
-            {implementation_requirements: ['P']},
-        ])
+        // an environment with no connections: the generic fallback
+        const params = {implementation_requirements: ['P'], connections: ['unfurl.relationships.ConnectsTo.ComputeMachines']}
+        expect(fetchTypeRepositories.mock.calls.map(([, params]) => params)).toEqual([params, params])
+    })
+
+    it("asks the cloudmap only for blueprints the environment's connections can implement", async () => {
+        const AWS = 'unfurl.relationships.ConnectsTo.AWSAccount'
+        const environment = {name: 'prod', connections: {primary_provider: {name: 'primary_provider', type: AWS}}, instances: {}}
+        const store = await loadedStore({environment})
+        fetchTypeRepositories.mockClear()
+
+        await store.dispatch('fetchTypesForParams', {params: {}})
+
+        expect(fetchTypeRepositories.mock.calls.map(([, params]) => params.connections)).toEqual([[AWS], [AWS]])
     })
 })
 
@@ -517,6 +527,14 @@ describe('auto-created dependencies', () => {
         const store = await loadedStore({root: withQueue()})
         expect(store.state.templates.resourceTemplates['queue-for-the_app']).toMatchObject({visibility: 'hidden', type: 'Rabbit', dependentName: 'the_app'})
         expect(store.getters.getDependencies('the_app')[2].match).toBe('queue-for-the_app')
+    })
+
+    // its inputs are unknown until it's picked and fetched from its repository
+    it("leaves it to the user when the one type is a cloudmap placeholder", async () => {
+        const root = withQueue()
+        root.ResourceType.Rabbit = {...root.ResourceType.Rabbit, inputsSchema: {}, directives: ['substitute'], _sourceinfo: {url: 'https://x/rabbit.git', file: 'ensemble-template.yaml', incomplete: true}}
+        const store = await loadedStore({root})
+        expect(store.state.templates.resourceTemplates).not.toHaveProperty('queue-for-the_app')
     })
 
     it('leaves it to the user when the type has inputs', async () => {
