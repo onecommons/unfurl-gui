@@ -130,3 +130,24 @@ export async function listSection(section: string, pageToken?: string): Promise<
   })
   return {hits: hitsOf(body.result), nextPageToken: body.next_page_token}
 }
+
+/** A page of the records an advanced search's parameters (cloudmap-query.ts) select. */
+export async function queryRecords(params: [string, string][], pageToken?: string): Promise<SearchPage> {
+  const query = [
+    ...params.map(([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(value)}`),
+    `select=${encodeURIComponent(SEARCH_SELECT)}`,
+    `limit=${SEARCH_PAGE_SIZE}`,
+    ...(pageToken ? [`page_token=${encodeURIComponent(pageToken)}`] : []),
+  ]
+  const body = ((await getFromCloudmap('/cloudmap', query)) || {}) as Json
+  return {hits: hitsOf(body.result), nextPageToken: body.next_page_token}
+}
+
+export interface TypeSuggestion {name: string, title: string}
+
+/** Types whose name or title holds `text`, for the type box's suggestions. */
+export async function suggestTypes(text: string, limit = 10): Promise<TypeSuggestion[]> {
+  if(!searchable(text)) return []
+  const body = await cloudmapGet('/cloudmap', {kind: 'types', text, select: '$key,/metadata/title', limit: String(limit)})
+  return hitsOf(body.result).map(hit => ({name: hit.key, title: hit.title || ''}))
+}

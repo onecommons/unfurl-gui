@@ -23,6 +23,13 @@ jest.mock('@gitlab/ui', () => ({
             return h('span', {class: 'gl-icon', 'data-name': this.name})
         }
     },
+    // the advanced search's path and type boxes: an input that emits what's typed
+    GlFormCombobox: {
+        props: ['value', 'tokenList', 'labelText', 'labelSrOnly', 'matchValueToAttr', 'placeholder'],
+        render(h) {
+            return h('input', {class: 'combobox', domProps: {value: this.value}, on: {input: e => this.$emit('input', e.target.value)}})
+        }
+    },
 }))
 // cloudmap-catalog's own client; the inspector is handed fetchers instead
 jest.mock('oc_vue_shared/client_utils/unfurl-server', () => ({}))
@@ -78,6 +85,9 @@ function fetchers(overrides = {}) {
             nextPageToken: undefined,
         })),
         findKey: jest.fn(() => Promise.resolve([])),
+        queryRecords: jest.fn((params, token) => Promise.resolve(token ?
+            {hits: [{section: 'types', key: 'B@x', title: 'B'}]} :
+            {hits: [{section: 'types', key: 'A@x', title: 'A'}], nextPageToken: 'A@x'})),
         fetchRecord: jest.fn(() => Promise.resolve(undefined)),
         listSection: jest.fn((section, token) => Promise.resolve(token ?
             {hits: [{section, key: 'git://x#:c'}]} :
@@ -595,6 +605,135 @@ test("shows a record's description under its key, and a type's records last", as
     expect(wrapper.findAll('[data-testid="graph-field"] .field-name').map(f => f.text())).toEqual(['name'])
     expect(groupLabels(wrapper).slice(-2)).toEqual(['other fields (1)', 'records of this type (2)'])
 })
+
+
+const REQS = '/dependencies/implementation_requirements'
+
+test('the advanced search builds a query, shows its request and command, and runs it', async () => {
+    const props = fetchers()
+    const wrapper = await mountAt('', props)
+    const builder = wrapper.find('[data-testid="query-builder"]')
+    expect(builder.isVisible()).toBe(false)
+
+    await wrapper.find('[data-testid="graph-advanced"]').trigger('click')
+    expect(builder.isVisible()).toBe(true)
+    expect(wrapper.find('[data-testid="graph-advanced"]').attributes('aria-expanded')).toEqual('true')
+
+    await wrapper.find('[data-testid="query-preset"]').trigger('click')
+    await wrapper.find('[data-testid="graph-search-input"]').setValue('postgres')
+    const request = `/cloudmap?kind=types&filter=/unfurl.tosca.metadata/deployable=true&any=!${REQS},${REQS}:>["unfurl.relationships.ConnectsTo.AWSAccount"]&text=postgres`
+    expect(wrapper.find('[data-testid="query-request"]').text()).toEqual(request)
+    expect(wrapper.find('[data-testid="query-command"]').text()).toContain('unfurl search \\\n  --kind types')
+
+    await wrapper.find('form').trigger('submit')
+    await navigated()
+
+    expect(window.location.hash.startsWith('#query?kind=types&filter=')).toBe(true)
+    expect(props.searchRecords).not.toHaveBeenCalled()
+    expect(props.queryRecords).toHaveBeenCalledWith([
+        ['kind', 'types'],
+        ['filter', '/unfurl.tosca.metadata/deployable=true'],
+        ['any', `!${REQS},${REQS}:>["unfurl.relationships.ConnectsTo.AWSAccount"]`],
+        ['text', 'postgres'],
+    ], undefined)
+    expect(searchHits(wrapper)).toEqual(['A'])
+    expect(props.reportFoundTypes).toHaveBeenLastCalledWith(['A@x'])
+
+    await wrapper.find('[data-testid="graph-search-more"]').trigger('click')
+    await navigated()
+    expect(props.queryRecords).toHaveBeenLastCalledWith(expect.any(Array), 'A@x')
+    expect(searchHits(wrapper)).toEqual(['A', 'B'])
+})
+
+test('a condition row adds a filter; one that only checks a path adds exists=', async () => {
+    const props = fetchers()
+    const wrapper = await mountAt('', props)
+    await wrapper.find('[data-testid="graph-advanced"]').trigger('click')
+
+    await wrapper.find('[data-testid="query-kind"]').setValue('artifacts')
+    await wrapper.find('[data-testid="query-add-condition"]').trigger('click')
+    await wrapper.find('[data-testid="query-add-condition"]').trigger('click')
+    const [first, second] = wrapper.findAll('[data-testid="query-condition"]')
+    await first.find('.combobox').setValue('/metadata/title')
+    await first.find('input.qb-value').setValue('My app')
+    await second.find('.combobox').setValue('/dependencies')
+    await second.find('select').setValue('exists')
+    expect(second.find('input.qb-value').attributes('disabled')).toBeDefined()
+
+    expect(wrapper.find('[data-testid="query-request"]').text())
+        .toEqual('/cloudmap?kind=artifacts&filter=/metadata/title=My%20app&exists=/dependencies')
+})
+
+test("says what's missing rather than running an empty query", async () => {
+    const props = fetchers()
+    const wrapper = await mountAt('', props)
+    await wrapper.find('[data-testid="graph-advanced"]').trigger('click')
+    await wrapper.find('form').trigger('submit')
+    await navigated()
+
+    expect(wrapper.find('[data-testid="graph-search-hint"]').text()).toContain('Choose a kind')
+    expect(props.queryRecords).not.toHaveBeenCalled()
+})
+
+test("a link's query opens the builder showing it, and runs", async () => {
+    const props = fetchers()
+    const wrapper = await mountAt('#query?kind=services&type=WebApp@x&any=!/status,/status=ok&text=shop', props)
+
+    expect(wrapper.find('[data-testid="query-builder"]').isVisible()).toBe(true)
+    expect(wrapper.find('[data-testid="query-kind"]').element.value).toEqual('services')
+    expect(wrapper.findAll('[data-testid="query-term"]')).toHaveLength(2)
+    expect(wrapper.find('[data-testid="graph-search-input"]').element.value).toEqual('shop')
+    expect(wrapper.find('[data-testid="query-request"]').text()).toEqual('/cloudmap?kind=services&type=WebApp@x&any=!/status,/status=ok&text=shop')
+    expect(props.queryRecords).toHaveBeenCalledTimes(1)
+
+    // opening a result folds the builder away
+    await wrapper.findAll('[data-testid="graph-search-hit"]')[0].trigger('click')
+    await navigated()
+    expect(wrapper.find('[data-testid="query-builder"]').isVisible()).toBe(false)
+})
+
+test("a query the builder can't show still runs, and says so", async () => {
+    const props = fetchers()
+    const wrapper = await mountAt('#query?kind=types&follow=1', props)
+
+    expect(wrapper.find('[data-testid="query-builder-note"]').text()).toContain('follow=')
+    expect(props.queryRecords).toHaveBeenCalledWith([['kind', 'types'], ['follow', '1']], undefined)
+})
+
+test("shows the server's message when it refuses a query", async () => {
+    const props = fetchers({queryRecords: () => Promise.reject(new Error("filter '/a<:x': unexpected 'x'"))})
+    const wrapper = await mountAt('#query?filter=/a<:x', props)
+
+    expect(wrapper.find('[data-testid="graph-search-error"]').text()).toEqual("filter '/a<:x': unexpected 'x'")
+})
+
+test("the note about a query the builder couldn't show goes once it shows the search", async () => {
+    const props = fetchers()
+    const wrapper = await mountAt('#query?kind=types&follow=1', props)
+    expect(wrapper.find('[data-testid="query-builder-note"]').exists()).toBe(true)
+    // the builder doesn't keep a query unrelated to the link's
+    expect(wrapper.find('[data-testid="query-kind"]').element.value).toEqual('')
+
+    await wrapper.find('[data-testid="query-kind"]').setValue('types')
+    await wrapper.find('form').trigger('submit')
+    await navigated()
+
+    expect(window.location.hash).toEqual('#query?kind=types')
+    expect(wrapper.find('[data-testid="query-builder-note"]').exists()).toBe(false)
+})
+
+test('asks for the value a row compares with, rather than matching only empty strings', async () => {
+    const props = fetchers()
+    const wrapper = await mountAt('', props)
+    await wrapper.find('[data-testid="graph-advanced"]').trigger('click')
+    await wrapper.findAll('[data-testid="query-preset"]')[1].trigger('click')
+    await wrapper.find('form').trigger('submit')
+    await navigated()
+
+    expect(wrapper.find('[data-testid="graph-search-hint"]').text()).toEqual('Enter a value for /source, or remove its row')
+    expect(props.queryRecords).not.toHaveBeenCalled()
+})
+
 
 const SERVICE = 'https://discourse.example.com'
 const ENSEMBLE = 'git://example.com/dashboard.git#:environments/aws/discourse/ensemble.yaml'

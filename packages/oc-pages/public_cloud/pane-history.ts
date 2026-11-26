@@ -1,3 +1,4 @@
+import {paramsString, parseParamsString} from './cloudmap-query'
 // /cloud's lower pane is addressed by the url's hash, so the browser's Back and
 // the pane's agree. Each history entry records how many pane steps precede it:
 // the pane's own Back shows only when there is one of its steps to go back to.
@@ -65,4 +66,16 @@ export function sectionLocation(hash = window.location.hash): string {
 
 export function sectionHash(section: string) {
   return `#section=${encodeURIComponent(section)}`
+}
+
+/**
+ * The advanced search the hash holds, #query?<its /cloudmap parameters>, as
+ * paramsString spells them (the browser escapes more of a hash than it does).
+ */
+export function queryLocation(hash = window.location.hash): string {
+  return hash.startsWith('#query?') ? paramsString(parseParamsString(hash.slice('#query?'.length))) : ''
+}
+
+export function queryHash(params: string) {
+  return `#query?${params}`
 }

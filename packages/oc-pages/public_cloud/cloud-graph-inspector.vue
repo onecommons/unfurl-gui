@@ -2,11 +2,14 @@
 import {defineComponent} from 'vue'
 import type {PropType} from 'vue'
 import { GlBadge, GlCard, GlIcon } from '@gitlab/ui'
-import {fetchGraph, fetchRecord, fetchSectionCounts, findKey, isUnloaded, listSection, looksLikeKey, searchable, searchRecords, SEARCH_SECTIONS} from './graph-data'
+import {fetchGraph, fetchRecord, fetchSectionCounts, findKey, isUnloaded, listSection, looksLikeKey, queryRecords, searchable, searchRecords, SEARCH_SECTIONS} from './graph-data'
 import type {Graph, GraphNode, RelationEntry, SearchHit} from './graph-data'
 import {fetchTypeRecord, fetchTypeRecords} from './cloudmap-catalog'
 import type {TypeRecord} from './cloudmap-catalog'
-import {graphHash, graphLocation, paneDepth, searchHash, searchLocation, sectionHash, sectionLocation} from './pane-history'
+import {graphHash, graphLocation, paneDepth, queryHash, queryLocation, searchHash, searchLocation, sectionHash, sectionLocation} from './pane-history'
+import {emptyQuery, emptyValuePath, paramsString, parseParamsString, queryFromParams, queryParams} from './cloudmap-query'
+import type {QueryState} from './cloudmap-query'
+import CloudQueryBuilder from './cloud-query-builder.vue'
 import {isPaneMaximized, togglePaneMaximized} from './pane-size'
 
 type Json = Record<string, any>
@@ -162,8 +165,9 @@ function recordTypes(type: unknown): RecordType[] {
   }))
 }
 
-function emptySearch(text = '') {
-  return {text, hits: [] as SearchHit[], nextPageToken: undefined as string | undefined, loaded: false, loading: false, error: ''}
+// `query`: text is an advanced search's /cloudmap parameters, not text to search for
+function emptySearch(text = '', query = false) {
+  return {text, query, hits: [] as SearchHit[], nextPageToken: undefined as string | undefined, loaded: false, loading: false, error: ''}
 }
 
 function emptyTypeRecords() {
@@ -173,6 +177,7 @@ function emptyTypeRecords() {
 export default defineComponent({
   name: 'CloudGraphInspector',
   components: {
+    CloudQueryBuilder,
     GlBadge,
     GlCard,
     GlIcon,
@@ -209,6 +214,10 @@ export default defineComponent({
     findKey: {
       type: Function as PropType<typeof findKey>,
       default: findKey,
+    },
+    queryRecords: {
+      type: Function as PropType<typeof queryRecords>,
+      default: queryRecords,
     },
     // told the types a search found, for the chart to mark; [] when it ends
     reportFoundTypes: {
@@ -249,6 +258,12 @@ export default defineComponent({
       // the selected record itself: the graph has its relationships, not its fields
       record: null as Json | null,
       recordError: '',
+      // the advanced search: whether its builder shows, the query a link or
+      // Home sets it to, and what it holds now
+      advancedOpen: false,
+      builderQuery: emptyQuery(),
+      advancedQuery: emptyQuery(),
+      builderNote: '',
     }
   },
   computed: {
@@ -353,6 +368,13 @@ export default defineComponent({
       this.depth = paneDepth()
       // a new view starts at its top, not where the last one was scrolled to
       this.scrollToTop()
+      const query = queryLocation()
+      if(query) {
+        this.runQuery(query)
+        return
+      }
+      // a result opened, Back or Home: the builder folds away, keeping its query
+      this.advancedOpen = false
       const text = searchLocation()
       if(text) {
         this.runSearch(text)
@@ -377,6 +399,10 @@ export default defineComponent({
     submitSearch() {
       const text = this.searchInput.trim()
       this.searchHint = ''
+      if(this.advancedOpen) {
+        this.submitQuery(text)
+        return
+      }
       if(!text) return
       if(!searchable(text) && !looksLikeKey(text)) {
         this.searchHint = 'Search for at least 3 letters or digits in a row'
@@ -384,6 +410,69 @@ export default defineComponent({
       }
       if(text == this.search.text && this.searching) return
       window.location.hash = searchHash(text)
+    },
+    submitQuery(text: string) {
+      if(text && !searchable(text)) {
+        this.searchHint = 'Search for at least 3 letters or digits in a row, or leave the box empty'
+        return
+      }
+      const emptyPath = emptyValuePath(this.advancedQuery)
+      if(emptyPath) {
+        this.searchHint = `Enter a value for ${emptyPath}, or remove its row`
+        return
+      }
+      const params = queryParams({...this.advancedQuery, text})
+      if(!params.length) {
+        this.searchHint = 'Choose a kind or a type, add a condition, or enter some text'
+        return
+      }
+      const query = paramsString(params)
+      if(query == this.search.text && this.search.query && this.searching) return
+      window.location.hash = queryHash(query)
+    },
+    toggleAdvanced() {
+      this.advancedOpen = !this.advancedOpen
+      this.searchHint = ''
+    },
+    onQueryChange(query: QueryState) {
+      this.advancedQuery = query
+    },
+    // the builder shows the query the hash holds, unless it already does
+    showQuery(query: string) {
+      const params = parseParamsString(query)
+      this.advancedOpen = true
+      if(paramsString(queryParams({...this.advancedQuery, text: this.searchInput.trim()})) == query) {
+        this.builderNote = ''
+        return
+      }
+      const text = params.find(([name]) => name == 'text')?.[1] || ''
+      this.searchInput = text
+      try {
+        const state = queryFromParams(params)
+        this.builderQuery = {...state, text: ''}
+        this.advancedQuery = this.builderQuery
+        this.builderNote = ''
+      } catch(e) {
+        // an empty builder, so its Search can't run a query unrelated to this one
+        this.builderQuery = emptyQuery()
+        this.advancedQuery = this.builderQuery
+        this.builderNote = `The builder can't show this search's query (${errorMessage(e)}); it ran as given.`
+      }
+    },
+    async runQuery(query: string) {
+      this.showQuery(query)
+      this.searching = true
+      this.selectedUrl = ''
+      this.selectedKind = ''
+      if(this.search.query && query == this.search.text && !this.search.error && (this.search.loaded || this.search.loading)) {
+        this.reportFoundTypes(this.typeHits())
+        return
+      }
+      this.request++
+      this.loading = false
+      this.error = ''
+      this.search = emptySearch(query, true)
+      await this.loadMoreSearch()
     },
     endSearch() {
       this.searching = false
@@ -394,7 +483,7 @@ export default defineComponent({
       this.searchInput = text
       this.selectedUrl = ''
       this.selectedKind = ''
-      if(text == this.search.text && !this.search.error && (this.search.loaded || this.search.loading)) {
+      if(!this.search.query && text == this.search.text && !this.search.error && (this.search.loaded || this.search.loading)) {
         this.reportFoundTypes(this.typeHits())
         return
       }
@@ -458,18 +547,23 @@ export default defineComponent({
       return section.charAt(0).toUpperCase() + section.slice(1)
     },
     async loadMoreSearch() {
-      const {text, nextPageToken} = this.search
-      if(!nextPageToken || this.search.loading) return
-      this.search.loading = true
+      const state = this.search
+      // an advanced search's first page comes here too; a text search's is runSearch's
+      if(state.loading || (state.loaded && !state.nextPageToken) || (!state.loaded && !state.query)) return
+      state.loading = true
+      state.error = ''
       try {
-        const page = await this.searchRecords(text, nextPageToken)
-        if(text != this.search.text) return
+        const page = state.query ?
+          await this.queryRecords(parseParamsString(state.text), state.nextPageToken) :
+          await this.searchRecords(state.text, state.nextPageToken)
+        if(state !== this.search) return
         this.addHits(page.hits)
-        this.search.nextPageToken = page.nextPageToken
+        state.nextPageToken = page.nextPageToken
+        state.loaded = true
       } catch(e) {
-        this.search.error = errorMessage(e)
+        if(state === this.search) state.error = errorMessage(e)
       } finally {
-        this.search.loading = false
+        state.loading = false
       }
     },
     addHits(hits: SearchHit[]) {
@@ -709,6 +803,15 @@ export default defineComponent({
             placeholder="Search the cloudmap by text or URL"
             data-testid="graph-search-input"
           >
+          <button
+            class="focus-back"
+            :class="{'advanced-open': advancedOpen}"
+            type="button"
+            :aria-expanded="String(advancedOpen)"
+            aria-controls="cloud-query-builder"
+            data-testid="graph-advanced"
+            @click="toggleAdvanced"
+          >Advanced</button>
           <button class="focus-back" type="submit" data-testid="graph-search-submit">Search</button>
         </form>
         <div class="head-actions">
@@ -732,12 +835,21 @@ export default defineComponent({
       </div>
     </template>
 
+    <cloud-query-builder
+      v-show="advancedOpen"
+      id="cloud-query-builder"
+      :query="builderQuery"
+      :text="searchInput.trim()"
+      :note="builderNote"
+      @change="onQueryChange"
+    />
+
     <div class="inspector-body">
       <div v-if="searchHint" class="inspector-status" data-testid="graph-search-hint">{{ searchHint }}</div>
 
       <div v-if="isSearch" class="relation-stack" data-testid="graph-search-results">
         <div v-if="search.error" class="inspector-status error" data-testid="graph-search-error">{{ search.error }}</div>
-        <div v-else-if="search.loaded && !search.hits.length" class="inspector-status" data-testid="graph-search-empty">Nothing in the cloudmap matches “{{ search.text }}”</div>
+        <div v-else-if="search.loaded && !search.hits.length" class="inspector-status" data-testid="graph-search-empty">{{ search.query ? 'Nothing in the cloudmap matches this search' : `Nothing in the cloudmap matches “${search.text}”` }}</div>
         <div v-for="group in searchGroups" :key="group.section" class="relation-group">
           <button class="group-toggle" @mousedown.prevent :aria-expanded="String(isExpanded(`search:${group.section}`))" @click="toggleGroup(`search:${group.section}`)">
             <gl-icon class="group-chevron" :name="isExpanded(`search:${group.section}`) ? 'chevron-down' : 'chevron-right'" :size="16" />
@@ -1259,6 +1371,11 @@ export default defineComponent({
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
+}
+
+.advanced-open {
+  border-color: #247b7d;
+  background: var(--gl-background-color-strong);
 }
 
 .search-input {

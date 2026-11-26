@@ -1,6 +1,6 @@
 // The cloud graph inspector's reads (graph-data.ts): each goes to the page's
 // cloudmap through getFromCloudmap, which adds its project, branch and file
-import {fetchGraph, fetchRecord, fetchSectionCounts, findKey, isUnloaded, looksLikeKey, searchable, searchRecords} from './graph-data'
+import {fetchGraph, fetchRecord, fetchSectionCounts, findKey, isUnloaded, looksLikeKey, queryRecords, searchable, searchRecords, suggestTypes} from './graph-data'
 
 let mockAnswer
 const mockRequests = []
@@ -104,4 +104,39 @@ test("reads a record itself from its kind's section", async () => {
     expect(requested().params.get('kind')).toBe('artifacts')
     expect(requested().params.get('key')).toBe('git://x#:a')
     expect(await fetchRecord('Unknown', 'k')).toBeUndefined()
+})
+
+test("an advanced search sends its parameters as given, repeated ones too, a page at a time", async () => {
+    respond({result: {types: {'A@x': {metadata: {title: 'A'}}}}, next_page_token: 'A@x'})
+
+    const page = await queryRecords([['kind', 'types'], ['filter', '/a=b&c'], ['filter', '!/d']], 'tok en')
+
+    const {params} = requested()
+    expect(params.getAll('filter')).toEqual(['/a=b&c', '!/d'])
+    expect(params.get('kind')).toEqual('types')
+    expect(params.get('page_token')).toEqual('tok en')
+    expect(params.get('limit')).toEqual('50')
+    expect(page).toEqual({hits: [{section: 'types', key: 'A@x', title: 'A'}], nextPageToken: 'A@x'})
+})
+
+test("the type box's suggestions: types by text, with their titles", async () => {
+    respond({result: {types: {'PostgresDB@x': {metadata: {title: 'PostgresDB'}}, 'Pg@x': {}}}})
+
+    expect(await suggestTypes('postgres')).toEqual([{name: 'PostgresDB@x', title: 'PostgresDB'}, {name: 'Pg@x', title: ''}])
+    const {params} = requested()
+    expect(params.get('kind')).toEqual('types')
+    expect(params.get('text')).toEqual('postgres')
+    expect(params.get('limit')).toEqual('10')
+
+    // too short for the server's text search: nothing asked
+    expect(await suggestTypes('po')).toEqual([])
+    expect(mockRequests).toHaveLength(1)
+})
+
+test('an advanced search encodes parameter names as well as values', async () => {
+    respond({result: {}})
+    await queryRecords([['a&kind', 'x y']])
+    const {params} = requested()
+    expect(params.get('a&kind')).toEqual('x y')
+    expect(params.get('kind')).toBeNull()
 })
