@@ -501,12 +501,13 @@ test('shows every field of the record, its type as the badge and its relationshi
     const fields = wrapper.findAll('[data-testid="graph-field"]').map(row => [row.find('.field-name').text(), row.find('.field-value, .field-block').text()])
     // its title is above its key, not one of its other fields
     expect(wrapper.find('[data-testid="graph-title"]').text()).toBe('Our app')
-    expect(fields.map(([name]) => name)).toEqual(['status', 'metadata.topics', 'metadata.discovery'])
-    expect(fields[1][1]).toBe('web, blog')
+    // the type's constraints too: the box above shows only its version and status
+    expect(fields.map(([name]) => name)).toEqual(['type.App@example.com/app.status', 'status', 'metadata.topics', 'metadata.discovery'])
+    expect(fields[2][1]).toBe('web, blog')
     // deeper than two levels: shown as JSON
     expect(wrapper.findAll('.field-block')).toHaveLength(1)
     // its relationship is a group, not a field; the other fields come last
-    expect(groupLabels(wrapper)).toEqual(['instantiated_by (1)', 'other fields (3)'])
+    expect(groupLabels(wrapper)).toEqual(['instantiated_by (1)', 'other fields (4)'])
 })
 
 test('lists each of a record\'s types', async () => {
@@ -593,4 +594,51 @@ test("shows a record's description under its key, and a type's records last", as
     expect(wrapper.find('[data-testid="graph-description"]').text()).toBe('An app.')
     expect(wrapper.findAll('[data-testid="graph-field"] .field-name').map(f => f.text())).toEqual(['name'])
     expect(groupLabels(wrapper).slice(-2)).toEqual(['other fields (1)', 'records of this type (2)'])
+})
+
+const SERVICE = 'https://discourse.example.com'
+const ENSEMBLE = 'git://example.com/dashboard.git#:environments/aws/discourse/ensemble.yaml'
+const SERVICE_GRAPH = {
+    roots: [{url: SERVICE, kind: 'Service'}],
+    sections: {
+        Services: {[SERVICE]: {kind: 'Service', url: SERVICE, rels: {instantiated_by: [
+            {kind: 'Artifact', url: ENSEMBLE, type_refs: [{type: 'cloudmap.artifacts.unfurl.Ensemble'}]},
+            {kind: 'Instantiation', url: ENSEMBLE, type_refs: [{type: 'cloudmap.artifacts.unfurl.Ensemble'}]},
+        ]}}},
+    },
+}
+
+test("a url that's several records' is listed once, as the kind the relationship names", async () => {
+    const props = fetchers({fetchGraph: jest.fn(() => Promise.resolve(SERVICE_GRAPH))})
+    const wrapper = await mountAt(graphHash(SERVICE, 'Service'), props)
+
+    expect(groupLabels(wrapper)).toContain('instantiated_by (1)')
+    await wrapper.findAll('.node-row.clickable').filter(row => row.text().includes(ENSEMBLE))[0].trigger('click')
+    await navigated()
+    expect(window.location.hash).toEqual(graphHash(ENSEMBLE, 'Instantiation'))
+})
+
+test("a type's constraints are listed with the other fields", async () => {
+    const record = {
+        instantiated_by: {[ENSEMBLE]: null},
+        type: {'DiscourseApp@x': {status: 'present'}},
+    }
+    const props = fetchers({
+        fetchGraph: jest.fn(() => Promise.resolve(SERVICE_GRAPH)),
+        fetchRecord: jest.fn(() => Promise.resolve(record)),
+    })
+    const wrapper = await mountAt(graphHash(SERVICE, 'Service'), props)
+
+    const fields = wrapper.findAll('[data-testid="graph-field"]').map(field => [field.find('.field-name').text(), field.find('.field-value').text()])
+    expect(fields).toEqual([['type.DiscourseApp@x.status', 'present']])
+})
+
+test("a type named without constraints isn't repeated in the fields", async () => {
+    const props = fetchers({
+        fetchGraph: jest.fn(() => Promise.resolve(SERVICE_GRAPH)),
+        fetchRecord: jest.fn(() => Promise.resolve({type: {'DiscourseApp@x': null}, status: 'ok'})),
+    })
+    const wrapper = await mountAt(graphHash(SERVICE, 'Service'), props)
+
+    expect(wrapper.findAll('[data-testid="graph-field"] .field-name').map(name => name.text())).toEqual(['status'])
 })

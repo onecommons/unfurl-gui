@@ -47,6 +47,36 @@ function errorMessage(e: unknown) {
   return e instanceof Error ? e.message : String(e)
 }
 
+// the kind a relationship names (unfurl's cloudmap-schema.json), for a url
+// that's the key of several records -- an ensemble's is an artifact's and an
+// instantiation's, and /cloudmap/graph lists both
+const RELATION_TARGET_KIND: Record<string, string> = {
+  instantiated_by: 'Instantiation',
+  source: 'Artifact',
+  repository: 'Repository',
+}
+
+// one entry per url: the one of the kind the relationship names, else the first
+function collapseSameUrl(label: string, entries: RelationEntry[]): RelationEntry[] {
+  const kept = new Map<string, number>()
+  const result: RelationEntry[] = []
+  for(const entry of entries) {
+    const url = typeof entry == 'object' ? entry.url : undefined
+    if(!url) {
+      result.push(entry)
+      continue
+    }
+    const index = kept.get(url)
+    if(index === undefined) {
+      kept.set(url, result.length)
+      result.push(entry)
+    } else if((entry as Json).kind == RELATION_TARGET_KIND[label] && (result[index] as Json).kind != RELATION_TARGET_KIND[label]) {
+      result[index] = entry
+    }
+  }
+  return result
+}
+
 function relationEntriesToItems(entries: RelationEntry[] | undefined): Json[] {
   return (entries || []).map((entry, index) => {
     const normalized = typeof entry === 'string' ? { type: entry } : entry
@@ -94,6 +124,22 @@ function recordFields(record: Json, exclude: Set<string>): RecordField[] {
   }
   for(const [key, value] of Object.entries(record)) {
     if(!exclude.has(key)) walk(key, value, 1)
+  }
+  return fields
+}
+
+// a type is the box above the fields; its constraints (status: present...)
+// are listed among them, as type.<name>.<constraint>
+function typeConstraintFields(type: unknown): RecordField[] {
+  if(!type || typeof type != 'object') return []
+  const fields: RecordField[] = []
+  for(const [name, constraint] of Object.entries(type as Json)) {
+    if(name == 'metadata' || !constraint || typeof constraint != 'object') continue
+    for(const [key, value] of Object.entries(constraint as Json)) {
+      if(value === null || value === undefined || value === '') continue
+      const block = typeof value == 'object'
+      fields.push({name: `type.${name}.${key}`, value: block ? JSON.stringify(value, null, 2) : String(value), block})
+    }
   }
   return fields
 }
@@ -275,7 +321,7 @@ export default defineComponent({
       if(this.typeKind) exclude.add('kind')
       // the title is shown above the key
       // the title and description are shown with the key
-      return recordFields(this.record, exclude).filter(field =>
+      return [...typeConstraintFields(this.record.type), ...recordFields(this.record, exclude)].filter(field =>
         !(field.name == 'metadata.title' && this.recordTitle) &&
         !(field.name == 'metadata.description' && this.recordDescription))
     },
@@ -578,7 +624,7 @@ export default defineComponent({
       const rels = node?.rels || {}
       return Object.entries(rels).map(([label, entries]) => ({
         label,
-        entries: relationEntriesToItems(entries as RelationEntry[]),
+        entries: relationEntriesToItems(collapseSameUrl(label, (entries || []) as RelationEntry[])),
       }))
     },
     // a record's type is on the references to it -- the walk's root entry or
