@@ -1,10 +1,11 @@
 // The cloud graph inspector's reads (graph-data.ts): each goes to the page's
 // cloudmap through getFromCloudmap, which adds its project, branch and file
-import {fetchGraph, fetchRecord, fetchSectionCounts, findKey, isUnloaded, looksLikeKey, queryRecords, searchable, searchRecords, suggestTypes} from './graph-data'
+import {fetchGraph, fetchRecord, fetchSectionCounts, findKey, isUnloaded, looksLikeKey, queryRecords, queryUrl, searchable, searchRecords, suggestTypes} from './graph-data'
 
 let mockAnswer
 const mockRequests = []
 jest.mock('oc_vue_shared/client_utils/unfurl-server', () => ({
+    cloudmapUrl: (endpoint, query) => `/base${endpoint}?${query.join('&')}`,
     getFromCloudmap: (endpoint, query) => {
         const params = new URLSearchParams(query.join('&'))
         mockRequests.push({endpoint, params})
@@ -119,18 +120,55 @@ test("an advanced search sends its parameters as given, repeated ones too, a pag
     expect(page).toEqual({hits: [{section: 'types', key: 'A@x', title: 'A'}], nextPageToken: 'A@x'})
 })
 
-test("the type box's suggestions: types by text, with their titles", async () => {
-    respond({result: {types: {'PostgresDB@x': {metadata: {title: 'PostgresDB'}}, 'Pg@x': {}}}})
+// the type box's two requests: a name prefix, and the text search's pages
+function respondToSuggestions({prefixed = {}, pages = [{}]}) {
+    mockAnswer = (endpoint, params) => {
+        if(params.get('filter')) return Promise.resolve({result: {types: prefixed}})
+        const index = Number(params.get('page_token') || 0)
+        return Promise.resolve({result: {types: pages[index]}, next_page_token: index + 1 < pages.length ? String(index + 1) : undefined})
+    }
+}
 
-    expect(await suggestTypes('postgres')).toEqual([{name: 'PostgresDB@x', title: 'PostgresDB'}, {name: 'Pg@x', title: ''}])
-    const {params} = requested()
-    expect(params.get('kind')).toEqual('types')
-    expect(params.get('text')).toEqual('postgres')
-    expect(params.get('limit')).toEqual('10')
+test("the type box's suggestions: names starting with the text, then types named or titled with it", async () => {
+    respondToSuggestions({
+        prefixed: {'cloudmap.artifacts.CloudMap': {metadata: {title: 'CloudMap'}}},
+        // the text search matches anywhere in a record, metadata.discovery's keys included
+        pages: [
+            {'AWSRedis@x': {metadata: {title: 'AWS Redis'}}, 'Map@x': {metadata: {title: 'Cloudmap viewer'}}},
+            {'Zed@x': {}, 'cloudmap.artifacts.CloudMap': {metadata: {title: 'CloudMap'}}, 'cloudmap.artifacts.oci.Image': {}},
+        ],
+    })
 
-    // too short for the server's text search: nothing asked
+    const suggestions = await suggestTypes('cloudmap')
+
+    expect(suggestions).toEqual([
+        {name: 'cloudmap.artifacts.CloudMap', title: 'CloudMap'},
+        {name: 'Map@x', title: 'Cloudmap viewer'},
+        {name: 'cloudmap.artifacts.oci.Image', title: ''},
+    ])
+    const prefix = mockRequests.find(request => request.params.get('filter'))
+    expect(prefix.params.get('filter')).toEqual('/name^="cloudmap"')
+    // both pages of the text search, a hundred at a time
+    const texts = mockRequests.filter(request => request.params.get('text'))
+    expect(texts.map(request => request.params.get('page_token'))).toEqual([null, '1'])
+    expect(texts[0].params.get('limit')).toEqual('100')
+})
+
+test('stops reading pages once it has enough, and at three', async () => {
+    const page = Object.fromEntries([...Array(20).keys()].map(i => [`Postgres${i}@x`, {}]))
+    respondToSuggestions({pages: [page, page, page, page]})
+    expect(await suggestTypes('postgres')).toHaveLength(10)
+    expect(mockRequests.filter(request => request.params.get('text'))).toHaveLength(1)
+
+    mockRequests.length = 0
+    respondToSuggestions({pages: [{'A@x': {}}, {'B@x': {}}, {'C@x': {}}, {'Postgres@x': {}}]})
+    expect(await suggestTypes('postgres')).toEqual([])
+    expect(mockRequests.filter(request => request.params.get('text'))).toHaveLength(3)
+})
+
+test("too short for the server's text search: nothing asked", async () => {
     expect(await suggestTypes('po')).toEqual([])
-    expect(mockRequests).toHaveLength(1)
+    expect(mockRequests).toHaveLength(0)
 })
 
 test('an advanced search encodes parameter names as well as values', async () => {
@@ -139,4 +177,8 @@ test('an advanced search encodes parameter names as well as values', async () =>
     const {params} = requested()
     expect(params.get('a&kind')).toEqual('x y')
     expect(params.get('kind')).toBeNull()
+})
+
+test("the request link asks for the same parameters, encoded, from the page's cloudmap", () => {
+    expect(queryUrl([['kind', 'types'], ['filter', '/a=b&c']])).toEqual('/base/cloudmap?kind=types&filter=%2Fa%3Db%26c')
 })

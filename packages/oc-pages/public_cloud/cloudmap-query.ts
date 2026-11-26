@@ -2,6 +2,8 @@
 // and `unfurl search` command it stands for, and the way back from parameters
 // (a link's #query=) to the builder. The filter grammar is unfurl's
 // (unfurl/cloudmap/db.py _TermReader); this writes only what it reads back.
+import {CLOUDMAP_FIELDS} from './cloudmap-fields'
+import type {CloudmapField} from './cloudmap-fields'
 
 export type Op = '=' | '!=' | '^=' | 'exists' | 'missing' | '<:' | ':>' | '!<:' | '!:>'
 
@@ -51,15 +53,55 @@ export function takesValue(op: Op) {
   return op != 'exists' && op != 'missing'
 }
 
-// common paths in each section's records, for the path boxes' suggestions
-export const PATHS: Record<string, string[]> = {
-  types: ['/name', '/kind', '/extends', '/source', '/metadata/title', '/metadata/description', '/dependencies/implementation_requirements', '/unfurl.tosca.metadata/deployable'],
-  instantiations: ['/type', '/source', '/instantiated', '/inputs/implementation_requirements', '/status', '/metadata/title'],
-  artifacts: ['/type', '/metadata/title', '/metadata/description', '/dependencies', '/references', '/instantiates'],
-  services: ['/type', '/instantiated_by', '/status', '/metadata/title'],
-  repositories: ['/name', '/path', '/default_branch', '/metadata/topics', '/metadata/title'],
-  components: ['/type', '/metadata/title', '/metadata/description'],
-  '': ['/type', '/metadata/title', '/metadata/description', '/source'],
+// fields the schema leaves open but records commonly hold: a typedURLs map's
+// labels, and the metadata a package adds
+const EXTRA_FIELDS: Record<string, CloudmapField[]> = {
+  types: [
+    {path: '/dependencies/implementation_requirements', description: 'The connections a deployment of the type needs.', kind: 'typeRef'},
+    {path: '/unfurl.tosca.metadata/deployable', description: 'Set by the package: whether the type is deployable.', kind: 'scalar'},
+  ],
+  instantiations: [
+    {path: '/inputs/implementation_requirements', description: 'The connections the deployment was given.', kind: 'typeRef'},
+  ],
+}
+
+/** The path boxes' suggestions: the fields the cloudmap's schema defines for the kind's records, or for any kind. */
+export function fieldsFor(kind: string): CloudmapField[] {
+  const sections = kind ? [kind] : Object.keys(CLOUDMAP_FIELDS)
+  const byPath = new Map<string, CloudmapField>()
+  for(const section of sections) {
+    for(const field of [...(EXTRA_FIELDS[section] || []), ...(CLOUDMAP_FIELDS[section] || [])]) {
+      if(!byPath.has(field.path)) byPath.set(field.path, field)
+    }
+  }
+  return [...byPath.values()].sort((a, b) => a.path.localeCompare(b.path))
+}
+
+/**
+ * What the schema says `path` holds in the kind's records: its field, or for a
+ * label under a typedURLs map, a typeRef. undefined when it doesn't say.
+ */
+export function fieldAt(kind: string, path: string): CloudmapField | undefined {
+  const fields = fieldsFor(kind)
+  const exact = fields.find(field => field.path == path)
+  if(exact) return exact
+  const parent = path.slice(0, path.lastIndexOf('/'))
+  if(parent && fields.find(field => field.path == parent)?.kind == 'typedURLs') {
+    return {path, description: '', kind: 'typeRef'}
+  }
+  return undefined
+}
+
+const TYPE_KINDS = ['typeRef', 'typedURLs', 'typeNames']
+
+/** The comparisons a field takes: by type only where it holds type names; anything for a path the schema doesn't know. */
+export function opsFor(field: CloudmapField | undefined) {
+  return !field || TYPE_KINDS.includes(field.kind) ? OPS : OPS.filter(op => !isTypeOp(op.value))
+}
+
+/** Whether a further path can follow the field's: an object's members, a map's keys. */
+export function extensible(field: CloudmapField | undefined) {
+  return !!field && ['object', 'typeRef', 'typedURLs'].includes(field.kind)
 }
 
 export function emptyCondition(): Condition {
@@ -69,32 +111,6 @@ export function emptyCondition(): Condition {
 export function emptyQuery(text = ''): QueryState {
   return {kind: '', typeMode: 'sub', typeName: '', conditions: [], groups: [], text}
 }
-
-const AWS_ACCOUNT = 'unfurl.relationships.ConnectsTo.AWSAccount'
-const REQUIREMENTS = '/dependencies/implementation_requirements'
-
-export const PRESETS: {id: string, label: string, query: () => QueryState}[] = [
-  {
-    id: 'aws-types',
-    label: 'Types an AWS environment can deploy',
-    query: () => ({
-      ...emptyQuery(),
-      kind: 'types',
-      conditions: [{path: '/unfurl.tosca.metadata/deployable', op: '=', value: 'true'}],
-      groups: [[{path: REQUIREMENTS, op: 'missing', value: ''}, {path: REQUIREMENTS, op: ':>', value: AWS_ACCOUNT}]],
-    }),
-  },
-  {
-    id: 'deployments',
-    label: "A blueprint's deployments",
-    query: () => ({
-      ...emptyQuery(),
-      kind: 'instantiations',
-      typeName: 'cloudmap.artifacts.unfurl.Ensemble',
-      conditions: [{path: '/source', op: '=', value: ''}],
-    }),
-  },
-]
 
 function quote(text: string) {
   return JSON.stringify(text)

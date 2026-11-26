@@ -453,6 +453,25 @@ export async function getFromCloudmap(endpoint: string, query: string[], {public
     return await unfurlServerGet({projectPath, endpoint, branch, setCurrentBranch: false, query, ...auth})
 }
 
+/**
+ * The address getFromCloudmap reads, for a link a person can open: the same
+ * server, cloudmap and branch, without credentials (a browser tab sends its
+ * own session's, if any). null on a server without a cloudmap.
+ */
+export function cloudmapUrl(endpoint: string, query: string[]): string | null {
+    const source = cloudmapSource()
+    if(!source) return null
+    const {projectPath = '', branch, cloudmapPath} = source
+    const baseUrl = getOverride(projectPath) || DEFAULT_UNFURL_SERVER_URL
+    const params = [
+        ...(branch ? [`branch=${encodeURIComponent(branch)}`] : []),
+        ...(projectPath ? [`auth_project=${encodeURIComponent(projectPath)}`] : []),
+        ...query,
+        ...(cloudmapPath ? [`cloudmap_path=${encodeURIComponent(cloudmapPath)}`] : []),
+    ]
+    return `${baseUrl}${endpoint}?${params.join('&')}`.replace(/^\/+/, '/')
+}
+
 export async function getCloudmap(query: string[], options: {publicView?: boolean} = {}): Promise<unknown> {
     const response = await getFromCloudmap('/cloudmap', query, options) as ExportResponse | undefined
     if(response?.followed_truncated) {

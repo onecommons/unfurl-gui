@@ -39,7 +39,7 @@ at all.
 | `00_visitor/light_mode.cy.js`                               |  | pass 2026-11-25 (latest with the built-in cloudmap types in the fixture) | pass 2026-09-15 | unknown |
 | `00_visitor/mobile_layout.cy.js`                            |  | pass 2026-11-25 (latest with the built-in cloudmap types in the fixture) | pass 2026-11-21 | unknown |
 | `00_visitor/route_smoke.cy.js`                              |  | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | pass 2026-09-15 | unknown |
-| `00_visitor/visit_cloudchart.cy.js`                         |  | pass 2026-11-25 (latest with the advanced search tests, 10/10) | pass 2026-09-15 | unknown |
+| `00_visitor/visit_cloudchart.cy.js`                         |  | pass 2026-11-26 (latest 11/11 with Tab completion, field comparisons, recent searches; one run before failed on a stale recent-label assertion, fixed) | pass 2026-09-15 | unknown |
 | `01_environments/a10.cy.js`                                 |  | n/a | failed 2026-09-15 | unknown |
 | `01_environments/aws.cy.js`                                 |  | n/a | pass 2026-09-17 | unknown |
 | `01_environments/aws_role_arn.cy.js`                        |  | n/a | pass 2026-09-15 | unknown |

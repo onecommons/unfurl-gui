@@ -1,4 +1,4 @@
-import {getFromCloudmap} from 'oc_vue_shared/client_utils/unfurl-server'
+import {cloudmapUrl, getFromCloudmap} from 'oc_vue_shared/client_utils/unfurl-server'
 
 type Json = Record<string, any>
 
@@ -143,11 +143,51 @@ export async function queryRecords(params: [string, string][], pageToken?: strin
   return {hits: hitsOf(body.result), nextPageToken: body.next_page_token}
 }
 
-export interface TypeSuggestion {name: string, title: string}
+/** Where a person can open an advanced search's records themselves, all their fields included. */
+export function queryUrl(params: [string, string][]): string | null {
+  return cloudmapUrl('/cloudmap', params.map(([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(value)}`))
+}
 
-/** Types whose name or title holds `text`, for the type box's suggestions. */
+export interface TypeSuggestion {name: string, title: string}
+const SUGGEST_SELECT = '$key,/metadata/title'
+
+// the text search's pages read for suggestions, at most, and their size
+const SUGGEST_PAGES = 3
+const SUGGEST_PAGE_SIZE = 100
+
+/**
+ * Types whose name or title holds `text`, for the type box's suggestions:
+ * names starting with it first, then the rest.
+ *
+ * The server's text search also matches the rest of a record -- its
+ * metadata.discovery's keys name the analyzers, so "cloudmap" finds nearly
+ * every type -- so only name and title matches are kept, reading a few pages
+ * for them. A name prefix (filter=/name^=, case-sensitive) is asked for
+ * alongside: the text search lists by key, uppercase names first, and its
+ * pages can run out before it reaches e.g. cloudmap.*.
+ */
 export async function suggestTypes(text: string, limit = 10): Promise<TypeSuggestion[]> {
   if(!searchable(text)) return []
-  const body = await cloudmapGet('/cloudmap', {kind: 'types', text, select: '$key,/metadata/title', limit: String(limit)})
-  return hitsOf(body.result).map(hit => ({name: hit.key, title: hit.title || ''}))
+  const wanted = text.toLowerCase()
+  const toSuggestion = (hit: SearchHit) => ({name: hit.key, title: hit.title || ''})
+  const named = (type: TypeSuggestion) => type.name.toLowerCase().includes(wanted) || type.title.toLowerCase().includes(wanted)
+
+  const prefixed = cloudmapGet('/cloudmap', {kind: 'types', filter: `/name^=${JSON.stringify(text)}`, select: SUGGEST_SELECT, limit: String(limit)})
+    .then(body => hitsOf(body.result).map(toSuggestion))
+  const searched = (async () => {
+    const found: TypeSuggestion[] = []
+    let pageToken: string | undefined
+    for(let page = 0; page < SUGGEST_PAGES && found.length < limit; page++) {
+      const body = await cloudmapGet('/cloudmap', {kind: 'types', text, select: SUGGEST_SELECT, limit: String(SUGGEST_PAGE_SIZE), page_token: pageToken})
+      found.push(...hitsOf(body.result).map(toSuggestion).filter(named))
+      pageToken = body.next_page_token
+      if(!pageToken) break
+    }
+    return found
+  })()
+
+  const seen = new Set<string>()
+  return [...await prefixed, ...await searched]
+    .filter(type => !seen.has(type.name) && !!seen.add(type.name))
+    .slice(0, limit)
 }

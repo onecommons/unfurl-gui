@@ -1,7 +1,7 @@
 // The advanced search's query model: what the builder sends, the command it
 // shows, and reading a link's parameters back into the builder
 import {
-  commandText, emptyQuery, emptyValuePath, shellQuote, parseAny, parseParamsString, paramsString, PRESETS,
+  commandText, emptyQuery, emptyValuePath, extensible, fieldAt, fieldsFor, opsFor, shellQuote, parseAny, parseParamsString, paramsString,
   queryFromParams, queryParams, requestText, termText,
 } from './cloudmap-query'
 
@@ -80,12 +80,13 @@ test('any= splits at commas outside quotes and arrays', () => {
 })
 
 describe('a query survives the hash', () => {
-  test.each(PRESETS.map(preset => [preset.label, preset.query()]))('%s', (_label, state) => {
-    if(!state.conditions.every(c => c.value || c.op == 'missing' || c.op == 'exists')) {
-      state.conditions = state.conditions.map(c => ({...c, value: c.value || 'git://x#:y'}))
-    }
-    const params = queryParams(state)
-    expect(queryFromParams(parseParamsString(paramsString(params)))).toEqual(state)
+  test("the requirements check's", () => {
+    const state = query({
+      kind: 'types',
+      conditions: [{path: '/unfurl.tosca.metadata/deployable', op: '=', value: 'true'}],
+      groups: [[{path: REQS, op: 'missing', value: ''}, {path: REQS, op: ':>', value: AWS}]],
+    })
+    expect(queryFromParams(parseParamsString(paramsString(queryParams(state))))).toEqual(state)
   })
 
   test('with every comparison, a type, and odd values', () => {
@@ -187,4 +188,47 @@ test("the negated type comparisons survive the hash, in filter= and any=", () =>
     groups: [[{path: REQS, op: '!:>', value: AWS}, {path: REQS, op: 'missing', value: ''}]],
   })
   expect(queryFromParams(parseParamsString(paramsString(queryParams(state))))).toEqual(state)
+})
+
+
+describe("the path boxes' fields", () => {
+  test("a kind's: the schema's, and the common ones it leaves open", () => {
+    const paths = fieldsFor('types').map(field => field.path)
+    expect(paths).toEqual(expect.arrayContaining(['/name', '/extends', '/metadata/title', '/dependencies/implementation_requirements', '/unfurl.tosca.metadata/deployable']))
+    expect(paths).toEqual([...paths].sort())
+  })
+
+  test("any kind's: every section's, once each", () => {
+    const paths = fieldsFor('').map(field => field.path)
+    expect(paths).toEqual(expect.arrayContaining(['/access', '/default_branch', '/extends', '/inputs/implementation_requirements']))
+    expect(new Set(paths).size).toEqual(paths.length)
+  })
+})
+
+describe('what a path holds, and the comparisons it takes', () => {
+  const typeOps = ops => ops.map(op => op.value).filter(op => op.includes(':'))
+
+  test('a typeRef, a typedURLs map and its labels compare by type', () => {
+    expect(fieldAt('services', '/type').kind).toEqual('typeRef')
+    expect(fieldAt('types', '/dependencies').kind).toEqual('typedURLs')
+    expect(fieldAt('artifacts', '/dependencies/anything').kind).toEqual('typeRef')
+    for(const [kind, path] of [['services', '/type'], ['types', '/dependencies'], ['types', '/name'], ['artifacts', '/references/x']]) {
+      expect(typeOps(opsFor(fieldAt(kind, path)))).toEqual(['<:', ':>', '!<:', '!:>'])
+    }
+  })
+
+  test("other fields don't; a path the schema doesn't know takes anything", () => {
+    expect(typeOps(opsFor(fieldAt('types', '/metadata/title')))).toEqual([])
+    expect(typeOps(opsFor(fieldAt('services', '/status')))).toEqual([])
+    expect(fieldAt('types', '/no/such/field')).toBeUndefined()
+    expect(typeOps(opsFor(undefined))).toHaveLength(4)
+  })
+
+  test('objects and maps take a further path', () => {
+    expect(extensible(fieldAt('types', '/metadata'))).toBe(true)
+    expect(extensible(fieldAt('types', '/dependencies'))).toBe(true)
+    expect(extensible(fieldAt('services', '/type'))).toBe(true)
+    expect(extensible(fieldAt('types', '/metadata/title'))).toBe(false)
+    expect(extensible(undefined)).toBe(false)
+  })
 })

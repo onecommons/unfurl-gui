@@ -10,6 +10,7 @@ import {graphHash, graphLocation, paneDepth, queryHash, queryLocation, searchHas
 import {emptyQuery, emptyValuePath, paramsString, parseParamsString, queryFromParams, queryParams} from './cloudmap-query'
 import type {QueryState} from './cloudmap-query'
 import CloudQueryBuilder from './cloud-query-builder.vue'
+import {clearRecentQueries, recentQueries, rememberQuery} from './recent-queries'
 import {isPaneMaximized, togglePaneMaximized} from './pane-size'
 
 type Json = Record<string, any>
@@ -264,6 +265,7 @@ export default defineComponent({
       builderQuery: emptyQuery(),
       advancedQuery: emptyQuery(),
       builderNote: '',
+      recentQueries: recentQueries(),
     }
   },
   computed: {
@@ -430,6 +432,9 @@ export default defineComponent({
       if(query == this.search.text && this.search.query && this.searching) return
       window.location.hash = queryHash(query)
     },
+    clearRecent() {
+      this.recentQueries = clearRecentQueries()
+    },
     toggleAdvanced() {
       this.advancedOpen = !this.advancedOpen
       this.searchHint = ''
@@ -472,6 +477,7 @@ export default defineComponent({
       this.loading = false
       this.error = ''
       this.search = emptySearch(query, true)
+      this.recentQueries = rememberQuery(queryHash(query))
       await this.loadMoreSearch()
     },
     endSearch() {
@@ -494,6 +500,7 @@ export default defineComponent({
       this.error = ''
       this.searchInput = text
       this.search = emptySearch(text)
+      this.recentQueries = rememberQuery(searchHash(text))
       this.search.loading = true
       try {
         // a url or a type's name is also looked up as a key, which text= doesn't search
@@ -841,7 +848,9 @@ export default defineComponent({
       :query="builderQuery"
       :text="searchInput.trim()"
       :note="builderNote"
+      :recent="recentQueries"
       @change="onQueryChange"
+      @clear-recent="clearRecent"
     />
 
     <div class="inspector-body">

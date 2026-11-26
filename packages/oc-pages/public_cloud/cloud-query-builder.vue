@@ -1,17 +1,37 @@
 <script lang="ts">
 import {defineComponent} from 'vue'
 import type {PropType} from 'vue'
-import {GlFormCombobox, GlIcon} from '@gitlab/ui'
-import {suggestTypes} from './graph-data'
-import type {TypeSuggestion} from './graph-data'
-import {
-  KINDS, OPS, PATHS, PRESETS, cloneQuery, commandText, emptyCondition, emptyQuery,
-  isTypeOp, queryParams, requestText, takesValue,
-} from './cloudmap-query'
+import {GlIcon} from '@gitlab/ui'
+import {queryUrl, suggestTypes} from './graph-data'
+import {KINDS, cloneQuery, commandText, emptyCondition, emptyQuery, queryParams, requestText} from './cloudmap-query'
 import type {Condition, QueryState} from './cloudmap-query'
+import {middleEllipsis, recentLabel} from './recent-queries'
+import CloudQueryRow from './cloud-query-row.vue'
+import CloudTypeNameInput from './cloud-type-name-input.vue'
 
-// how long typing pauses before the type box asks for suggestions
-const SUGGEST_DELAY_MS = 250
+// how long "Copied" shows
+const COPIED_MS = 2000
+
+// navigator.clipboard is only on secure pages (https, localhost); an http
+// host like gdk.test falls back to copying a selection
+async function copyText(text: string) {
+  if(navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text)
+    return
+  }
+  const area = document.createElement('textarea')
+  area.value = text
+  area.setAttribute('readonly', '')
+  area.style.position = 'fixed'
+  area.style.opacity = '0'
+  document.body.appendChild(area)
+  area.select()
+  try {
+    if(!document.execCommand('copy')) throw new Error("the browser didn't copy")
+  } finally {
+    area.remove()
+  }
+}
 
 /**
  * The advanced search's builder: the parts of a /cloudmap query besides the
@@ -20,7 +40,7 @@ const SUGGEST_DELAY_MS = 250
  */
 export default defineComponent({
   name: 'CloudQueryBuilder',
-  components: {GlFormCombobox, GlIcon},
+  components: {CloudQueryRow, CloudTypeNameInput, GlIcon},
   props: {
     // the query to start from; a new one (a link's, Home) resets the builder
     query: {type: Object as PropType<QueryState>, default: () => emptyQuery()},
@@ -29,17 +49,18 @@ export default defineComponent({
     // why the query the page holds couldn't be shown here
     note: {type: String, default: ''},
     suggestTypes: {type: Function as PropType<typeof suggestTypes>, default: suggestTypes},
+    queryUrl: {type: Function as PropType<typeof queryUrl>, default: queryUrl},
+    copyText: {type: Function as PropType<typeof copyText>, default: copyText},
+    // the searches run lately (recent-queries.ts), newest first
+    recent: {type: Array as PropType<string[]>, default: () => []},
   },
-  emits: ['change'],
+  emits: ['change', 'clear-recent'],
   data() {
     return {
       state: cloneQuery(this.query),
-      typeSuggestions: [] as TypeSuggestion[],
-      suggestTimer: undefined as ReturnType<typeof setTimeout> | undefined,
-      suggestRequest: 0,
+      copyState: '' as '' | 'copied' | 'failed',
+      copyTimer: undefined as ReturnType<typeof setTimeout> | undefined,
       kinds: KINDS,
-      ops: OPS,
-      presets: PRESETS,
     }
   },
   computed: {
@@ -52,8 +73,9 @@ export default defineComponent({
     command(): string {
       return commandText(this.params)
     },
-    pathSuggestions(): string[] {
-      return PATHS[this.state.kind] || PATHS['']
+    // the server's own address for it, to open in a tab
+    requestHref(): string | null {
+      return this.params.length ? this.queryUrl(this.params) : null
     },
     typeHeading(): string {
       return this.state.kind == 'types' ? 'Type' : 'Record type'
@@ -71,13 +93,12 @@ export default defineComponent({
     },
   },
   beforeUnmount() {
-    clearTimeout(this.suggestTimer)
+    clearTimeout(this.copyTimer)
   },
   methods: {
-    takesValue,
-    pick(id: string) {
-      const preset = PRESETS.find(p => p.id == id)
-      if(preset) this.state = preset.query()
+    recentLabel,
+    shortLabel(query: string) {
+      return middleEllipsis(recentLabel(query))
     },
     addCondition() {
       this.state.conditions.push(emptyCondition())
@@ -99,32 +120,18 @@ export default defineComponent({
     removeGroup(index: number) {
       this.state.groups.splice(index, 1)
     },
-    // the combobox emits the typed text, or the suggestion picked
-    setPath(condition: Condition, value: string) {
-      condition.path = value
+    patch(condition: Condition, changes: Partial<Condition>) {
+      Object.assign(condition, changes)
     },
-    setTypeName(value: string | TypeSuggestion) {
-      if(typeof value == 'object') {
-        this.state.typeName = value.name
-        return
-      }
-      this.state.typeName = value
-      clearTimeout(this.suggestTimer)
-      this.suggestTimer = setTimeout(() => this.loadTypeSuggestions(value), SUGGEST_DELAY_MS)
-    },
-    async loadTypeSuggestions(text: string) {
-      const request = ++this.suggestRequest
-      let suggestions: TypeSuggestion[] = []
+    async copyCommand() {
+      clearTimeout(this.copyTimer)
       try {
-        suggestions = await this.suggestTypes(text.trim())
+        await this.copyText(this.command)
+        this.copyState = 'copied'
       } catch(e) {
-        // a box with no suggestions still takes a name
+        this.copyState = 'failed'
       }
-      if(request == this.suggestRequest) this.typeSuggestions = suggestions
-    },
-    valuePlaceholder(condition: Condition) {
-      if(!takesValue(condition.op)) return ''
-      return isTypeOp(condition.op) ? 'type names, separated by commas' : 'value'
+      this.copyTimer = setTimeout(() => { this.copyState = '' }, COPIED_MS)
     },
   },
 })
@@ -134,16 +141,17 @@ export default defineComponent({
   <div class="query-builder" data-testid="query-builder">
     <div v-if="note" class="qb-note" data-testid="query-builder-note">{{ note }}</div>
 
-    <div class="qb-presets">
-      <span class="qb-muted">Start from</span>
-      <button
-        v-for="preset in presets"
-        :key="preset.id"
-        type="button"
-        class="qb-chip"
-        data-testid="query-preset"
-        @click="pick(preset.id)"
-      >{{ preset.label }}</button>
+    <div v-if="recent.length" class="qb-presets" data-testid="query-recent">
+      <span class="qb-muted">Recent</span>
+      <a
+        v-for="query in recent"
+        :key="query"
+        :href="query"
+        :title="recentLabel(query)"
+        class="qb-chip qb-recent"
+        data-testid="query-recent-item"
+      >{{ shortLabel(query) }}</a>
+      <button type="button" class="qb-add" data-testid="query-recent-clear" @click="$emit('clear-recent')">Clear</button>
     </div>
 
     <div class="qb-top">
@@ -160,56 +168,29 @@ export default defineComponent({
             <option value="sub">is the type or a subtype</option>
             <option value="super">is the type or a supertype</option>
           </select>
-          <gl-form-combobox
-            class="qb-combobox qb-type-name"
+          <cloud-type-name-input
             :value="state.typeName"
-            :label-text="typeHeading"
-            label-sr-only
-            :token-list="typeSuggestions"
-            match-value-to-attr="name"
-            placeholder="any type"
+            :label="typeHeading"
+            :suggest-types="suggestTypes"
             data-testid="query-type-name"
-            @input="setTypeName"
-          >
-            <template #result="{item}">
-              <span class="qb-suggestion">
-                <span v-if="item.title" class="qb-suggestion-title">{{ item.title }}</span>
-                <span class="qb-suggestion-name">{{ item.name }}</span>
-              </span>
-            </template>
-          </gl-form-combobox>
+            @input="state.typeName = $event"
+          />
         </div>
       </div>
     </div>
 
     <div class="qb-section">
       <span class="qb-heading">All of these</span>
-      <div v-for="(condition, index) in state.conditions" :key="index" class="qb-row" data-testid="query-condition">
-        <!-- keyed on the kind: a new suggestion list makes a mounted combobox open its menu -->
-        <gl-form-combobox
-          :key="state.kind"
-          class="qb-combobox qb-path"
-          :value="condition.path"
-          label-text="Field path"
-          label-sr-only
-          :token-list="pathSuggestions"
-          placeholder="/metadata/title"
-          @input="setPath(condition, $event)"
-        />
-        <select v-model="condition.op" class="qb-control qb-op" aria-label="Comparison">
-          <option v-for="op in ops" :key="op.value" :value="op.value">{{ op.label }}</option>
-        </select>
-        <input
-          v-model="condition.value"
-          class="qb-control qb-value"
-          aria-label="Value"
-          :disabled="!takesValue(condition.op)"
-          :placeholder="valuePlaceholder(condition)"
-        >
-        <button type="button" class="qb-remove" aria-label="Remove this condition" @click="removeCondition(index)">
-          <gl-icon name="close" :size="14" />
-        </button>
-      </div>
+      <cloud-query-row
+        v-for="(condition, index) in state.conditions"
+        :key="index"
+        :condition="condition"
+        :kind="state.kind"
+        :suggest-types="suggestTypes"
+        data-testid="query-condition"
+        @update="patch(condition, $event)"
+        @remove="removeCondition(index)"
+      />
       <div class="qb-adds">
         <button type="button" class="qb-add" data-testid="query-add-condition" @click="addCondition">+ Condition</button>
         <button type="button" class="qb-add" data-testid="query-add-group" @click="addGroup">+ "Any of" group</button>
@@ -221,41 +202,50 @@ export default defineComponent({
         <span class="qb-heading">Any of these</span>
         <button type="button" class="qb-add" @click="removeGroup(groupIndex)">Remove group</button>
       </div>
-      <div v-for="(condition, index) in group" :key="index" class="qb-row qb-or-row" data-testid="query-term">
-        <span class="qb-or">{{ index ? 'or' : '' }}</span>
-        <!-- keyed on the kind: a new suggestion list makes a mounted combobox open its menu -->
-        <gl-form-combobox
-          :key="state.kind"
-          class="qb-combobox qb-path"
-          :value="condition.path"
-          label-text="Field path"
-          label-sr-only
-          :token-list="pathSuggestions"
-          placeholder="/metadata/title"
-          @input="setPath(condition, $event)"
-        />
-        <select v-model="condition.op" class="qb-control qb-op" aria-label="Comparison">
-          <option v-for="op in ops" :key="op.value" :value="op.value">{{ op.label }}</option>
-        </select>
-        <input
-          v-model="condition.value"
-          class="qb-control qb-value"
-          aria-label="Value"
-          :disabled="!takesValue(condition.op)"
-          :placeholder="valuePlaceholder(condition)"
-        >
-        <button type="button" class="qb-remove" aria-label="Remove this term" @click="removeTerm(groupIndex, index)">
-          <gl-icon name="close" :size="14" />
-        </button>
-      </div>
+      <cloud-query-row
+        v-for="(condition, index) in group"
+        :key="index"
+        :condition="condition"
+        :kind="state.kind"
+        in-group
+        :joiner="index ? 'or' : ''"
+        remove-label="Remove this term"
+        :suggest-types="suggestTypes"
+        data-testid="query-term"
+        @update="patch(condition, $event)"
+        @remove="removeTerm(groupIndex, index)"
+      />
       <button type="button" class="qb-add qb-add-or" @click="addTerm(group)">+ Or</button>
     </div>
 
     <dl class="qb-preview" data-testid="query-preview">
       <dt class="qb-heading">Request</dt>
-      <dd><code class="qb-request" data-testid="query-request">{{ request }}</code></dd>
+      <dd>
+        <a
+          v-if="requestHref"
+          :href="requestHref"
+          target="_blank"
+          rel="noopener"
+          class="qb-request-link"
+          title="Open the server's answer in a new tab"
+          data-testid="query-request-link"
+        ><code class="qb-request" data-testid="query-request">{{ request }}</code></a>
+        <code v-else class="qb-request" data-testid="query-request">{{ request }}</code>
+      </dd>
       <dt class="qb-heading">Command</dt>
-      <dd><code class="qb-command" data-testid="query-command">{{ command }}</code></dd>
+      <dd class="qb-command-row">
+        <code class="qb-command" data-testid="query-command">{{ command }}</code>
+        <button
+          type="button"
+          class="qb-copy"
+          :aria-label="copyState == 'copied' ? 'Copied the command' : 'Copy the command'"
+          data-testid="query-copy-command"
+          @click="copyCommand"
+        >
+          <gl-icon :name="copyState == 'copied' ? 'check' : 'copy-to-clipboard'" :size="14" />
+          <span>{{ copyState == 'copied' ? 'Copied' : copyState == 'failed' ? "Couldn't copy" : 'Copy' }}</span>
+        </button>
+      </dd>
     </dl>
   </div>
 </template>
@@ -304,6 +294,18 @@ export default defineComponent({
   padding: 0.35rem 0.75rem;
 }
 
+.qb-recent {
+  /* cut in the middle to 44 characters (shortLabel); this only guards a narrow pane */
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--default-mono-font, monospace);
+  font-size: 0.8rem;
+  color: var(--gl-text-color-link);
+  text-decoration: none;
+}
+
 .qb-chip:hover {
   border-color: #247b7d;
 }
@@ -342,49 +344,42 @@ export default defineComponent({
   opacity: 0.45;
 }
 
-.qb-combobox {
+/* the combobox brings a form group, with its bottom margin and a label */
+.qb-request-link {
+  text-decoration: none;
+}
+
+.qb-request-link:hover .qb-request {
+  text-decoration: underline;
+}
+
+.qb-command-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.qb-command-row code {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-/* the combobox brings a form group, with its bottom margin and a label */
-.qb-combobox :deep(.form-group),
-.qb-combobox :deep(.gl-form-group) {
-  margin: 0;
-}
-
-.qb-combobox :deep(input) {
-  height: 2.4rem;
-  border-radius: 8px;
-  font-family: var(--default-mono-font, monospace);
-  font-size: 0.85rem;
-}
-
-.qb-combobox :deep(.gl-form-combobox-inner) {
-  position: absolute;
-  z-index: 10;
-  margin-top: 0.15rem;
-  max-height: 18rem;
-}
-
-.qb-type-name :deep(.gl-form-combobox-inner) {
-  min-width: min(36rem, 90vw);
-}
-
-.qb-suggestion {
+.qb-copy {
   display: flex;
-  flex-direction: column;
-}
-
-.qb-suggestion-title {
-  font-weight: 600;
-}
-
-.qb-suggestion-name {
-  font-family: var(--default-mono-font, monospace);
+  align-items: center;
+  gap: 0.3rem;
+  flex: none;
+  border: 1px solid var(--gl-border-color-default);
+  border-radius: 8px;
+  background: var(--gl-background-color-subtle);
+  color: var(--gl-text-color-link);
   font-size: 0.8rem;
-  color: var(--gl-text-color-subtle);
-  overflow-wrap: anywhere;
+  font-weight: 600;
+  padding: 0.3rem 0.6rem;
+}
+
+.qb-copy:hover {
+  background: var(--gl-background-color-strong);
 }
 
 .qb-section,
@@ -405,36 +400,6 @@ export default defineComponent({
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-
-.qb-row {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) 13rem minmax(0, 2fr) 2.4rem;
-  gap: 0.5rem;
-  align-items: center;
-}
-
-.qb-or-row {
-  grid-template-columns: 1.6rem minmax(0, 2fr) 13rem minmax(0, 2fr) 2.4rem;
-}
-
-.qb-or {
-  color: var(--gl-text-color-subtle);
-  font-size: 0.8rem;
-  text-align: right;
-}
-
-.qb-value {
-  font-family: var(--default-mono-font, monospace);
-  font-size: 0.85rem;
-}
-
-.qb-remove {
-  height: 2.4rem;
-  border: 1px solid var(--gl-border-color-default);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--gl-text-color-subtle);
 }
 
 .qb-adds {
@@ -494,14 +459,8 @@ export default defineComponent({
 /* a narrow pane stacks each row's parts */
 @media (max-width: 760px) {
   .qb-top,
-  .qb-row,
-  .qb-or-row,
   .qb-preview {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .qb-or {
-    text-align: left;
   }
 
   .qb-type-row {

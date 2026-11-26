@@ -35,7 +35,10 @@ describe('Cloudmap', () => {
     it('finds the types an AWS environment can deploy for a type picked from the suggestions', () => {
       cy.get('[data-testid="graph-advanced"]').click()
       cy.get('[data-testid="query-builder"]').should('be.visible')
-      cy.contains('[data-testid="query-preset"]', 'AWS environment').click()
+      cy.get('[data-testid="query-kind"]').select('types')
+      cy.get('[data-testid="query-add-condition"]').click()
+      cy.get('[data-testid="query-condition"] .gl-form-combobox input').should('have.attr', 'autocomplete', 'off').type('/unfurl.tosca.metadata/deployable')
+      cy.get('[data-testid="query-condition"] input.qb-value').type('true')
       // a kind's new path suggestions don't drop the filled rows' menus open
       cy.get('[data-testid="query-kind"]').select('artifacts')
       // (rendered items, not visibility: an open menu below the pane's edge counts as hidden)
@@ -50,6 +53,40 @@ describe('Cloudmap', () => {
       cy.location('hash').should('match', /^#query\?kind=types&filter=/)
       cy.contains('[data-testid="graph-search-hit"]', 'AWS RDS managed PostgresSQL').scrollIntoView().should('be.visible')
       cy.get('[data-testid="graph-search-error"]').should('not.exist')
+
+      // remembered: a later visit lists it under Recent, and it runs again from there
+      cy.visit('/cloud')
+      cy.get('[data-testid="graph-advanced"]').click()
+      // a long one is cut in the middle; its title has it whole
+      cy.get('[data-testid="query-recent-item"]').first().should('have.attr', 'title').and('contain', '/name<:')
+      cy.get('[data-testid="query-recent-item"]').first().click()
+      cy.location('hash').should('match', /^#query\?kind=types&filter=/)
+      cy.contains('[data-testid="graph-search-hit"]', 'AWS RDS managed PostgresSQL').should('exist')
+    })
+
+    it('completes a field with Tab, and offers the comparisons the field takes', () => {
+      cy.visit('/cloud')
+      cy.get('[data-testid="graph-advanced"]').click()
+      cy.get('[data-testid="query-kind"]').select('types')
+      cy.get('[data-testid="query-add-condition"]').click()
+      const path = () => cy.get('[data-testid="query-condition"] .qb-path input')
+
+      // an object: completed, and its members listed under it
+      path().type('/metad').trigger('keydown', {key: 'Tab'})
+      path().should('have.value', '/metadata').and('have.focus')
+      cy.get('[data-testid="query-condition"] [data-testid="combobox-result"]').should('contain', '/metadata/title')
+
+      // a plain field: completed, and on to the comparison, which has no type comparisons
+      path().type('/titl').trigger('keydown', {key: 'Tab'})
+      path().should('have.value', '/metadata/title')
+      cy.get('[data-testid="query-condition"] [data-testid="query-op"]').should('have.focus')
+        .find('option[value="<:"]').should('not.exist')
+
+      // a typeRef: the type comparisons, and a value that suggests types
+      path().clear().type('/dependencies/implementation_requirements')
+      cy.get('[data-testid="query-condition"] [data-testid="query-op"]').select(':>')
+      cy.get('[data-testid="query-condition"] [data-testid="query-type-value"] input').type('postgres')
+      cy.get('[data-testid="query-condition"] [data-testid="combobox-result"]').should('contain', 'PostgresDB@')
     })
 
     it("opens a link's query in the builder", () => {

@@ -2,6 +2,8 @@ import CloudGraphInspector from './cloud-graph-inspector.vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import graph from './cloud-graph-inspector-mock.data.json'
 import {graphHash, stampHistory} from './pane-history'
+import {emptyQuery} from './cloudmap-query'
+import CloudQueryBuilder from './cloud-query-builder.vue'
 
 // @gitlab/ui ships untransformed esm and jest does not transpile node_modules here; these
 // two only need to pass their slots through for the inspector to render. render functions
@@ -32,7 +34,10 @@ jest.mock('@gitlab/ui', () => ({
     },
 }))
 // cloudmap-catalog's own client; the inspector is handed fetchers instead
-jest.mock('oc_vue_shared/client_utils/unfurl-server', () => ({}))
+// the request link's address: the server's own, with the page's cloudmap
+jest.mock('oc_vue_shared/client_utils/unfurl-server', () => ({
+    cloudmapUrl: (endpoint, query) => `/services/unfurl-server${endpoint}?auth_project=me%2Fdashboard&${query.join('&')}`,
+}))
 
 const ROOT_URL = graph.roots[0].url
 const SOURCE_URL = graph.sections.Instantiations[ROOT_URL].rels.source[0].url
@@ -115,7 +120,14 @@ async function navigated() {
     await flushPromises()
 }
 
+// the builder holding `state`, as if picked row by row
+async function build(wrapper, state) {
+    wrapper.findComponent(CloudQueryBuilder).vm.state = state
+    await flushPromises()
+}
+
 afterEach(() => {
+    localStorage.clear()
     // each removes its hashchange listener
     wrappers.forEach(w => w.unmount())
     wrappers = []
@@ -619,7 +631,12 @@ test('the advanced search builds a query, shows its request and command, and run
     expect(builder.isVisible()).toBe(true)
     expect(wrapper.find('[data-testid="graph-advanced"]').attributes('aria-expanded')).toEqual('true')
 
-    await wrapper.find('[data-testid="query-preset"]').trigger('click')
+    await build(wrapper, {
+        ...emptyQuery(),
+        kind: 'types',
+        conditions: [{path: '/unfurl.tosca.metadata/deployable', op: '=', value: 'true'}],
+        groups: [[{path: REQS, op: 'missing', value: ''}, {path: REQS, op: ':>', value: 'unfurl.relationships.ConnectsTo.AWSAccount'}]],
+    })
     await wrapper.find('[data-testid="graph-search-input"]').setValue('postgres')
     const request = `/cloudmap?kind=types&filter=/unfurl.tosca.metadata/deployable=true&any=!${REQS},${REQS}:>["unfurl.relationships.ConnectsTo.AWSAccount"]&text=postgres`
     expect(wrapper.find('[data-testid="query-request"]').text()).toEqual(request)
@@ -726,7 +743,7 @@ test('asks for the value a row compares with, rather than matching only empty st
     const props = fetchers()
     const wrapper = await mountAt('', props)
     await wrapper.find('[data-testid="graph-advanced"]').trigger('click')
-    await wrapper.findAll('[data-testid="query-preset"]')[1].trigger('click')
+    await build(wrapper, {...emptyQuery(), kind: 'instantiations', conditions: [{path: '/source', op: '=', value: ''}]})
     await wrapper.find('form').trigger('submit')
     await navigated()
 
@@ -780,4 +797,39 @@ test("a type named without constraints isn't repeated in the fields", async () =
     const wrapper = await mountAt(graphHash(SERVICE, 'Service'), props)
 
     expect(wrapper.findAll('[data-testid="graph-field"] .field-name').map(name => name.text())).toEqual(['status'])
+})
+
+
+test('remembers the searches run, newest first, as links that run them again', async () => {
+    const props = fetchers()
+    const wrapper = await mountAt('#query?kind=types', props)
+    expect(wrapper.findAll('[data-testid="query-recent-item"]').map(item => item.text())).toEqual(['kind=types'])
+
+    window.location.hash = '#query?kind=services'
+    await navigated()
+    window.location.hash = '#query?kind=types'
+    await navigated()
+    const items = wrapper.findAll('[data-testid="query-recent-item"]')
+    expect(items.map(item => item.text())).toEqual(['kind=types', 'kind=services'])
+    expect(items[1].attributes('href')).toEqual('#query?kind=services')
+
+    // another page, later
+    const again = await mountAt('', fetchers())
+    expect(again.findAll('[data-testid="query-recent-item"]')).toHaveLength(2)
+
+    // a text search too
+    await searchFor(again, 'postgres')
+    expect(again.findAll('[data-testid="query-recent-item"]').map(item => item.text())).toEqual(['“postgres”', 'kind=types', 'kind=services'])
+    expect(again.find('[data-testid="query-recent-item"]').attributes('href')).toEqual('#search=postgres')
+
+    // a long one is cut in its middle; its title has it whole
+    window.location.hash = '#query?kind=types&filter=/name<:["PostgresDB@unfurl.cloud/onecommons/std:generic_types"]'
+    await navigated()
+    const long = again.find('[data-testid="query-recent-item"]')
+    expect(long.text()).toMatch(/^kind=types&filter=.*….*generic_types"\]$/)
+    expect(long.attributes('title')).toEqual('kind=types&filter=/name<:["PostgresDB@unfurl.cloud/onecommons/std:generic_types"]')
+
+    await again.find('[data-testid="query-recent-clear"]').trigger('click')
+    expect(again.find('[data-testid="query-recent"]').exists()).toBe(false)
+    expect(localStorage.getItem('uc-cloud-recent-queries')).toBeNull()
 })
