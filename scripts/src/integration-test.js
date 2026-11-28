@@ -4,6 +4,7 @@ const {execFileSync, spawnSync} = require('child_process')
 const axios = require('axios')
 const path = require('path')
 const fs = require('fs')
+const crypto = require('crypto')
 const {unfurlGuiRoot} = require('./shared/util.js')
 
 if (!process.env.TEST_VERSIONS) {
@@ -63,7 +64,8 @@ if(STANDALONE_UNFURL) {
   process.env.STANDALONE_UNFURL = STANDALONE_UNFURL
 }
 
-const GENERATED_PASSWORD = btoa(Number.MAX_SAFE_INTEGER * Math.random())
+// the test accounts' password, staging's included; base64url is safe in argv and env
+const GENERATED_PASSWORD = crypto.randomBytes(18).toString('base64url')
 const FIXTURES_TMP = path.join(unfurlGuiRoot, 'cypress/fixtures/tmp')
 
 

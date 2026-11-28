@@ -28,8 +28,26 @@ function totalRangesLength(ranges: Range[]) {
     return result
 }
 
+const UINT32_RANGE = 2 ** 32
+
+/**
+ * A uniformly random integer in [0, n), from crypto.getRandomValues: what this
+ * generates is used as secrets (passwords, the vault password), and
+ * Math.random's state can be recovered from a few of its outputs. Draws that
+ * would skew the result toward low values are rejected.
+ */
+export function randomInt(n: number): number {
+    if(!Number.isInteger(n) || n < 1 || n > UINT32_RANGE) throw new RangeError(`can't draw from ${n} values`)
+    const limit = UINT32_RANGE - (UINT32_RANGE % n)
+    const draw = new Uint32Array(1)
+    do {
+        crypto.getRandomValues(draw)
+    } while(draw[0] >= limit)
+    return draw[0] % n
+}
+
 function getRandomCode(ranges: Range[]) {
-    const r = Math.floor(Math.random() * totalRangesLength(ranges))
+    const r = randomInt(totalRangesLength(ranges))
     let lastAccumulated = 0
     for(let i = 0; i < ranges.length; i++) {
         const accumulated = totalRangesLength(ranges.slice(0, i + 1))
@@ -48,7 +66,7 @@ export default function resolve(params: GenerateParams): string {
         let password: string = resolve({ranges: [[48, 57], [65, 90], [97, 122]], len: len})
         if(!password.match(/\d/)) {
             const num = resolve({preset: 'number', len: 1})
-            const index = Math.floor(Math.random() * len)
+            const index = randomInt(len)
             password = password.slice(0, index) + num + password.slice(index+1)
         }
         return password

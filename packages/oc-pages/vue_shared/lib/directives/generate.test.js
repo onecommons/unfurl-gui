@@ -1,4 +1,4 @@
-import resolve from './generate'
+import resolve, {randomInt} from './generate'
 
 
 test('one char', () => {
@@ -95,3 +95,39 @@ test("password preset doesn't contain backslash", () => {
 
 })
 */
+
+test('draws from crypto.getRandomValues, never Math.random', () => {
+    const getRandomValues = jest.spyOn(crypto, 'getRandomValues')
+    const mathRandom = jest.spyOn(Math, 'random')
+    try {
+        resolve({preset: 'password'})
+        expect(getRandomValues).toHaveBeenCalled()
+        expect(mathRandom).not.toHaveBeenCalled()
+    } finally {
+        getRandomValues.mockRestore()
+        mathRandom.mockRestore()
+    }
+})
+
+test('randomInt rejects the draws that would favour low values', () => {
+    // 2**32 % 3 == 1: the top value would make 0 one draw more likely than 1 or 2
+    const draws = [2 ** 32 - 1, 5]
+    const getRandomValues = jest.spyOn(crypto, 'getRandomValues').mockImplementation(array => {
+        array[0] = draws.shift()
+        return array
+    })
+    try {
+        expect(randomInt(3)).toEqual(2)
+        expect(draws).toHaveLength(0)
+    } finally {
+        getRandomValues.mockRestore()
+    }
+})
+
+test('randomInt covers its range, and refuses an empty one', () => {
+    const seen = new Set()
+    for(let i = 0; i < 500; i++) seen.add(randomInt(4))
+    expect([...seen].sort()).toEqual([0, 1, 2, 3])
+    expect(() => randomInt(0)).toThrow(RangeError)
+    expect(() => randomInt(1.5)).toThrow(RangeError)
+})
