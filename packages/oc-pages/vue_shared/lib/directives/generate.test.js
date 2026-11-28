@@ -131,3 +131,21 @@ test('randomInt covers its range, and refuses an empty one', () => {
     expect(() => randomInt(0)).toThrow(RangeError)
     expect(() => randomInt(1.5)).toThrow(RangeError)
 })
+
+// the defaults unfurl's generate_string has (unfurl/tosca_plugins/functions.py)
+test('with no ranges: letters, digits and punctuation, a letter or digit first, 10 of them', () => {
+    const allowed = /^[A-Za-z0-9][A-Za-z0-9%()*+,\-./<>?=^_~]{9}$/
+    const seen = new Set()
+    for(let i = 0; i < 200; i++) {
+        const value = resolve({})
+        expect(value).toMatch(allowed)
+        for(const c of value.slice(1)) seen.add(c)
+    }
+    // the punctuation is drawn too, not just allowed
+    expect([...seen].some(c => '%()*+,-./<>?=^_~'.includes(c))).toBe(true)
+    expect(resolve({len: 4})).toHaveLength(4)
+})
+
+test('with ranges and no len: 10 characters', () => {
+    expect(resolve({ranges: [['a', 'c']]})).toMatch(/^[abc]{10}$/)
+})

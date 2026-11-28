@@ -59,6 +59,14 @@ function getRandomCode(ranges: Range[]) {
     }
 }
 
+// with neither preset nor ranges, what unfurl's generate_string draws from
+// (unfurl/tosca_plugins/functions.py): letters and digits, then from the
+// second character on, this punctuation too
+const ALPHANUMERIC: Range[] = [[48, 57], [65, 90], [97, 122]]
+const DEFAULT_PUNCTUATION = '%()*+,-./<>?=^_~'
+// generate_string's length with neither preset nor len
+const DEFAULT_LENGTH = 10
+
 export default function resolve(params: GenerateParams): string {
     let len = params.length || params.len
     if(params.preset == 'password') {
@@ -73,7 +81,13 @@ export default function resolve(params: GenerateParams): string {
     } else if (params.preset == 'number') {
         return resolve({ranges: [[48, 57]], len: len || 1})
     }
-    const ranges = params.ranges!
+    len = len || DEFAULT_LENGTH
+    if(!params.ranges) {
+        const withPunctuation: Range[] = [...ALPHANUMERIC, ...[...DEFAULT_PUNCTUATION].map(c => [c, c] as Range)]
+        const codes = Array.from(Array(len), (_, i) => getRandomCode(i ? withPunctuation : ALPHANUMERIC)!)
+        return String.fromCodePoint(...codes)
+    }
+    const ranges = params.ranges
     const codes = Array.from(Array(len), () => getRandomCode(ranges)!)
 
     return String.fromCodePoint(...codes)
