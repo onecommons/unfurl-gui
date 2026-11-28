@@ -1,6 +1,7 @@
 // The placeholders a requirement can be filled with from the cloudmap
 // (cloudmap-types.ts cloudmapTypes), from a
-// /cloudmap?kind=types&exists=/source&follow&rels=source,source/repository answer
+// /cloudmap?kind=types&any=/source,/unfurl.tosca.metadata/implementations&follow&rels=source,source/repository
+// answer and the type libraries'
 import {cloudmapTypes} from './cloudmap-types'
 
 const BASEROW = 'Baserow@gitlab.com/onecommons/blueprints/baserow'
@@ -20,7 +21,7 @@ const response = {
         },
         // no title or implementations, and its repository wasn't followed
         [GHOST]: {extends: [GHOST, WEBAPP], source: GHOST_SOURCE},
-        // a library type: no source, so not a blueprint's root
+        // a library's type, recorded only as a blueprint's dependency: no implementations
         [WEBAPP]: {extends: [WEBAPP]},
     }},
     followed: {
@@ -52,6 +53,7 @@ it("makes a placeholder for each blueprint's root type, to be fetched from its r
         },
         inputsSchema: {},
         implementations: ['create'],
+        implementation_requirements: [],
         directives: ['substitute'],
         description: 'A no-code database',
         icon: 'https://example.com/baserow.png',
@@ -73,4 +75,53 @@ it("falls back to the artifact's description, the type's name and both implement
 it('makes none from an empty or missing response', () => {
     expect(cloudmapTypes(undefined)).toEqual({})
     expect(cloudmapTypes({result: {}})).toEqual({})
+})
+
+const STD_LIBRARY = 'git://unfurl.cloud/onecommons/std.git#:dummy-ensemble.yaml'
+const RDS = 'AWSRDSPostgres@unfurl.cloud/onecommons/std:aws/db'
+const AWS = 'unfurl.relationships.ConnectsTo.AWSAccount'
+const libraries = {
+    result: {artifacts: {
+        [STD_LIBRARY]: {},
+        'git://unfurl.cloud/onecommons/std.git#:other-library.yaml': {},
+    }},
+    followed: {repositories: {'git://unfurl.cloud/onecommons/std.git': {protocols: ['https', 'ssh']}}},
+}
+const libraryResponse = {result: {types: {
+    [RDS]: {
+        extends: [RDS, 'PostgresDB@unfurl.cloud/onecommons/std:generic_types'],
+        metadata: {title: 'Amazon RDS for PostgreSQL', thumbnail_url: 'https://example.com/rds.png'},
+        dependencies: {implementation_requirements: {[AWS]: null}},
+        'unfurl.tosca.metadata': {implementations: ['create'], operations: ['create']},
+    },
+    // a library's type, recorded only as a blueprint's dependency
+    [WEBAPP]: {extends: [WEBAPP]},
+    // named for a host no library is recorded at (a mirror)
+    'Elsewhere@gitlab.com/onecommons/std:generic_types': {extends: [], 'unfurl.tosca.metadata': {implementations: ['create']}},
+}}}
+
+it("makes a placeholder for each type a library defines, to be fetched from the library", () => {
+    const types = cloudmapTypes(libraryResponse, libraries)
+
+    expect(Object.keys(types)).toEqual([RDS])
+    expect(types[RDS]).toEqual({
+        __typename: 'ResourceType',
+        name: RDS,
+        requirements: [],
+        extends: [RDS, 'PostgresDB@unfurl.cloud/onecommons/std:generic_types'],
+        title: 'Amazon RDS for PostgreSQL',
+        // the repository's first library, in key order
+        _sourceinfo: {file: 'dummy-ensemble.yaml', url: 'https://unfurl.cloud/onecommons/std.git', incomplete: true},
+        inputsSchema: {},
+        implementations: ['create'],
+        implementation_requirements: [AWS],
+        // used as it is, not deployed as a nested blueprint
+        directives: [],
+        icon: 'https://example.com/rds.png',
+        metadata: {},
+    })
+})
+
+it("leaves a library's types out without the libraries", () => {
+    expect(cloudmapTypes(libraryResponse)).toEqual({})
 })

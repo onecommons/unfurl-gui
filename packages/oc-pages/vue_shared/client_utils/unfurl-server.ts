@@ -4,9 +4,9 @@ import { fetchProjectInfo, getLastCommit, setLastCommit, discardQueuedWrite, get
 import { ensureWatching, beginWrite, endWrite } from './unfurl-server-events';
 import { XhrIFrame } from './crossorigin-xhr';
 import {DEFAULT_UNFURL_SERVER_URL, shouldEncodePasswordsInExportUrl, unfurlServerUrlOverride, alwaysSendLatestCommit, cloudmapSource, lookupKey, setLocalStorageKey} from '../storage-keys';
-import {cloudmapTypes} from './cloudmap-types';
 import _ from 'lodash'
-import type {CloudmapResponse, CloudmapResourceType} from './cloudmap-types';
+import {cloudmapTypes, IMPLEMENTATION_REQUIREMENTS_LABEL, TOSCA_METADATA_EXTENSION, TYPE_LIBRARY, typePackage} from './cloudmap-types';
+import type {CloudmapLibrariesResponse, CloudmapResponse, CloudmapResourceType} from './cloudmap-types';
 import type {CloudmapServicesResponse} from './cloudmap-services';
 import type {XhrResponse} from './crossorigin-xhr';
 import type {LastCommitResult} from './projects';
@@ -422,9 +422,8 @@ export async function unfurlServerGetTypes({file, branch, projectPath, sendCrede
 }
 
 // what cloudmapTypes reads, across the type, its source artifact and that artifact's repository
-const CLOUDMAP_SELECT = '/extends,/source,/metadata/title,/metadata/description,/metadata/thumbnail_url,/dependencies,/protocols,/unfurl.tosca.metadata/implementations'
-// mirrors IMPLEMENTATION_REQUIREMENTS_LABEL in unfurl
-const PROVIDERS_PATH = '/dependencies/implementation_requirements'
+const CLOUDMAP_SELECT = `/extends,/source,/metadata/title,/metadata/description,/metadata/thumbnail_url,/dependencies,/protocols,/${TOSCA_METADATA_EXTENSION}/implementations`
+const PROVIDERS_PATH = `/dependencies/${IMPLEMENTATION_REQUIREMENTS_LABEL}`
 
 // what cloudmapConnections reads, across the service, instantiation and ensemble artifact;
 // must match SELECT in testing-shared/cloudmap-services-fixture.py
@@ -487,12 +486,32 @@ export function getCloudmapFacets(query: string[]): Promise<unknown> {
 
 const cloudmapTypesPromises: Record<string, Promise<Record<string, CloudmapResourceType>>> = {}
 
+let cloudmapLibrariesPromise: Promise<CloudmapLibrariesResponse | undefined> | undefined
+
+// the type libraries and their repositories, which the types they define don't
+// link to; without them the libraries' types are left out, and asked again next time
+function fetchCloudmapLibraries() {
+    return cloudmapLibrariesPromise ||= (getCloudmap([
+        'kind=artifacts',
+        `type=${encodeURIComponent(TYPE_LIBRARY)}`,
+        'follow=1000',
+        'rels=repository',
+        `select=${encodeURIComponent('/protocols')}`,
+    ]) as Promise<CloudmapLibrariesResponse | undefined>).catch(e => {
+        console.warn('Could not fetch the cloudmap type libraries', e)
+        cloudmapLibrariesPromise = undefined
+        return undefined
+    })
+}
+
 /**
- * The published blueprints' root types, the types that record a `source`,
- * with that artifact and its repository; with `connections`, only those
- * needing no provider or one of these connection types, or a supertype of
- * one, provides. Once a page for each set of connections; a failure is retried
- * by the next call, and leaves the types fetch without them.
+ * The cloudmap's types a requirement can be filled with: the published
+ * blueprints' root types, the types that record a `source` (with that artifact
+ * and its repository), and the types libraries define, which record their
+ * implementations; with `connections`, only those needing no provider or one
+ * of these connection types, or a supertype of one, provides. Once a page for
+ * each set of connections; a failure is retried by the next call, and leaves
+ * the types fetch without them.
  */
 function fetchCloudmapTypes(connections?: string[]) {
     const key = connections ? JSON.stringify([...connections].sort()) : ''
@@ -500,7 +519,7 @@ function fetchCloudmapTypes(connections?: string[]) {
         try {
             const query = [
                 'kind=types',
-                `exists=${encodeURIComponent('/source')}`,
+                `any=${encodeURIComponent(`/source,/${TOSCA_METADATA_EXTENSION}/implementations`)}`,
                 'follow=1000',
                 `rels=${encodeURIComponent('source,source/repository')}`,
                 `select=${encodeURIComponent(CLOUDMAP_SELECT)}`,
@@ -511,7 +530,8 @@ function fetchCloudmapTypes(connections?: string[]) {
                 const any = `!${PROVIDERS_PATH},${PROVIDERS_PATH}:>${JSON.stringify(connections)}`
                 query.push(`any=${encodeURIComponent(any)}`)
             }
-            return cloudmapTypes(await getCloudmap(query) as CloudmapResponse | undefined)
+            const [types, libraries] = await Promise.all([getCloudmap(query), fetchCloudmapLibraries()])
+            return cloudmapTypes(types as CloudmapResponse | undefined, libraries)
         } catch(e) {
             console.warn('Could not fetch the cloudmap types', e)
             delete cloudmapTypesPromises[key]
@@ -622,13 +642,21 @@ export async function fetchTypeRepositories(repositories: Repository[], params?:
     const types: Record<string, {_sourceinfo?: {incomplete?: boolean}}> = {}
     const categories: Record<string, unknown> = {}
 
+    // a package these repositories import is at the version they import, which may
+    // not define what the cloudmap recorded: its library types aren't offered
+    const imported = new Set(typesDictionaries.flatMap(td => Object.keys(td.ResourceType || {}).map(typePackage)).filter(Boolean))
+    const [blueprintTypes, libraryTypes] = _.partition(Object.values(cloudmapResourceTypes) as CloudmapResourceType[], type => type.directives.includes('substitute'))
+        .map((list, i) => _.keyBy(i == 1 ? list.filter(type => !imported.has(typePackage(type.name))) : list, 'name'))
+
     if(typesDictionaries.length) {
         // track all templates that might be copied for node substitution later
         nestedTemplatesByPrimary = Object.assign({}, ...typesDictionaries.map(groupTemplatesByPrimary))
 
         typesDictionaries.forEach((td, i) => {
-            // over the first repository's types, as /types?cloudmap= merged them
-            const resourceTypes = i == 0 ? {...td.ResourceType, ...cloudmapResourceTypes} : td.ResourceType
+            // over the first repository's types, as /types?cloudmap= merged them, the
+            // blueprints' roots (a nested blueprint); a library's type the repository
+            // imports is complete there
+            const resourceTypes = i == 0 ? {...libraryTypes, ...td.ResourceType, ...blueprintTypes} : td.ResourceType
             Object.entries(resourceTypes as typeof types).forEach(([key, value]) => {
                 if(types[key] && value._sourceinfo?.incomplete) {
                     return

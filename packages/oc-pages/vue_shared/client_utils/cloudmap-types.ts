@@ -1,7 +1,10 @@
 // The placeholder ResourceTypes a requirement can be filled with from the
-// cloudmap: the root types of published blueprints, which picking deploys as a
-// nested blueprint, built from a /cloudmap?kind=types response that follows each
-// type's `source` artifact and that artifact's repository.
+// cloudmap, whatever repositories the deployment imports: the root types of
+// published blueprints, which picking deploys as a nested blueprint, and the
+// concrete types of type libraries (std), which picking imports. Built from a
+// /cloudmap?kind=types response that follows each type's `source` artifact and
+// that artifact's repository, and a kind=artifacts response listing the type
+// libraries with their repositories.
 
 export type TypeRefs = string | Record<string, unknown> | null | undefined
 
@@ -12,12 +15,16 @@ interface CloudmapArtifact {
 
 // mirrors TOSCA_METADATA_EXTENSION in unfurl's cloudmap_defs.py
 export const TOSCA_METADATA_EXTENSION = 'unfurl.tosca.metadata'
+// mirrors IMPLEMENTATION_REQUIREMENTS_LABEL in unfurl's analyzers.py
+export const IMPLEMENTATION_REQUIREMENTS_LABEL = 'implementation_requirements'
+export const TYPE_LIBRARY = 'cloudmap.artifacts.tosca.TypeLibrary'
 
 interface CloudmapType {
     extends?: string[]
     // the blueprint artifact that defines it: recorded for a blueprint's root type
     source?: string
     metadata?: {title?: string, description?: string, thumbnail_url?: string}
+    dependencies?: Record<string, TypeRefs>
     [TOSCA_METADATA_EXTENSION]?: {implementations?: string[]}
 }
 
@@ -30,6 +37,12 @@ export interface CloudmapResponse {
     followed_truncated?: boolean
 }
 
+/** /cloudmap?kind=artifacts&type=<TYPE_LIBRARY>, following each one's repository */
+export interface CloudmapLibrariesResponse {
+    result?: {artifacts?: Record<string, unknown>}
+    followed?: {repositories?: Record<string, {protocols?: string[]}>}
+}
+
 export interface CloudmapResourceType {
     __typename: 'ResourceType'
     name: string
@@ -39,10 +52,12 @@ export interface CloudmapResourceType {
     _sourceinfo: {file: string, url: string, incomplete: true}
     inputsSchema: Record<string, never>
     implementations: string[]
+    implementation_requirements: string[]
     directives: string[]
     description?: string
     icon?: string
-    metadata?: {components: string[]}
+    // always there: the builder reads metadata.deprecates off every candidate
+    metadata: {components?: string[]}
 }
 
 export function typeRefNames(refs: TypeRefs): string[] {
@@ -79,13 +94,34 @@ function cloneUrl(repositoryKey: string, protocols: string[] = []) {
     return scheme == 'ssh' ? `git@${url.replace('/', ':')}` : `${scheme}://${url}`
 }
 
-export function cloudmapTypes(response: CloudmapResponse | undefined): Record<string, CloudmapResourceType> {
+// the package a qualified type name is defined in: Name@<package>:<module>
+export function typePackage(name: string) {
+    const at = name.indexOf('@')
+    return at == -1 ? '' : name.slice(at + 1).split(':')[0]
+}
+
+function withoutGitSuffix(key: string) {
+    return key.replace(/\.git$/, '')
+}
+
+export function cloudmapTypes(response: CloudmapResponse | undefined, libraries?: CloudmapLibrariesResponse): Record<string, CloudmapResourceType> {
     const types: Record<string, CloudmapResourceType> = {}
     const artifacts = response?.followed?.artifacts || {}
-    const repositories = response?.followed?.repositories || {}
+    const repositories = {...libraries?.followed?.repositories, ...response?.followed?.repositories}
+
+    // each package's type library, by the repository it's in
+    const libraryOf: Record<string, string> = {}
+    for(const url of Object.keys(libraries?.result?.artifacts || {}).sort()) {
+        libraryOf[withoutGitSuffix(repositoryKey(url)).slice('git://'.length)] ||= url
+    }
 
     for(const [name, cloudType] of Object.entries(response?.result?.types || {})) {
-        const artifactUrl = cloudType.source
+        const fromLibrary = !cloudType.source
+        // a library records implementations for the concrete types it defines;
+        // a type recorded only as some blueprint's dependency has none
+        if(fromLibrary && !cloudType[TOSCA_METADATA_EXTENSION]?.implementations) continue
+        // a mirror names its types for another host: no library found, left out
+        const artifactUrl = cloudType.source || libraryOf[typePackage(name)]
         if(!artifactUrl) continue
         const artifact = artifacts[artifactUrl] || {}
         let key = repositoryKey(artifactUrl)
@@ -104,15 +140,18 @@ export function cloudmapTypes(response: CloudmapResponse | undefined): Record<st
             inputsSchema: {},
             // a cloudmap analyzed before the analyzer recorded them doesn't say
             implementations: [...(cloudType[TOSCA_METADATA_EXTENSION]?.implementations ?? ['connect', 'create'])],
-            // marks a placeholder: picking it fetches the real type from its repository
-            directives: ['substitute'],
+            implementation_requirements: typeRefNames(cloudType.dependencies?.[IMPLEMENTATION_REQUIREMENTS_LABEL]),
+            // a blueprint's root is deployed as a nested blueprint; a library's type is
+            // used as it is (picking either fetches the real type, from incomplete)
+            directives: fromLibrary ? [] : ['substitute'],
+            metadata: {},
         }
         const description = cloudType.metadata?.description || artifact.metadata?.description
         if(description) resourceType.description = description
         const icon = cloudType.metadata?.thumbnail_url || artifact.metadata?.thumbnail_url
         if(icon) resourceType.icon = icon
         if(artifact.dependencies && Object.keys(artifact.dependencies).length) {
-            resourceType.metadata = {components: Object.values(artifact.dependencies).flatMap(typeRefNames)}
+            resourceType.metadata = {components: Object.values(artifact.dependencies).flatMap(refs => typeRefNames(refs))}
         }
         types[name] = resourceType
     }

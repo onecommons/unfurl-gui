@@ -743,6 +743,11 @@ const actions = {
 
             await dispatch('fetchTypesForParams', {params})
             targetType = cloneDeep(getters.resolveResourceTypeFromAny(selection.name))
+            // the cloudmap holds one version of a type: the revision fetched may not define it
+            if(!targetType || targetType._sourceinfo?.incomplete) {
+                const source = selection._sourceinfo?.url ? ` from ${selection._sourceinfo.url}` : ''
+                throw new Error(`Could not load the type ${selection.title || selection.name}${source}: the version it fetched doesn't define it.`)
+            }
 
         } else { targetType = cloneDeep(selection) }
 

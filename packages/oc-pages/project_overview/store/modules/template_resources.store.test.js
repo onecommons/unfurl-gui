@@ -229,6 +229,72 @@ describe('creating a resource', () => {
         expect(prepared(store).ResourceTemplate.__shared_db).toMatchObject({name: '__shared_db'})
     })
 
+    // a type std defines that the blueprint doesn't import, as cloudmapTypes offers it
+    const STD = 'https://unfurl.cloud/onecommons/std.git'
+    const ELASTICACHE = 'ElastiCache@unfurl.cloud/onecommons/std:aws/cache'
+    const placeholder = {
+        __typename: 'ResourceType', name: ELASTICACHE, title: 'ElastiCache', extends: [ELASTICACHE, 'Cache'],
+        requirements: [], inputsSchema: {}, implementations: ['create'], implementation_requirements: [],
+        directives: [], metadata: {},
+        _sourceinfo: {file: 'dummy-ensemble.yaml', url: STD, incomplete: true},
+    }
+    // what std's /types says of it, once std is a repository to export
+    const complete = {
+        name: ELASTICACHE, title: 'ElastiCache', extends: [ELASTICACHE, 'Cache'], requirements: [], directives: [],
+        implementations: ['create'], implementation_requirements: [], metadata: {},
+        inputsSchema: {properties: {node_type: {default: 'cache.t3.micro'}}},
+        _sourceinfo: {file: 'aws/cache.yaml', url: STD},
+    }
+
+    it("creates a library's type it doesn't import, fetched from the library and imported from its module", async () => {
+        const store = await loadedStore()
+        fetchTypeRepositories.mockImplementation(async repositories => ({
+            types: {[ELASTICACHE]: repositories.some(repo => repo.temp && repo.url == STD) ? complete : placeholder},
+            nestedTemplatesByPrimary: {},
+        }))
+        await store.dispatch('fetchTypesForParams', {params: {}})
+        const cache = store.getters.getDependencies('the_app')[1]
+        const offered = store.getters.availableResourceTypesForRequirement(cache)
+        expect(offered.map(t => t.name)).toContain(ELASTICACHE)
+
+        await store.dispatch('createNodeResource', {
+            dependentName: 'the_app', dependentRequirement: 'cache', requirement: cache.constraint,
+            name: 'cache1', title: 'ElastiCache', selection: offered.find(t => t.name == ELASTICACHE),
+        })
+
+        // std became a repository to fetch types from, and the types were fetched again
+        expect(fetchTypeRepositories).toHaveBeenLastCalledWith(
+            expect.arrayContaining([expect.objectContaining({url: STD, file: 'dummy-ensemble.yaml', temp: true})]),
+            expect.objectContaining({cloudmap: false}))
+        const card = store.state.templates.resourceTemplates.cache1
+        expect(card.type).toBe(ELASTICACHE)
+        expect(card._sourceinfo).toEqual({file: 'aws/cache.yaml', url: STD})
+        expect(card.directives).toEqual([])
+        expect(store.getters.resourceTemplateInputsSchema('cache1').properties).toHaveProperty('node_type')
+
+        // saved with the module to import, not the placeholder's library
+        const saved = prepared(store).ResourceTemplate.cache1
+        expect(saved).toMatchObject({type: ELASTICACHE, _sourceinfo: {file: 'aws/cache.yaml', url: STD}})
+        expect(saved._sourceinfo).not.toHaveProperty('incomplete')
+        expect(prepared(store).ResourceTemplate.the_app.dependencies.find(d => d.name == 'cache').match).toBe('cache1')
+    })
+
+    it("refuses a library's type the version it fetched doesn't define", async () => {
+        const store = await loadedStore()
+        fetchTypeRepositories.mockResolvedValue({types: {[ELASTICACHE]: placeholder}, nestedTemplatesByPrimary: {}})
+        await store.dispatch('fetchTypesForParams', {params: {}})
+        const cache = store.getters.getDependencies('the_app')[1]
+
+        await expect(store.dispatch('createNodeResource', {
+            dependentName: 'the_app', dependentRequirement: 'cache', requirement: cache.constraint,
+            name: 'cache1', title: 'ElastiCache', selection: placeholder,
+        })).rejects.toThrow(`Could not load the type ElastiCache from ${STD}`)
+
+        expect(store.state.templates.resourceTemplates).not.toHaveProperty('cache1')
+        expect(store.getters.getDependencies('the_app')[1].match).toBeNull()
+        expect(prepared(store).ResourceTemplate?.cache1).toBeUndefined()
+    })
+
     it('refuses to connect nothing', async () => {
         const store = await loadedStore()
         await expect(store.dispatch('connectNodeResource', {dependentName: 'the_app', dependentRequirement: 'cache'}))

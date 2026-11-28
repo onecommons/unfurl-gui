@@ -68,13 +68,15 @@ describe('fetchTypeRepositories', () => {
         },
     }
 
-    let cloudmapResponse
+    let cloudmapResponse, librariesResponse
     beforeEach(() => {
         cloudmapResponse = {result: {}}
+        librariesResponse = {result: {}}
         axios.get.mockImplementation(async url => {
             if(url.includes('/cloudmap?')) {
-                if(cloudmapResponse instanceof Error) throw cloudmapResponse
-                return {data: cloudmapResponse}
+                const response = url.includes('kind=artifacts') ? librariesResponse : cloudmapResponse
+                if(response instanceof Error) throw response
+                return {data: response}
             }
             const project = decodeURIComponent(url.match(/auth_project=([^&]+)/)[1])
             return {data: typesFor[project]}
@@ -84,7 +86,9 @@ describe('fetchTypeRepositories', () => {
     afterEach(() => console.warn.mockRestore())
 
     const typesRequested = () => urlsRequested().filter(url => url.includes('/types?'))
-    const cloudmapRequested = () => urlsRequested().filter(url => url.includes('/cloudmap?'))
+    // the types; the type libraries are a request of their own, once a page
+    const cloudmapRequested = () => urlsRequested().filter(url => url.includes('/cloudmap?') && url.includes('kind=types'))
+    const librariesRequested = () => urlsRequested().filter(url => url.includes('/cloudmap?') && url.includes('kind=artifacts'))
 
     const repositories = [
         {url: 'https://gitlab.example/org/base#main'},
@@ -128,10 +132,10 @@ describe('fetchTypeRepositories', () => {
         expect(cloudmapRequested()).toEqual([expect.stringContaining('auth_project=tester%2Fdashboard')])
         const params = cloudmapParams()
         expect(params.get('kind')).toBe('types')
-        expect(params.get('exists')).toBe('/source')
+        // blueprints' roots, and the types libraries record implementations for
+        expect(params.getAll('any')).toEqual(['/source,/unfurl.tosca.metadata/implementations'])
         expect(params.get('rels')).toBe('source,source/repository')
         // no environment: every blueprint, as before
-        expect(params.has('any')).toBe(false)
         expect(types[BLUEPRINT]).toMatchObject({
             title: 'Blog', directives: ['substitute'],
             _sourceinfo: {url: 'https://gitlab.example/org/blog.git', file: 'ensemble-template.yaml', incomplete: true},
@@ -147,7 +151,8 @@ describe('fetchTypeRepositories', () => {
         await server.fetchTypeRepositories(repositories.slice(0, 1))
 
         expect(cloudmapRequested()).toHaveLength(2)
-        expect(cloudmapParams().get('any')).toBe(
+        expect(librariesRequested()).toHaveLength(1)
+        expect(cloudmapParams().getAll('any')[1]).toBe(
             `!/dependencies/implementation_requirements,/dependencies/implementation_requirements:>${JSON.stringify([AWS])}`)
         // the connections go to the cloudmap, not to /types
         expect(typesRequested().some(url => url.includes('connections'))).toBe(false)
@@ -157,6 +162,60 @@ describe('fetchTypeRepositories', () => {
         cloudmapResponse = {...blueprintTypes, followed_truncated: true}
         await server.fetchTypeRepositories(repositories.slice(0, 1))
         expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('stopped following at its cap'), expect.anything())
+    })
+
+    // a type library's types: no source, found through the library in their package's repository
+    const LIBRARY = 'git://gitlab.example/org/lib.git#:dummy-ensemble.yaml'
+    const CACHE = 'Cache@gitlab.example/org/lib:cache'
+    // base's package, which base's export imports: at the version it imports
+    const IMPORTED = 'Shared@gitlab.example/org/base:shared'
+    const NEWER = 'Compute@gitlab.example/org/base:compute'
+    const libraryTypes = {
+        result: {types: {
+            ...blueprintTypes.result.types,
+            [CACHE]: {extends: [CACHE], 'unfurl.tosca.metadata': {implementations: ['create']}},
+            [IMPORTED]: {extends: [IMPORTED], 'unfurl.tosca.metadata': {implementations: ['create']}},
+            [NEWER]: {extends: [NEWER], 'unfurl.tosca.metadata': {implementations: ['create']}},
+        }},
+        followed: blueprintTypes.followed,
+    }
+    const libraries = {
+        result: {artifacts: {[LIBRARY]: {}, 'git://gitlab.example/org/base.git#:dummy-ensemble.yaml': {}}},
+        followed: {repositories: {
+            'git://gitlab.example/org/lib.git': {protocols: ['https']},
+            'git://gitlab.example/org/base.git': {protocols: ['https']},
+        }},
+    }
+
+    it("offers the types of libraries the repositories don't import, to be fetched from the library", async () => {
+        cloudmapResponse = libraryTypes
+        librariesResponse = libraries
+        const exported = {...typesFor['org/base'], ResourceType: {...typesFor['org/base'].ResourceType, [IMPORTED]: {name: IMPORTED}}}
+        const get = axios.get.getMockImplementation()
+        axios.get.mockImplementation(async url => url.includes('/types?') ? {data: exported} : get(url))
+        const {types} = await server.fetchTypeRepositories(repositories.slice(0, 1))
+
+        expect(types[CACHE]).toMatchObject({
+            directives: [],
+            _sourceinfo: {url: 'https://gitlab.example/org/lib.git', file: 'dummy-ensemble.yaml', incomplete: true},
+        })
+        // the imported package's own export stands: its type stays complete, and
+        // one its version doesn't define (the cloudmap may record a newer one) isn't offered
+        expect(types[IMPORTED]).toEqual({name: IMPORTED})
+        expect(types[NEWER]).toBeUndefined()
+        expect(types[BLUEPRINT].directives).toEqual(['substitute'])
+        expect(librariesRequested()[0]).toContain('type=cloudmap.artifacts.tosca.TypeLibrary')
+    })
+
+    it("keeps the blueprints when the libraries can't be read, and asks again next time", async () => {
+        cloudmapResponse = libraryTypes
+        librariesResponse = new Error('unavailable')
+        const {types} = await server.fetchTypeRepositories(repositories.slice(0, 1))
+        expect(Object.keys(types)).toContain(BLUEPRINT)
+        expect(types[CACHE]).toBeUndefined()
+
+        await server.fetchTypeRepositories(repositories.slice(0, 1), {connections: ['x']})
+        expect(librariesRequested()).toHaveLength(2)
     })
 
     // on Unfurl Cloud with no cloudmap project the path was '', and asking

@@ -868,6 +868,20 @@ repositories:
         cloudmap.artifacts.tosca.ServiceTemplate:
       unfurl.yaml:
         cloudmap.artifacts.unfurl.Project:
+  # written by hand: see TestCompute@unfurl.cloud/onecommons/testing/type_library_fixture
+  git://unfurl.cloud/onecommons/testing/type_library_fixture.git:
+    path: onecommons/testing/type_library_fixture
+    name: type_library_fixture
+    protocols:
+    - https
+    - ssh
+    project_url: https://unfurl.cloud/onecommons/testing/type_library_fixture
+    default_branch: main
+    contains:
+      service_template.yaml:
+        cloudmap.artifacts.tosca.TypeLibrary:
+      unfurl.yaml:
+        cloudmap.artifacts.unfurl.Project:
   git://unfurl.cloud/onecommons/unfurl-cloudmap-exporter.git:
     path: onecommons/unfurl-cloudmap-exporter
     name: unfurl-cloudmap-exporter
@@ -2598,6 +2612,10 @@ artifacts:
           - references/git:~1~1unfurl.cloud~1onecommons~1std#v1.1.1:./cloudmap.artifacts.unfurl.Package/version
           - type/cloudmap.artifacts.tosca.ServiceTemplate/version
         dependent: true
+  # written by hand: see TestCompute@unfurl.cloud/onecommons/testing/type_library_fixture
+  git://unfurl.cloud/onecommons/testing/type_library_fixture.git#:service_template.yaml:
+    type:
+      cloudmap.artifacts.tosca.TypeLibrary:
   git://unfurl.cloud/onecommons/unfurl-gui.git#:.github/workflows/dryrun.yml:
     type:
       cloudmap.artifacts.GitHubWorkflow:
@@ -15887,6 +15905,28 @@ types:
           - kind
           - metadata/title
           - name
+  # written by hand from the library's /types export: the one type the
+  # fixture's library onecommons/testing/type_library_fixture defines, which
+  # no test blueprint imports (library-type.cy.js picks it)
+  TestCompute@unfurl.cloud/onecommons/testing/type_library_fixture:
+    name: TestCompute@unfurl.cloud/onecommons/testing/type_library_fixture
+    kind: component
+    extends:
+    - TestCompute@unfurl.cloud/onecommons/testing/type_library_fixture
+    - Compute@unfurl.cloud/onecommons/std:generic_types
+    - ServiceHost@unfurl.cloud/onecommons/std:generic_types
+    - tosca.nodes.Root
+    - tosca.capabilities.Node
+    - tosca.capabilities.Root
+    metadata:
+      title: Test Compute
+      description: A compute instance that exists only for unfurl-gui's tests.
+    unfurl.tosca.metadata:
+      implementations:
+      - configure
+      operations:
+      - configure
+      deployable: true
   UnfurlCNamedDNSZone@unfurl.cloud/onecommons/std:dns_services:
     name: UnfurlCNamedDNSZone@unfurl.cloud/onecommons/std:dns_services
     kind: component
