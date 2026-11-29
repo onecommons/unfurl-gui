@@ -3,6 +3,7 @@
 // as the ResourceType shape formatted-data.js and the chart read.
 import _ from 'lodash'
 import {getCloudmap, getCloudmapFacets} from 'oc_vue_shared/client_utils/unfurl-server'
+import {resourceTypeExtends} from 'oc_vue_shared/client_utils/cloudmap-types'
 
 import type {components} from 'oc_vue_shared/client_utils/unfurl-server-api'
 
@@ -37,7 +38,7 @@ export function cloudmapTypeToResourceType(key: string, record: CloudmapType): R
         __typename: 'ResourceType',
         name,
         title: metadata.title || name.split('@')[0],
-        extends: record.extends || [name],
+        extends: resourceTypeExtends(name, record.extends),
         implementations: recorded?.implementations || [],
         implementation_requirements: Object.keys(record.dependencies?.[PROVIDERS] || {}),
         metadata: {
@@ -220,7 +221,7 @@ const componentPromises: Record<string, Promise<ResourceType[]>> = {}
 // dependencies, as connection types. They aren't components: the chart
 // already shows them as where the bubble sits.
 function isProvider(name: string, record?: CloudmapType) {
-    if(record?.extends) return record.extends.some(ancestor => ancestor.startsWith('tosca.relationships.'))
+    if(record?.extends) return resourceTypeExtends(name, record.extends).some(ancestor => ancestor.startsWith('tosca.relationships.'))
     return name.includes('ConnectsTo')
 }
 

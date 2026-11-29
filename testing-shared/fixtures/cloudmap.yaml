@@ -16473,7 +16473,6 @@ types:
     name: cloudmap.artifacts.Root
     kind: artifact
     extends:
-    - cloudmap.artifacts.Root
     - tosca.artifacts.Root
     metadata:
       title: Root
@@ -16483,7 +16482,6 @@ types:
     name: cloudmap.artifacts.Attestation
     kind: artifact
     extends:
-    - cloudmap.artifacts.Attestation
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
     metadata:
@@ -16495,7 +16493,6 @@ types:
     name: cloudmap.artifacts.CloudMapAnalyzer
     kind: artifact
     extends:
-    - cloudmap.artifacts.CloudMapAnalyzer
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
     metadata:
@@ -16506,7 +16503,6 @@ types:
     name: cloudmap.artifacts.Pipeline
     kind: artifact
     extends:
-    - cloudmap.artifacts.Pipeline
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
     metadata:
@@ -16518,7 +16514,6 @@ types:
     name: cloudmap.artifacts.GenericPackage
     kind: artifact
     extends:
-    - cloudmap.artifacts.GenericPackage
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
     metadata:
@@ -16529,7 +16524,6 @@ types:
     name: cloudmap.artifacts.Empty
     kind: artifact
     extends:
-    - cloudmap.artifacts.Empty
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
     metadata:
@@ -16539,7 +16533,6 @@ types:
     name: cloudmap.artifacts.Group
     kind: artifact
     extends:
-    - cloudmap.artifacts.Group
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
     metadata:
@@ -16549,7 +16542,6 @@ types:
     name: cloudmap.artifacts.AbstractBlueprint
     kind: artifact
     extends:
-    - cloudmap.artifacts.AbstractBlueprint
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
     metadata:
@@ -16559,7 +16551,6 @@ types:
     name: cloudmap.artifacts.Containerfile
     kind: artifact
     extends:
-    - cloudmap.artifacts.Containerfile
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
     metadata:
@@ -16569,7 +16560,6 @@ types:
     name: cloudmap.artifacts.CloudMap
     kind: artifact
     extends:
-    - cloudmap.artifacts.CloudMap
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
     metadata:
@@ -16579,7 +16569,6 @@ types:
     name: cloudmap.artifacts.tosca.ServiceTemplate
     kind: artifact
     extends:
-    - cloudmap.artifacts.tosca.ServiceTemplate
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
     metadata:
@@ -16589,7 +16578,6 @@ types:
     name: cloudmap.artifacts.tosca.TypeLibrary
     kind: artifact
     extends:
-    - cloudmap.artifacts.tosca.TypeLibrary
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
     metadata:
@@ -16600,7 +16588,6 @@ types:
     name: cloudmap.artifacts.unfurl.Ensemble
     kind: artifact
     extends:
-    - cloudmap.artifacts.unfurl.Ensemble
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
     metadata:
@@ -16611,7 +16598,6 @@ types:
     name: cloudmap.artifacts.unfurl.Project
     kind: artifact
     extends:
-    - cloudmap.artifacts.unfurl.Project
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
     metadata:
@@ -16622,7 +16608,6 @@ types:
     name: cloudmap.artifacts.unfurl.Package
     kind: artifact
     extends:
-    - cloudmap.artifacts.unfurl.Package
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
     metadata:
@@ -16633,7 +16618,6 @@ types:
     name: cloudmap.artifacts.oci.Image
     kind: artifact
     extends:
-    - cloudmap.artifacts.oci.Image
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
     metadata:
@@ -16643,7 +16627,6 @@ types:
     name: cloudmap.artifacts.PullRequest
     kind: artifact
     extends:
-    - cloudmap.artifacts.PullRequest
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
     metadata:
@@ -16653,7 +16636,6 @@ types:
     name: cloudmap.artifacts.CommitMessage
     kind: artifact
     extends:
-    - cloudmap.artifacts.CommitMessage
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
     metadata:
@@ -16663,7 +16645,6 @@ types:
     name: cloudmap.artifacts.CIRun
     kind: artifact
     extends:
-    - cloudmap.artifacts.CIRun
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
     metadata:
@@ -16675,7 +16656,6 @@ types:
     name: cloudmap.artifacts.GitLabPipelineRun
     kind: artifact
     extends:
-    - cloudmap.artifacts.GitLabPipelineRun
     - cloudmap.artifacts.CIRun
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
@@ -16686,7 +16666,6 @@ types:
     name: cloudmap.artifacts.GitHubRun
     kind: artifact
     extends:
-    - cloudmap.artifacts.GitHubRun
     - cloudmap.artifacts.CIRun
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
@@ -16697,7 +16676,6 @@ types:
     name: cloudmap.artifacts.GitHubWorkflow
     kind: artifact
     extends:
-    - cloudmap.artifacts.GitHubWorkflow
     - cloudmap.artifacts.Pipeline
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
@@ -16708,7 +16686,6 @@ types:
     name: cloudmap.artifacts.GitLabPipeline
     kind: artifact
     extends:
-    - cloudmap.artifacts.GitLabPipeline
     - cloudmap.artifacts.Pipeline
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
@@ -16719,7 +16696,6 @@ types:
     name: cloudmap.artifacts.InTotoAttestation
     kind: artifact
     extends:
-    - cloudmap.artifacts.InTotoAttestation
     - cloudmap.artifacts.Attestation
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
@@ -16730,7 +16706,6 @@ types:
     name: cloudmap.artifacts.SpdxDocument
     kind: artifact
     extends:
-    - cloudmap.artifacts.SpdxDocument
     - cloudmap.artifacts.Attestation
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
@@ -16741,7 +16716,6 @@ types:
     name: cloudmap.artifacts.CycloneDxBom
     kind: artifact
     extends:
-    - cloudmap.artifacts.CycloneDxBom
     - cloudmap.artifacts.Attestation
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
@@ -16752,7 +16726,6 @@ types:
     name: cloudmap.artifacts.SlsaProvenance02
     kind: artifact
     extends:
-    - cloudmap.artifacts.SlsaProvenance02
     - cloudmap.artifacts.Attestation
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
@@ -16763,7 +16736,6 @@ types:
     name: cloudmap.artifacts.SlsaProvenance1
     kind: artifact
     extends:
-    - cloudmap.artifacts.SlsaProvenance1
     - cloudmap.artifacts.Attestation
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root
@@ -16774,7 +16746,6 @@ types:
     name: cloudmap.artifacts.BuildkitProvenance
     kind: artifact
     extends:
-    - cloudmap.artifacts.BuildkitProvenance
     - cloudmap.artifacts.Attestation
     - cloudmap.artifacts.Root
     - tosca.artifacts.Root

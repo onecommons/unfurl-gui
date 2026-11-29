@@ -25,7 +25,7 @@ def builtin_types(definitions: dict) -> dict:
     artifact_types = definitions.get("artifact_types") or {}
 
     def ancestors(name: str) -> list:
-        chain = [name]
+        chain = []
         parent = (artifact_types.get(name) or {}).get("derived_from")
         while parent:
             chain.append(parent)

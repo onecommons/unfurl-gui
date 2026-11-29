@@ -2,7 +2,7 @@
 // (cloudmap-types.ts cloudmapTypes), from a
 // /cloudmap?kind=types&any=/source,/unfurl.tosca.metadata/implementations&follow&rels=source,source/repository
 // answer and the type libraries'
-import {cloudmapTypes} from './cloudmap-types'
+import {cloudmapTypes, resourceTypeExtends} from './cloudmap-types'
 
 const BASEROW = 'Baserow@gitlab.com/onecommons/blueprints/baserow'
 const BASEROW_SOURCE = 'git://unfurl.cloud/onecommons/blueprints/baserow.git#:ensemble-template.yaml%23spec/service_template'
@@ -19,8 +19,9 @@ const response = {
             metadata: {title: 'Baserow', description: 'A no-code database'},
             'unfurl.tosca.metadata': {implementations: ['create']},
         },
-        // no title or implementations, and its repository wasn't followed
-        [GHOST]: {extends: [GHOST, WEBAPP], source: GHOST_SOURCE},
+        // no title or implementations, and its repository wasn't followed;
+        // recorded as the analyzer now records extends: ancestors only
+        [GHOST]: {extends: [WEBAPP], source: GHOST_SOURCE},
         // a library's type, recorded only as a blueprint's dependency: no implementations
         [WEBAPP]: {extends: [WEBAPP]},
     }},
@@ -124,4 +125,17 @@ it("makes a placeholder for each type a library defines, to be fetched from the 
 
 it("leaves a library's types out without the libraries", () => {
     expect(cloudmapTypes(libraryResponse)).toEqual({})
+})
+
+it("puts the type itself first in extends, whichever way its record was written", () => {
+    // ancestors only, as the analyzer records them, and with the type itself
+    // first, as records written before that still are
+    expect(resourceTypeExtends(GHOST, [WEBAPP])).toEqual([GHOST, WEBAPP])
+    expect(resourceTypeExtends(GHOST, [GHOST, WEBAPP])).toEqual([GHOST, WEBAPP])
+    expect(resourceTypeExtends(WEBAPP, [])).toEqual([WEBAPP])
+    expect(resourceTypeExtends(WEBAPP, undefined)).toEqual([WEBAPP])
+
+    const types = cloudmapTypes(response)
+    expect(types[GHOST].extends).toEqual([GHOST, WEBAPP])
+    expect(types[BASEROW].extends).toEqual([BASEROW, WEBAPP, 'tosca.nodes.Root'])
 })

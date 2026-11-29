@@ -60,6 +60,15 @@ export interface CloudmapResourceType {
     metadata: {components?: string[]}
 }
 
+/**
+ * A ResourceType's `extends`, which starts with the type itself, from a
+ * cloudmap type record's, which holds only its ancestors. A record written
+ * before the analyzer stopped recording the type itself still names it.
+ */
+export function resourceTypeExtends(name: string, recorded?: string[] | null): string[] {
+    return [name, ...(recorded ?? []).filter(ancestor => ancestor != name)]
+}
+
 export function typeRefNames(refs: TypeRefs): string[] {
     if(!refs) return []
     if(typeof refs == 'string') return [refs]
@@ -134,7 +143,7 @@ export function cloudmapTypes(response: CloudmapResponse | undefined, libraries?
             // a type record is keyed, and its extends written, by global names
             name,
             requirements: [],
-            extends: cloudType.extends || [name],
+            extends: resourceTypeExtends(name, cloudType.extends),
             title: cloudType.metadata?.title || name.split('@')[0].split('.').pop()!,
             _sourceinfo: {file: splitGitUrl(artifactUrl).path, url: gitUrl, incomplete: true},
             inputsSchema: {},
