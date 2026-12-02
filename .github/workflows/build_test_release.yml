@@ -1,10 +1,16 @@
 name: Build, Test, Release
 
-on: [push]
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      unfurl_server_image:
+        description: The unfurl image the tests run the server and unfurl itself from
+        default: ghcr.io/onecommons/unfurl:latest-server
 
 env:
-  UNFURL_BRANCH: rust-merge
-  UNFURL_SERVER_IMAGE: ghcr.io/onecommons/unfurl:local-cloud-endpoint-server
+  # a push has no inputs, so it takes the same default
+  UNFURL_SERVER_IMAGE: ${{ inputs.unfurl_server_image || 'ghcr.io/onecommons/unfurl:latest-server' }}
   GCP_DNS_ZONE: deploythis.io
   AWS_DNS_ZONE: opencloudservices.net
 
