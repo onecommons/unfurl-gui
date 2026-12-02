@@ -22,7 +22,11 @@ const path = require('path')
 const postcss = require('postcss')
 const cssnano = require('cssnano')
 
-const GDK = process.argv[2] || process.env.GDK_PATH || '/Users/adam/_dev/gdk-oc/gitlab'
+const GDK = process.argv[2] || process.env.GDK_PATH
+if(!GDK) {
+  console.error('usage: vendor-gitlab-css.js <path to a GDK gitlab checkout> (or set GDK_PATH)')
+  process.exit(2)
+}
 const BUILDS = path.join(GDK, 'app/assets/builds')
 const OUT = path.resolve(__dirname, '../../public/assets')
 
