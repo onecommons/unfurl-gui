@@ -153,12 +153,12 @@ describe('the deployment-info store', () => {
     })
 
     it('expects an active pipeline in the fork, but not in standalone', () => {
-        const ctx = context({pipelines: [{id: 2}]})
+        const ctx = context({pipelines: [{id: 2, variables: {WORKFLOW: 'undeploy'}}]})
         actions.populateDeploymentItems(ctx, items)
         expect(ctx.commit).toHaveBeenCalledWith('createError', expect.objectContaining({message: expect.stringContaining('Active pipeline expected')}), {root: true})
 
         window.gon.unfurl_gui = true
-        const standalone = context({pipelines: [{id: 2}]})
+        const standalone = context({pipelines: [{id: 2, variables: {WORKFLOW: 'undeploy'}}]})
         actions.populateDeploymentItems(standalone, items)
         expect(standalone.commit).not.toHaveBeenCalledWith('createError', expect.anything(), expect.anything())
     })
@@ -187,6 +187,25 @@ describe('the deployment-info store', () => {
             expect(getters.deploymentItemDirect(ctx.state)({environment: 'prod', deployment: {name: 'app'}}).job).toMatchObject({id: '30'})
             await jest.runOnlyPendingTimersAsync()
             expect(ctx.dispatch).not.toHaveBeenCalled()
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    // the deploy job is delayed, so for a few seconds GitLab lists it as scheduled
+    it('waits for a deploy job that is still scheduled, but not for an autostop', async () => {
+        jest.useFakeTimers()
+        try {
+            const deploy = {...context({pipelines: [{id: 2, variables: {WORKFLOW: 'deploy'}}]}), dispatch: jest.fn()}
+            actions.populateDeploymentItems(deploy, items)
+            expect(deploy.commit).not.toHaveBeenCalledWith('createError', expect.anything(), expect.anything())
+            await jest.runOnlyPendingTimersAsync()
+            expect(deploy.dispatch).toHaveBeenCalledWith('populateJobsList')
+
+            const autostop = {...context({pipelines: [{id: 1}, {id: 2, variables: {WORKFLOW: 'undeploy'}}]}), dispatch: jest.fn()}
+            actions.populateDeploymentItems(autostop, items)
+            await jest.runOnlyPendingTimersAsync()
+            expect(autostop.dispatch).not.toHaveBeenCalled()
         } finally {
             jest.useRealTimers()
         }

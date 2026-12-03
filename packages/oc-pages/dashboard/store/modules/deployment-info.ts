@@ -82,7 +82,8 @@ const mutations = {
 
 // A deploy records its pipeline in the deploy path as it is triggered, and the
 // page it lands on lists the jobs straight away, often before GitLab has
-// created the pipeline's job. Ask again for a while rather than show a
+// created the pipeline's job, or while that delayed job is still scheduled to
+// start in a few seconds. Ask again for a while rather than show a
 // deployment with no job until the page is reloaded. Counted per pipeline: one
 // whose retries are spent never got a job, and is reported as before.
 const PENDING_JOB_RETRIES = 10
@@ -117,7 +118,10 @@ const actions = {
 
 
                     const newest: DeploymentItemContext['pipeline'] = _.last(context.deployPath?.pipelines)
-                    const newestPending = !!newest && !window.gon.unfurl_gui && !getters.jobByPipelineId(newest.id) &&
+                    const newestJob = newest && getters.jobByPipelineId(newest.id)
+                    // a scheduled undeploy is the autostop, which can be days away
+                    const startingSoon = newestJob?.status == 'SCHEDULED' && newest?.variables?.WORKFLOW != 'undeploy'
+                    const newestPending = !!newest && !window.gon.unfurl_gui && (!newestJob || startingSoon) &&
                         (pendingJobRetries[newest.id] || 0) < PENDING_JOB_RETRIES
                     if(newestPending) pendingPipelineIds.add(String(newest.id))
 
