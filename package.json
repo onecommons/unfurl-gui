@@ -25,6 +25,7 @@
     "generate:readme": "./scripts/src/generate-readme.js",
     "generate:unfurl-server-api": "openapi-typescript ${UNFURL_OPENAPI:-../unfurl/unfurl/server/openapi.json} --empty-objects-unknown -o packages/oc-pages/vue_shared/client_utils/unfurl-server-api.ts && node scripts/src/generate-cloudmap-fields.mjs ${UNFURL_OPENAPI:-../unfurl/unfurl/server/openapi.json}",
     "lint": "eslint src packages/oc-pages",
+    "postinstall": "git config core.hooksPath .githooks || true",
     "typecheck": "tsc --noEmit -p . && vue-tsc --noEmit -p tsconfig.components.json && node scripts/src/typecheck-strict-components.js",
     "apollo": "vue-cli-service apollo:dev --generate-schema",
     "apollo:schema:generate": "APOLLO_SCHEMA_GENERATE=1 vue-cli-service apollo:schema:generate --output ./graphql/schema",
