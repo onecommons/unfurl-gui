@@ -31,4 +31,10 @@ describe('lookupNumberOfComments', () => {
         await expect(lookupNumberOfComments('/group/proj/-/issues/3')).resolves.toBe(2)
         expect(axios.get).toHaveBeenCalledWith('/group/proj/-/issues/3/discussions.json')
     })
+
+    it('asks the issue when GitLab links it as a work item', async () => {
+        axios.get.mockResolvedValue({data: discussions})
+        await lookupNumberOfComments('https://host/group/proj/-/work_items/3')
+        expect(axios.get).toHaveBeenCalledWith('https://host/group/proj/-/issues/3/discussions.json')
+    })
 })

@@ -21,7 +21,9 @@ export function countComments(discussions: Discussion[]) {
 }
 
 export async function lookupNumberOfComments(commentsIssueUrl: string) {
-    const discussions: Discussion[] = (await axios.get(`${commentsIssueUrl}/discussions.json`))?.data
+    // GitLab 19 links issues as work items, which have no discussions.json
+    const issueUrl = commentsIssueUrl.replace(/\/-\/work_items\/(\d+)$/, '/-/issues/$1')
+    const discussions: Discussion[] = (await axios.get(`${issueUrl}/discussions.json`))?.data
 
     return countComments(discussions)
 }
