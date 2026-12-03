@@ -1,5 +1,5 @@
 <script lang="ts">
-import {defineComponent} from 'vue'
+import {defineComponent, reactive} from 'vue'
 import { GlIcon, GlTable, GlFormInput, GlTooltipDirective } from "@gitlab/ui";
 import _ from 'lodash';
 import { __, n__ } from '~/locale';
@@ -134,7 +134,7 @@ function* expandRows(fields: TableField[], children: Row[], _depth = 0, parent: 
 
       parentRow.shouldDisplay = function(this: Row): boolean {
         if(this._depth == 0) return true;
-        return parentRow._expanded && ((!parentRow._parent) || parentRow._parent.shouldDisplay());
+        return this._expanded && ((!this._parent) || this._parent.shouldDisplay());
       };
 
       parentRow.isChild = function(this: Row) {
@@ -209,7 +209,8 @@ export default defineComponent({
         result.push(row);
       }
       (window as any).items = result
-      return result;
+      // gl-table filters again only when a row's _expanded changes through a proxy
+      return reactive(result);
     },
     _fields(): Column[] {
       const result: Column[] = this.useCollapseAll? [{key: "selected", label: "", thStyle: {width: '0px'}}] : [];

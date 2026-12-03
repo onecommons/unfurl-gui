@@ -1,4 +1,5 @@
 import {shallowMount} from '@vue/test-utils'
+import {computed} from 'vue'
 import Vuex from 'vuex'
 import TableComponent from './table.vue'
 
@@ -40,5 +41,21 @@ describe('table rows', () => {
         expect(child._parent._children).toContain(child)
         expect(Object.keys(child)).not.toContain('_parent')
         expect(() => JSON.stringify(rows)).not.toThrow()
+    })
+
+    // gl-table caches its filtered rows, and Vue 3 only notices changes made
+    // through a proxy: expanding a cell did nothing
+    test('are filtered again when a cell is expanded or collapsed', () => {
+        const wrapper = shallowMount(TableComponent, {
+            props: {items, fields},
+            global: {plugins: [new Vuex.Store({})]},
+        })
+        const visible = computed(() => wrapper.vm._items.filter(row => wrapper.vm.filterFn(row)).length)
+        const collapsed = visible.value
+
+        wrapper.vm.toggleExpanded(0, 1)
+        expect(visible.value).toBe(collapsed + 2)
+        wrapper.vm.toggleExpanded(0, 1)
+        expect(visible.value).toBe(collapsed)
     })
 })
