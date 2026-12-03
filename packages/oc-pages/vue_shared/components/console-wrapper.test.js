@@ -52,6 +52,29 @@ describe('leaving the page', () => {
         expect(compatibilityUnmountJobConsole).toHaveBeenCalledWith(app)
         expect(jest.getTimerCount()).toBe(0)
     })
+
+    it('stops when the page is left while the dashboard reloads after the job completes', async () => {
+        const job = {complete: false}
+        compatibilityMountJobConsole.mockResolvedValue({$store: {state: {job, jobLog: [{lineNumber: 1, content: []}]}}})
+        const wrapper = mountConsole()
+        await flushPromises()
+        await jest.runOnlyPendingTimersAsync()
+
+        let reloaded
+        wrapper.vm.onComplete = () => new Promise(resolve => { reloaded = resolve })
+        job.complete = true
+        jest.runOnlyPendingTimers()
+        wrapper.unmount()
+        const errors = []
+        const onRejection = e => errors.push(e)
+        process.on('unhandledRejection', onRejection)
+        reloaded()
+        await flushPromises()
+        process.off('unhandledRejection', onRejection)
+
+        expect(errors).toEqual([])
+        expect(jest.getTimerCount()).toBe(0)
+    })
 })
 
 // The stylesheet caps a loaded console at 700px; sizing it to the viewport

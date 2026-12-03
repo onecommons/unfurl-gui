@@ -96,7 +96,9 @@ export default defineComponent({
                         break
 
                 }
-                const consoleContainer = document.querySelector('#console-container') as HTMLElement
+                const consoleContainer = document.querySelector<HTMLElement>('#console-container')
+                // unmounted while onComplete was awaited, which clearTimeout can't stop
+                if(!consoleContainer) return
                 for(const jobLogSection of state.jobLog) {
                     const newConsoleLength = this.visitJobLogSection(jobLogSection, this.linesRead)
 
