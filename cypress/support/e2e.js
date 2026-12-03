@@ -17,7 +17,7 @@
 import 'cypress-fail-fast'
 import './commands'
 import {dashboardPath} from './dashboard-path'
-import {signIn, impersonateUser} from './auth'
+import {signIn, impersonateUser, interceptSignInPassword} from './auth'
 
 const USERNAME = Cypress.env('OC_USERNAME')
 const PASSWORD = Cypress.env('OC_PASSWORD')
@@ -274,6 +274,8 @@ before(() => {
   })
   if(Cypress.spec.name.startsWith('00_visitor')) return
 
+  interceptSignInPassword()
+
   // see ./auth -- these post to the sign-in endpoint rather than typing into a
   // form that GitLab 19 no longer renders the same way
   if(USERNAME && PASSWORD) {
@@ -305,6 +307,7 @@ before(() => {
 })
 
 beforeEach(() => {
+  interceptSignInPassword()
   setIntercept()
 
   // Both concerns in one handler, because a later cy.intercept on this route

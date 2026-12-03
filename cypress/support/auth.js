@@ -27,12 +27,46 @@
 // set to drive the sign-in form instead of posting to its endpoint
 const FORM_AUTH = Cypress.env('OC_FORM_AUTH')
 
+// a private instance's gateway can ask for a password before everything under
+// /users; see scripts/src/shared/sign-in-password.js
+const SIGN_IN_USER = Cypress.env('OC_SIGN_IN_USER') || 'staging'
+const SIGN_IN_PASSWORD = Cypress.env('OC_SIGN_IN_PASSWORD')
+const GATED = /^\/users([/.?]|$)/
+
+const gateHeaders = path => SIGN_IN_PASSWORD && GATED.test(path)
+  ? {Authorization: `Basic ${btoa(`${SIGN_IN_USER}:${SIGN_IN_PASSWORD}`)}`}
+  : {}
+
+// for pages the browser opens, redirects included. Intercepts are cleared
+// between tests, so this is set in before and beforeEach
+export function interceptSignInPassword() {
+  if(!SIGN_IN_PASSWORD) return
+  const {origin} = new URL(Cypress.config('baseUrl'))
+  // a regular expression, because a glob's /users** doesn't match /users/sign_in
+  cy.intercept({url: new RegExp(`^${Cypress._.escapeRegExp(origin)}/users([/.?]|$)`), middleware: true}, req => {
+    Object.assign(req.headers, gateHeaders(new URL(req.url).pathname))
+  })
+}
+
+// cy.visit follows redirects itself, outside cy.intercept, so a page that sends
+// you to sign in needs the header from the start. GitLab ignores it elsewhere
+if(SIGN_IN_PASSWORD) {
+  Cypress.Commands.overwrite('visit', (visit, ...args) => {
+    const options = typeof args[0] == 'string'? {...args[1], url: args[0]}: {...args[0]}
+    const {origin} = new URL(Cypress.config('baseUrl'))
+    if(new URL(options.url, origin).origin == origin) {
+      options.headers = {...gateHeaders('/users'), ...options.headers}
+    }
+    return visit(options)
+  })
+}
+
 const CSRF_META = /name="csrf-token"[^>]*content="([^"]+)"/
 const CSRF_FIELD = /name="authenticity_token"[^>]*value="([^"]+)"/
 
 // the meta tag is on every page; the form field only on sign-in
 export function withCsrf(path, fn) {
-  cy.request(path).then(({body}) => {
+  cy.request({url: path, headers: gateHeaders(path)}).then(({body}) => {
     const token = (CSRF_META.exec(body) || CSRF_FIELD.exec(body) || [])[1]
     expect(token, `csrf token from ${path}`).to.be.a('string')
     fn(token)
@@ -44,6 +78,7 @@ function signInByEndpoint(username, password) {
     cy.request({
       method: 'POST',
       url: '/users/sign_in',
+      headers: gateHeaders('/users/sign_in'),
       form: true,
       followRedirect: false,
       body: {
@@ -87,6 +122,7 @@ function signOutByEndpoint() {
     cy.request({
       method: 'POST',
       url: '/users/sign_out',
+      headers: gateHeaders('/users/sign_out'),
       form: true,
       followRedirect: false,
       body: {authenticity_token},

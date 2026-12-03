@@ -212,6 +212,14 @@ starting cypress. Nothing else should be waited on: the repository is populated
 slightly before GitLab marks the import finished, and until it does every
 project page redirects to `/-/import`.
 
+### A private instance with a sign-in password
+
+An instance can ask for a password at its gateway before everything under
+`/users` (`sign_in_password` in unfurl_cloud_template). Set
+`OC_SIGN_IN_PASSWORD`, and `OC_SIGN_IN_USER` if the user isn't `staging`, for
+the specs and for the scripts that sign in or create users. It's only sent to
+the instance under test. Unset, nothing changes.
+
 ### What the instance needs
 
 - **A running unfurl-server** on the port `gon.unfurl_server_url` names (8081),

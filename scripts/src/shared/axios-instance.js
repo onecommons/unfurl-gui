@@ -10,4 +10,5 @@ if(process.env['OC_TOKEN']) {
 const { wrapper } = require('axios-cookiejar-support')
 const { CookieJar } = require('tough-cookie')
 const jar = new CookieJar()
-module.exports = wrapper(axios.create({ jar }))
+const { addSignInPassword } = require('./sign-in-password.js')
+module.exports = addSignInPassword(wrapper(axios.create({ jar })))
