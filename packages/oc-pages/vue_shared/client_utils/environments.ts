@@ -1,6 +1,7 @@
 import axios from '~/lib/utils/axios_utils'
 import {postFormDataWithEntries} from './forms'
 import {patchEnv, tryFetchEnvironmentVariables, deleteEnvironmentVariables} from './envvars'
+import type {EnvironmentVariable} from './envvars'
 import { unfurlServerUpdate, unfurlServerExport, fetchTypeRepositories } from './unfurl-server'
 import gql from 'graphql-tag'
 import graphqlClient from 'oc/graphql_shim'
@@ -45,14 +46,6 @@ interface DeploymentError {
     detail: string
     url?: string
     error: unknown
-}
-
-interface EnvironmentVariable {
-    id?: number
-    key: string
-    value: string
-    environment_scope: string
-    [key: string]: unknown
 }
 
 // One project as the provider-dashboard queries return it.

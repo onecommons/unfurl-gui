@@ -45,6 +45,9 @@ export default defineComponent({
   },
   methods: {
     takesValue,
+    updateFrom(key: 'op' | 'value', event: Event) {
+      this.$emit('update', {[key]: (event.target as HTMLInputElement | HTMLSelectElement).value})
+    },
     // the combobox emits the typed text, or the suggestion picked
     setPath(value: string | CloudmapField) {
       const path = typeof value == 'object' ? value.path : value
@@ -119,7 +122,7 @@ export default defineComponent({
       class="qb-control qb-op"
       aria-label="Comparison"
       data-testid="query-op"
-      @change="$emit('update', {op: $event.target.value})"
+      @change="updateFrom('op', $event)"
     >
       <option v-for="op in ops" :key="op.value" :value="op.value">{{ op.label }}</option>
     </select>
@@ -142,7 +145,7 @@ export default defineComponent({
       aria-label="Value"
       :disabled="!takesValue(condition.op)"
       :placeholder="takesValue(condition.op) ? 'value' : ''"
-      @input="$emit('update', {value: $event.target.value})"
+      @input="updateFrom('value', $event)"
     >
     <button type="button" class="qb-remove" :aria-label="removeLabel" @click="$emit('remove')">
       <gl-icon name="close" :size="14" />

@@ -732,7 +732,7 @@ export default defineComponent({
     // another record's -- not on its own node
     typeRefFor(url: string, kind: string): Json | undefined {
       const matches = (entry: Json) => entry?.url == url && (!entry.kind || entry.kind == kind) && entry.type_refs?.length
-      const root = (this.graph?.roots || []).find(matches)
+      const root = (this.graph?.roots || []).find(matches) as Json | undefined
       if(root) return root.type_refs[0]
       for(const nodes of Object.values(this.graph?.sections || {})) {
         for(const node of Object.values(nodes || {})) {
@@ -814,7 +814,7 @@ export default defineComponent({
             class="focus-back"
             :class="{'advanced-open': advancedOpen}"
             type="button"
-            :aria-expanded="String(advancedOpen)"
+            :aria-expanded="advancedOpen ? 'true' : 'false'"
             aria-controls="cloud-query-builder"
             data-testid="graph-advanced"
             @click="toggleAdvanced"
@@ -830,7 +830,7 @@ export default defineComponent({
             class="focus-back icon-button"
             :title="maximized ? 'Restore' : 'Maximize'"
             :aria-label="maximized ? 'Restore the chart' : 'Maximize'"
-            :aria-pressed="String(maximized)"
+            :aria-pressed="maximized ? 'true' : 'false'"
             data-testid="graph-maximize"
             @click="toggleMaximized"
           ><gl-icon :name="maximized ? 'minimize' : 'maximize'" :size="16" /></button>
@@ -860,7 +860,7 @@ export default defineComponent({
         <div v-if="search.error" class="inspector-status error" data-testid="graph-search-error">{{ search.error }}</div>
         <div v-else-if="search.loaded && !search.hits.length" class="inspector-status" data-testid="graph-search-empty">{{ search.query ? 'Nothing in the cloudmap matches this search' : `Nothing in the cloudmap matches “${search.text}”` }}</div>
         <div v-for="group in searchGroups" :key="group.section" class="relation-group">
-          <button class="group-toggle" @mousedown.prevent :aria-expanded="String(isExpanded(`search:${group.section}`))" @click="toggleGroup(`search:${group.section}`)">
+          <button class="group-toggle" @mousedown.prevent :aria-expanded="isExpanded(`search:${group.section}`) ? 'true' : 'false'" @click="toggleGroup(`search:${group.section}`)">
             <gl-icon class="group-chevron" :name="isExpanded(`search:${group.section}`) ? 'chevron-down' : 'chevron-right'" :size="16" />
             <span class="group-label">{{ group.section }} <span class="group-count">({{ group.hits.length }}{{ search.nextPageToken ? '+' : '' }})</span></span>
           </button>
@@ -960,7 +960,7 @@ export default defineComponent({
             Some records around this one weren't loaded; those listed as not loaded open with their own.
           </div>
           <div v-for="group in relationGroups" :key="group.label" class="relation-group">
-            <button class="group-toggle" @mousedown.prevent :aria-expanded="String(isExpanded(group.label))" @click="toggleGroup(group.label)">
+            <button class="group-toggle" @mousedown.prevent :aria-expanded="isExpanded(group.label) ? 'true' : 'false'" @click="toggleGroup(group.label)">
               <gl-icon class="group-chevron" :name="isExpanded(group.label) ? 'chevron-down' : 'chevron-right'" :size="16" />
               <span class="group-label">{{ group.label }} <span class="group-count">({{ group.entries.length }})</span></span>
             </button>
@@ -987,7 +987,7 @@ export default defineComponent({
           </div>
 
           <div v-if="fields.length || recordError" class="relation-group" data-testid="graph-fields">
-            <button class="group-toggle" @mousedown.prevent :aria-expanded="String(isExpanded('other fields'))" @click="toggleGroup('other fields')">
+            <button class="group-toggle" @mousedown.prevent :aria-expanded="isExpanded('other fields') ? 'true' : 'false'" @click="toggleGroup('other fields')">
               <gl-icon class="group-chevron" :name="isExpanded('other fields') ? 'chevron-down' : 'chevron-right'" :size="16" />
               <span class="group-label">other fields <span class="group-count">({{ fields.length }})</span></span>
             </button>
@@ -1001,7 +1001,7 @@ export default defineComponent({
             </div>
           </div>
           <div v-if="isType" class="relation-group" data-testid="graph-type-records">
-            <button class="group-toggle" @mousedown.prevent :aria-expanded="String(isExpanded(typeRecordsGroup))" @click="toggleGroup(typeRecordsGroup)">
+            <button class="group-toggle" @mousedown.prevent :aria-expanded="isExpanded(typeRecordsGroup) ? 'true' : 'false'" @click="toggleGroup(typeRecordsGroup)">
               <gl-icon class="group-chevron" :name="isExpanded(typeRecordsGroup) ? 'chevron-down' : 'chevron-right'" :size="16" />
               <span class="group-label">{{ typeRecordsGroup }} <span v-if="typeRecords.loaded" class="group-count">({{ typeRecords.records.length }}{{ typeRecords.nextPageToken ? '+' : '' }})</span></span>
             </button>

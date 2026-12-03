@@ -64,7 +64,7 @@ export default defineComponent({
             class="circle-close"
             :title="maximized ? 'Restore' : 'Maximize'"
             :aria-label="maximized ? 'Restore the chart' : 'Maximize'"
-            :aria-pressed="String(maximized)"
+            :aria-pressed="maximized ? 'true' : 'false'"
             data-testid="circle-types-maximize"
             @click="toggleMaximized"
           ><gl-icon :name="maximized ? 'minimize' : 'maximize'" :size="16" /></button>
