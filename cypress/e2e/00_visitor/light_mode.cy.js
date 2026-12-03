@@ -73,6 +73,13 @@ describe('Light mode', () => {
         body: {user: {color_mode_id: 1}},
       }).its('status').should('eq', 200)
     })
+    // the environments shot needs a row, and a signup's dashboard starts empty
+    // unless an earlier spec in the run made one (standalone's setup script does)
+    cy.withStore().then(store => {
+      if (!(store.getters.getEnvironments || []).length) {
+        cy.createGCPEnvironment({environmentName: 'light-mode'})
+      }
+    })
   })
 
   lightShot('dashboard-home', DASHBOARD_BASE || '/', 'dashboard-home-page', ROW)

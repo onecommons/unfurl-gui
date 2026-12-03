@@ -15,7 +15,8 @@ Columns:
   no dated observation.
 - **gdk** — Unfurl Cloud 19.3 at gdk.test. Start the server *outside* this
   checkout; see "Running against Unfurl Cloud" in the README.
-- **staging** — nothing has ever been recorded here.
+- **staging** — `dev.unfurl.cloud`, GitLab 19.3.10 with `oc-pages` at `86809fce`
+  since 2026-12-03 15:18 UTC, 19.3.7 with `db0f178a` before.
 
 `blocked` means the spec ran and the failure was the instance, not the code --
 something it needs is not seeded or configured there, so the cell says nothing
@@ -31,15 +32,15 @@ at all.
 
 | Spec                                                        | type | standalone | gdk | staging |
 |-------------------------------------------------------------|------|------------|-----|---------|
-| `00_visitor/crawl_blueprints.cy.js`                         |  | unknown | unknown | unknown |
-| `00_visitor/dev_settings.cy.js`                             |  | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | n/a | unknown |
-| `00_visitor/fork_inputs.cy.js`                              |  | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | n/a | unknown |
-| `00_visitor/form_fixture.cy.js`                             |  | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | n/a | unknown |
-| `00_visitor/gallery.cy.js`                                  |  | pass 2026-11-25 (latest with the built-in cloudmap types in the fixture) | n/a | unknown |
-| `00_visitor/light_mode.cy.js`                               |  | pass 2026-11-25 (latest with the built-in cloudmap types in the fixture) | pass 2026-09-15 | unknown |
-| `00_visitor/mobile_layout.cy.js`                            |  | pass 2026-11-25 (latest with the built-in cloudmap types in the fixture) | pass 2026-11-21 | unknown |
-| `00_visitor/route_smoke.cy.js`                              |  | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | pass 2026-09-15 | unknown |
-| `00_visitor/visit_cloudchart.cy.js`                         |  | pass 2026-11-27 (latest 11/11, after the secure-random fix to the harness password) | pass 2026-09-15 | unknown |
+| `00_visitor/crawl_blueprints.cy.js`                         |  | unknown | unknown | pass 2026-12-03 (154 of 154 in 3m47s, after the 19.3 selector, scroll and sign-out fixes; deploy image v1.3.0-beta.4) |
+| `00_visitor/dev_settings.cy.js`                             |  | pass 2026-12-02 (gate; table, deploy-job and type fixes) | n/a | n/a (fixture page: staging doesn't serve dist/fixtures; failed 2026-12-03 as expected) |
+| `00_visitor/fork_inputs.cy.js`                              |  | pass 2026-12-02 (gate; table, deploy-job and type fixes) | n/a | n/a (fixture page: staging doesn't serve dist/fixtures; failed 2026-12-03 as expected) |
+| `00_visitor/form_fixture.cy.js`                             |  | pass 2026-12-02 (gate; table, deploy-job and type fixes) | n/a | n/a (fixture page: staging doesn't serve dist/fixtures; failed 2026-12-03 as expected) |
+| `00_visitor/gallery.cy.js`                                  |  | pass 2026-12-02 (gate; table, deploy-job and type fixes) | n/a | n/a (fixture page: staging doesn't serve dist/fixtures; failed 2026-12-03 as expected) |
+| `00_visitor/light_mode.cy.js`                               |  | pass 2026-12-02 (gate; table, deploy-job and type fixes) | pass 2026-09-15 | pass 2026-12-03 (3, 1 pending, first in the run: makes its own environment; deploy image v1.3.0-beta.4) |
+| `00_visitor/mobile_layout.cy.js`                            |  | pass 2026-12-02 (gate; table, deploy-job and type fixes) | pass 2026-11-21 | pass 2026-12-03 (3 of 3, signed in via SIGNED_OUT_SPECS; deploy image v1.3.0-beta.4) |
+| `00_visitor/route_smoke.cy.js`                              |  | pass 2026-12-02 (gate; table, deploy-job and type fixes) | pass 2026-09-15 | pass 2026-12-03 (5, 1 pending, after minecraft: needs a deployment; deploy image v1.3.0-beta.4) |
+| `00_visitor/visit_cloudchart.cy.js`                         |  | pass 2026-12-02 (gate; table, deploy-job and type fixes) | pass 2026-09-15 | blocked 2026-12-03 (1 of 11; the cloudmap has no type records) |
 | `01_environments/a10.cy.js`                                 |  | n/a | failed 2026-09-15 | unknown |
 | `01_environments/aws.cy.js`                                 |  | n/a | pass 2026-09-17 | unknown |
 | `01_environments/aws_role_arn.cy.js`                        |  | n/a | pass 2026-09-15 | unknown |
@@ -50,47 +51,47 @@ at all.
 | `01_environments/generic.cy.js`                             |  | n/a | pass 2026-09-16 | unknown |
 | `01_environments/github_token.cy.js`                        |  | n/a | failed 2026-09-15 | unknown |
 | `01_environments/repeated_save.cy.js`                       |  | n/a | pass 2026-09-16 | unknown |
-| `blueprints/aws__baserow__baserow.cy.js`                    | dryrun, deploy | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | n/a | unknown |
+| `blueprints/aws__baserow__baserow.cy.js`                    | dryrun, deploy | pass 2026-12-02 (gate; table, deploy-job and type fixes) | n/a | pass 2026-12-03 (dryrun, on 19.3.10) |
 | `blueprints/aws__container-webapp__container-webapp.cy.js`  | dryrun, deploy | skip | skip | unknown |
 | `blueprints/aws__container-webapp__dockerhub.cy.js`         | dryrun, deploy | skip | skip | unknown |
-| `blueprints/aws__mediawiki__mariadb.cy.js`                  | dryrun, deploy | unknown | unknown | unknown |
-| `blueprints/aws__minecraft__minecraft.cy.js`                | dryrun, deploy | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | pass 2026-09-15 | unknown |
-| `blueprints/aws__nestedcloud__nestedcloud.cy.js`            | dryrun, deploy | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | unknown | unknown |
-| `blueprints/aws__nextcloud__floatingip.cy.js`               | dryrun, deploy | pass 2026-11-20 | pass 2026-11-22 | unknown |
-| `blueprints/aws__nextcloud__memorydb.cy.js`                 | dryrun, deploy | pass 2026-11-20 | unknown | unknown |
-| `blueprints/aws__nextcloud__postgres.cy.js`                 | dryrun, deploy | pass 2026-11-20 | unknown | unknown |
-| `blueprints/aws__nextcloud__sh.cy.js`                       | dryrun, deploy | pass 2026-11-20 | unknown | unknown |
-| `blueprints/aws__nextcloud__volume.cy.js`                   | dryrun, deploy | pass 2026-11-20 | unknown | unknown |
-| `blueprints/aws__wordpress__mysql.cy.js`                    | dryrun, deploy | unknown | pass 2026-11-22 | unknown |
-| `blueprints/aws__wordpress__sh.cy.js`                       | dryrun, deploy | unknown | pass 2026-11-22 | unknown |
+| `blueprints/aws__mediawiki__mariadb.cy.js`                  | dryrun, deploy | unknown | unknown | pass 2026-12-03 (dryrun, on 19.3.10) |
+| `blueprints/aws__minecraft__minecraft.cy.js`                | dryrun, deploy | pass 2026-12-02 (gate; table, deploy-job and type fixes) | pass 2026-09-15 | pass 2026-12-03 (dryrun, 7 of 7 on 19.3.10, last with deploy image v1.3.0-beta.4) |
+| `blueprints/aws__nestedcloud__nestedcloud.cy.js`            | dryrun, deploy | pass 2026-12-02 (gate; table, deploy-job and type fixes) | unknown | unknown |
+| `blueprints/aws__nextcloud__floatingip.cy.js`               | dryrun, deploy | pass 2026-11-20 | pass 2026-11-22 | pass 2026-12-03 (dryrun, on 19.3.10) |
+| `blueprints/aws__nextcloud__memorydb.cy.js`                 | dryrun, deploy | pass 2026-11-20 | unknown | pass 2026-12-03 (dryrun, on 19.3.10) |
+| `blueprints/aws__nextcloud__postgres.cy.js`                 | dryrun, deploy | pass 2026-11-20 | unknown | pass 2026-12-03 (dryrun, on 19.3.10) |
+| `blueprints/aws__nextcloud__sh.cy.js`                       | dryrun, deploy | pass 2026-11-20 | unknown | pass 2026-12-03 (dryrun, on 19.3.10) |
+| `blueprints/aws__nextcloud__volume.cy.js`                   | dryrun, deploy | fail 2026-12-03 (dryrun: std v1.1.1 lacks 1f3d719, which mocks the volume attachment in a dry run; with unfurl f3aa30ab it also needs the to_yaml fix) | unknown | pass 2026-12-03 (dryrun, with UNFURL_PACKAGE_RULES pointing std at testing, which has 1f3d719) |
+| `blueprints/aws__wordpress__mysql.cy.js`                    | dryrun, deploy | unknown | pass 2026-11-22 | pass 2026-12-03 (dryrun, on 19.3.10, rate limits on) |
+| `blueprints/aws__wordpress__sh.cy.js`                       | dryrun, deploy | unknown | pass 2026-11-22 | pass 2026-12-03 (dryrun, on 19.3.10, rate limits on) |
 | `blueprints/az__container-webapp__container-webapp.cy.js`   | dryrun, deploy | skip | skip | unknown |
 | `blueprints/az__nestedcloud__nestedcloud.cy.js`             | dryrun, deploy | skip | skip | unknown |
-| `blueprints/az__nextcloud__nextcloud.cy.js`                 | dryrun, deploy | unknown | unknown | unknown |
-| `blueprints/az__nextcloud__sh.cy.js`                        | dryrun, deploy | unknown | unknown | unknown |
+| `blueprints/az__nextcloud__nextcloud.cy.js`                 | dryrun, deploy | unknown | unknown | pass 2026-12-03 (dryrun, on 19.3.10, rate limits on) |
+| `blueprints/az__nextcloud__sh.cy.js`                        | dryrun, deploy | unknown | unknown | pass 2026-12-03 (dryrun, on 19.3.10, rate limits on) |
 | `blueprints/do__nestedcloud__nestedcloud.cy.js`             | dryrun, deploy | skip | skip | unknown |
-| `blueprints/do__nextcloud__mail.cy.js`                      | dryrun, deploy | pass 2026-11-20 | unknown | unknown |
-| `blueprints/gcp__baserow__sh.cy.js`                         | dryrun, deploy | unknown | unknown | unknown |
-| `blueprints/gcp__cachet__cachet.cy.js`                      | dryrun, deploy | pass 2026-11-20 | unknown | unknown |
+| `blueprints/do__nextcloud__mail.cy.js`                      | dryrun, deploy | pass 2026-11-20 | unknown | pass 2026-12-03 (dryrun, on 19.3.10, rate limits on) |
+| `blueprints/gcp__baserow__sh.cy.js`                         | dryrun, deploy | unknown | unknown | pass 2026-12-03 (dryrun, on 19.3.10, rate limits on) |
+| `blueprints/gcp__cachet__cachet.cy.js`                      | dryrun, deploy | pass 2026-11-20 | unknown | pass 2026-12-03 (dryrun, on 19.3.10, rate limits on) |
 | `blueprints/gcp__container-webapp__container-webapp.cy.js`  | dryrun, deploy | skip | skip | unknown |
-| `blueprints/gcp__cronicle__cronicle.cy.js`                  | dryrun, deploy | unknown | unknown | unknown |
-| `blueprints/gcp__discourse__discourse.cy.js`                | dryrun, deploy | unknown | unknown | unknown |
-| `blueprints/gcp__etherpad__etherpad.cy.js`                  | dryrun, deploy | unknown | unknown | unknown |
-| `blueprints/gcp__ghost__ghost.cy.js`                        | dryrun, deploy | unknown | unknown | unknown |
-| `blueprints/gcp__mediawiki__mariadb.cy.js`                  | dryrun, deploy | unknown | unknown | unknown |
-| `blueprints/gcp__memos__memos.cy.js`                        | dryrun, deploy | unknown | unknown | unknown |
-| `blueprints/gcp__minecraft__minecraft.cy.js`                | dryrun, deploy | unknown | unknown | unknown |
+| `blueprints/gcp__cronicle__cronicle.cy.js`                  | dryrun, deploy | unknown | unknown | pass 2026-12-03 (dryrun, on 19.3.10, rate limits on) |
+| `blueprints/gcp__discourse__discourse.cy.js`                | dryrun, deploy | unknown | unknown | pass 2026-12-03 (dryrun, on 19.3.10, rate limits on) |
+| `blueprints/gcp__etherpad__etherpad.cy.js`                  | dryrun, deploy | unknown | unknown | pass 2026-12-03 (dryrun, on 19.3.10, rate limits on) |
+| `blueprints/gcp__ghost__ghost.cy.js`                        | dryrun, deploy | unknown | unknown | pass 2026-12-03 (dryrun, on 19.3.10, rate limits on) |
+| `blueprints/gcp__mediawiki__mariadb.cy.js`                  | dryrun, deploy | unknown | unknown | pass 2026-12-03 (dryrun, on 19.3.10, rate limits on) |
+| `blueprints/gcp__memos__memos.cy.js`                        | dryrun, deploy | unknown | unknown | pass 2026-12-03 (dryrun, on 19.3.10, rate limits on) |
+| `blueprints/gcp__minecraft__minecraft.cy.js`                | dryrun, deploy | unknown | unknown | pass 2026-12-03 (dryrun, on 19.3.10, rate limits on) |
 | `blueprints/gcp__nestedcloud__nestedcloud.cy.js`            | dryrun, deploy | skip, pass 2026-11-20 | skip | unknown |
-| `blueprints/gcp__nextcloud__fullsh.cy.js`                   | dryrun, deploy | pass 2026-11-20 | unknown | unknown |
-| `blueprints/gcp__nextcloud__memorystore.cy.js`              | dryrun, deploy | pass 2026-11-20 | unknown | unknown |
-| `blueprints/gcp__nextcloud__postgres.cy.js`                 | dryrun, deploy | pass 2026-11-20 | unknown | unknown |
-| `blueprints/gcp__nextcloud__volume.cy.js`                   | dryrun, deploy | unknown | pass 2026-11-22 | unknown |
-| `blueprints/gcp__openvscode-server__openvscode-server.cy.js`| dryrun, deploy | unknown | unknown | unknown |
+| `blueprints/gcp__nextcloud__fullsh.cy.js`                   | dryrun, deploy | pass 2026-11-20 | unknown | pass 2026-12-03 (dryrun, on 19.3.10, rate limits on) |
+| `blueprints/gcp__nextcloud__memorystore.cy.js`              | dryrun, deploy | pass 2026-11-20 | unknown | pass 2026-12-03 (dryrun, on 19.3.10, rate limits on) |
+| `blueprints/gcp__nextcloud__postgres.cy.js`                 | dryrun, deploy | pass 2026-11-20 | unknown | pass 2026-12-03 (dryrun, on 19.3.10, rate limits on) |
+| `blueprints/gcp__nextcloud__volume.cy.js`                   | dryrun, deploy | unknown | pass 2026-11-22 | pass 2026-12-03 (dryrun, on 19.3.10, rate limits on) |
+| `blueprints/gcp__openvscode-server__openvscode-server.cy.js`| dryrun, deploy | unknown | unknown | pass 2026-12-03 (dryrun, on 19.3.10, rate limits on) |
 | `blueprints/k8s__container-webapp5__container-webapp.cy.js` | dryrun, deploy | skip | skip | unknown |
-| `blueprints/k8s__ghost__ghost.cy.js`                        | dryrun, deploy | unknown | pass 2026-11-22 (dryrun, unfurl 49f78b87) | unknown |
-| `blueprints/k8s__wordpress__wordpress.cy.js`                | dryrun, deploy | unknown | pass 2026-11-22 (dryrun, unfurl 6ee21805) | unknown |
+| `blueprints/k8s__ghost__ghost.cy.js`                        | dryrun, deploy | unknown | pass 2026-11-22 (dryrun, unfurl 49f78b87) | pass 2026-12-03 (dryrun, on 19.3.10, rate limits on) |
+| `blueprints/k8s__wordpress__wordpress.cy.js`                | dryrun, deploy | unknown | pass 2026-11-22 (dryrun, unfurl 6ee21805) | pass 2026-12-03 (dryrun, on 19.3.10, rate limits on) |
 | `deployments/blueprint-deployment-count.cy.js`              | dryrun | n/a | pass 2026-11-21 | unknown |
 | `deployments/clone-draft.cy.js`                             | dryrun, deploy | skip, failed 2026-11-19 | pass 2026-11-21 (dryrun) | unknown |
-| `deployments/cloudmap-connect.cy.js`                        | dryrun | pass 2026-11-25 (latest with the built-in cloudmap types in the fixture) | pass 2026-11-19 | unknown |
+| `deployments/cloudmap-connect.cy.js`                        | dryrun | pass 2026-12-02 (gate; table, deploy-job and type fixes) | pass 2026-11-19 | unknown |
 | `deployments/drafts.cy.js`                                  | dryrun, deploy | pass 2026-11-21 | skip | unknown |
 | `deployments/index-table-actions.cy.js`                     | dryrun | n/a | pass 2026-09-16 | unknown |
 | `deployments/k8s-secondary-provider.cy.js`                  | dryrun, deploy | unknown | pass 2026-11-22 (dryrun, unfurl 245d61a5: k8s host now dry-run) | unknown |
@@ -101,10 +102,129 @@ at all.
 | `deployments/shared-redis.cy.js`                            | dryrun, deploy | n/a | pass 2026-11-22 | unknown |
 | `deployments/shared-volume-aws.cy.js`                       | dryrun, deploy | n/a | pass 2026-11-22 (dryrun) | unknown |
 | `deployments/shared-volume-gcp.cy.js`                       | dryrun, deploy | n/a | pass 2026-11-20 | unknown |
-| `deployments/smorgasbord.cy.js`                             |  | pass 2026-11-25 (full gate; requirement candidates from a cloudmap types query) | pass 2026-11-19 | unknown |
+| `deployments/smorgasbord.cy.js`                             |  | pass 2026-12-02 (gate; table, deploy-job and type fixes) | pass 2026-11-19 | unknown |
 | `yarn test:ufsv-patch`                                      | dryrun | unknown | n/a | n/a |
 
 ## Provenance of the dated cells
+
+- **standalone, 2026-11-29** -- the full gate with local `unfurl serve`
+  (unfurl `dbe2a5d5` plus the uncommitted `extends` change that became
+  `19e40a33`), after unfurl-gui's converters started rebuilding a type's own
+  name into `extends`. 11 of 13 pass. `cloudmap-connect` and
+  `aws__nestedcloud__nestedcloud` fail: the server's export of the deployment
+  `aws__baserow__baserow` had just created raised `TimeoutError: inference
+  timeout` in the solver (`solver.py:731`), so every page listing deployments
+  showed "An error occurred while fetching deployments". The other session was
+  running unfurl's Rust and Python tests at the same time.
+  - Rerun of baserow, cloudmap-connect and nestedcloud with nothing else
+    running: baserow and cloudmap-connect pass; nestedcloud fails again, its
+    own deployment's export raising the same `inference timeout`. So the
+    timeout isn't load. The py314 `_rust` extension was rebuilt that morning
+    (05:05); it is the same size as the other builds, so not obviously a
+    debug build. Not investigated further yet.
+  - A/B: with the `extends` change reverted, nestedcloud passes (2:39). Its
+    solves took up to 1,402 ms for 19 templates against the 1.9 s budget
+    (100 ms per template, `UNFURL_SOLVER_TIMEOUT`), so one pass doesn't
+    separate the change from a flaky time budget.
+  - With the change reapplied and `UNFURL_SOLVER_TIMEOUT=10000`, nestedcloud
+    passes (2:25); its 18 and 19 template solves took 1,035 and 821 ms. The
+    failures were the solver's time budget on the unoptimised (`--debug`)
+    `_rust` build, not the change.
+  - Against CI's release macOS wheel (aszs/unfurl-private run 46180952992,
+    `v1.3.0-beta.1`, cp310) in a separate venv, default budget: solves of 11-13
+    templates take 0.2-20 ms (1-2% of the budget), against 265-960 ms on the
+    `--debug` build. baserow passes. nestedcloud fails before deploying: the
+    beta.1 server rejects the test project's `repositories/std`, which the
+    checkout's newer unfurl had written with a `file` field ("'file' was
+    unexpected"). A test-setup mismatch, not the solver; rerun on a fresh
+    project below.
+  - Rerun on a fresh test project made by the wheel's own `unfurl`: baserow
+    and nestedcloud pass at the default budget. nestedcloud's 18 and 19
+    template solves take 23 ms (1.3% of the budget) against 1,035-1,402 ms on
+    the `--debug` build, about 50x; no timeouts.
+
+- **standalone in a container, 2026-11-28** -- the CI gate against the
+  private server image `ghcr.io/aszs/unfurl-private:ci-run-server` (unfurl
+  `23de904c`), the CI recipe with no local source
+  mounted. unfurl-server jest 8 passed / 20 skipped; Cypress 10 of 13:
+  route_smoke, mobile_layout, light_mode, gallery, dev_settings,
+  fork_inputs, form_fixture, visit_cloudchart, smorgasbord and
+  cloudmap-connect pass; `aws__minecraft__minecraft`, `aws__baserow__baserow`
+  and `aws__nestedcloud__nestedcloud` fail in "Can recreate deployment"
+  (`deployment.status` undefined after a dry-run deploy that ran no tasks;
+  asdf in the project hit "Permission denied" on its own scripts). The
+  cells above are local `unfurl serve` runs and are left as they were.
+  Baseline the same day, the three specs against CI's image
+  `ghcr.io/onecommons/unfurl:local-cloud-endpoint-server` (unfurl
+  `7fe84489`): 0 of 3. minecraft fails identically (and asdf the same);
+  baserow and nestedcloud fail earlier, waiting for a draft and for the
+  `DiscourseApp` resource choice. So the shared failure is this container
+  setup on macOS, not the image; CI's own runs of the gate passed on
+  2026-11-09.
+  Cause, found the same day: Docker Desktop shares host folders into
+  containers through a `fakeowner` filesystem, on which `test -x` is true
+  for mode-644 files. asdf (cloned into the project, on that share) then
+  `exec`s its own non-executable command scripts, the tool install job
+  fails, and unfurl aborts the dry run. With asdf v0.15.0 cloned onto a
+  Docker volume mounted at `/opt/asdf`, and `UNFURL_CMD` adding
+  `-v <volume>:/opt/asdf -e ASDF_DATA_DIR=/opt/asdf -e PATH=/opt/asdf/bin:...`
+  (the server container mounting the volume too), all three pass against
+  `ci-run-server`: 3/3.
+  Also 3/3 with no asdf at all: the server in
+  `ghcr.io/aszs/unfurl-private:git-sync-segments-server` (unfurl
+  `fa5663f6`) and `UNFURL_CMD` in the main image `...:git-sync-segments`
+  from the same build, with unfurl `1faa5fdb`'s four changed files mounted
+  over it (the AsdfTool check finds the image's OpenTofu 1.13.1; no asdf
+  install ran).
+  And 3/3 with `UNFURL_CMD` in a local multi-stage build of the main image
+  (`unfurl:slim-test`, unfurl `fdef9e00` with the check built in, 2.34 GB
+  against 6.02 GB): no mounts, no asdf install.
+  Full gate, 2026-11-28, against CI-built images from unfurl `94f2249f` (the
+  multi-stage main image, 0.52 GB download): server in
+  `ghcr.io/aszs/unfurl-private:git-sync-segments-server`, `UNFURL_CMD` in
+  `...:git-sync-segments`, nothing mounted. unfurl-server jest 8 passed /
+  20 skipped; Cypress 12 of 13, no asdf install, no "Permission denied".
+  `aws__nestedcloud__nestedcloud` failed filling the draft's inputs
+  (`input:first` never found) and passed when re-run alone against the
+  same images: 1/1.
+  UNFURL_CMD must have `$(id -u):$(id -g)` and `$PWD` expanded: the setup
+  script word-splits it without command substitution.
+
+- **standalone, 2026-11-28** -- the full gate with local `unfurl serve`
+  (the unfurl checkout at `587d77a4`, run with `python -m unfurl` from the
+  py314 tox env) and the uncommitted builder change that offers type
+  libraries' types from the cloudmap: 13/13 (68 tests, 67 passed, 1
+  pending). The server answered every `kind=types&any=/source,…` and
+  `kind=artifacts&type=…TypeLibrary` request 200.
+- **standalone, 2026-11-28, `deployments/library-type.cy.js`** (new,
+  uncommitted) -- picks std's `GenericComputeInstance`, offered from the
+  cloudmap for `host-for-container_service.host`: 0/1 in four runs. Twice
+  on a selector; once on std `v1.1.1`, which the GUI's std exports resolve
+  to and which doesn't define the type (the fixture cloudmap recorded a newer
+  std); once with `UNFURL_PACKAGE_RULES="unfurl.cloud/onecommons/std
+  #testing"`, which imports followed and the GUI's exports didn't. With the
+  fixes since (exports follow the rule; a package the deployment imports
+  offers no placeholders) the gate has no library placeholder to pick: the
+  spec needs a type library its blueprints don't import.
+- **standalone, 2026-11-28, `library-type.cy.js` on the test library**
+  (`onecommons/testing/type_library_fixture`, recorded by hand in the
+  fixture cloudmap): picks `TestCompute`, saves, reloads: 1/1, and the
+  saved ensemble imports `types.yaml` from the library. With
+  `assertNoErrors` added after the reload: 0/1 -- the reloaded draft fetches
+  `/types` for the library's repository with no file, the server looks for
+  `ensemble-template.yaml` (only std and unfurl-types get
+  `dummy-ensemble.yaml`) and 500s, and the editor shows "Load blueprint
+  types: failed to fetch types".
+- **standalone, 2026-11-28, `library-type.cy.js` on the bare-service-template
+  library** (`type_library_fixture` at `ece469d`: `service_template.yaml`, no
+  dummy ensemble; unfurl from the checkout with `to_service_template` and the
+  server's `service_template.yaml` fallback): 1/1 with `assertNoErrors` after
+  the reload. Both of the library's `/types` requests -- the pick's, naming
+  `service_template.yaml`, and the reloaded draft's, naming no file -- 200.
+  The full gate the same way: 13/13 (68 tests, 67 passed, 1 pending).
+- **standalone, 2026-11-28, after those fixes** -- the full gate, local
+  `unfurl serve` from the checkout with the export-follows-package-rules
+  change (no rules set): 13/13 (68 tests, 67 passed, 1 pending).
 
 - **gdk, 2026-11-21** -- with `DEPLOY_IMAGE=unfurl:local-dev` at unfurl 1.3.0
   (pretend version; std `main` requires it) and gdk resolving onecommons
@@ -444,12 +564,67 @@ at all.
   were all the card being shut, not a layout overlap. Verified with
   `K8S_ANNOTATIONS="a=1, b=2"`.
 
+- **staging, 2026-12-03, after `SIGNED_OUT_SPECS`:** `mobile_layout` 3 of 3;
+  `light_mode` first in a run (empty dashboard) 3 of 3 with 1 pending, now that it
+  creates an environment when there is none; minecraft then `route_smoke` 5 of 5
+  with 1 pending. Run first, `route_smoke` fails its home and deployments rows:
+  it needs a deployment, as in the gate. A second signed-out crawl within the hour
+  hit staging's 600-an-hour limit for visitors (429), and so did the signup after it.
+- **staging, 2026-12-03, the two `00_visitor/` failures, rerun after fixing the
+  specs:** both pass. Neither was an app bug. GitLab 19 scrolls the page inside a
+  panel, and Cypress counts what is below its fold as hidden; the share dialog's
+  "OK" is in `.modal-footer`, not a `<footer>`; the project page has a second tab
+  set. The crawl now clears cookies first, and the `UNFURL_SKIP_SAVE` hook in
+  `support/e2e.js` skips visitor specs (a signed-out visitor gets 401).
+- **staging, 2026-12-03, `00_visitor/`** (deploy image v1.3.0-beta.4, minecraft
+  first): `light_mode` and `route_smoke` pass. `mobile_layout` fails twice on the
+  "Add External Resource" button: it is in the card footer in the saved page, but
+  Cypress finds it not `:visible`. `crawl_blueprints` was stopped after 28
+  minutes: on each of about 20 projects, "has blueprints" (twice: `cy.within()` on
+  2 elements), "has a functional share button", "has README" and "can click
+  star" failed. The four fixture specs can't run against a GitLab instance.
+- **staging, 2026-12-03, the other 21 blueprint specs** — all passed, one
+  after another with one test user, in 1:19:12 (each 3 to 6 minutes), with
+  `FAIL_FAST_ENABLED=false`, the CI workflow's made-up credentials and
+  `KUBECONFIG` unset. `gcp__nextcloud__volume` passed without the std rule.
+- **staging, 2026-12-03, `aws__nextcloud__volume`** — passed once std's
+  `testing` (62919a4, with 1f3d719) was on dev.unfurl.cloud and the run set
+  `UNFURL_PACKAGE_RULES="unfurl.cloud/onecommons/* dev.unfurl.cloud/onecommons/*
+  gitlab.com/onecommons/* dev.unfurl.cloud/onecommons/* dev.unfurl.cloud/onecommons/std #testing"`.
+  The rule replaces the instance's for that run, so it repeats them. Without it,
+  dry runs of volume blueprints fail until std is tagged.
+- **staging, 2026-12-03, 28 blueprint specs** — 7 ran: 6 passed and
+  `aws__nextcloud__volume` failed. **`FAIL_FAST_ENABLED`, copied from the CI
+  workflow's env, skipped the other 21, and Cypress listed each as passing in
+  about 90 ms.** Don't read a sub-second pass in that table as a pass.
+- **staging, 2026-12-03, rate limits on** (600 web and 1,200 API requests an hour
+  for each address that isn't signed in) — the same three specs, then three
+  minecraft runs at once: all passed. No 429 in GitLab's or workhorse's log. The
+  busiest address made 185 unsigned web requests and no unsigned API request.
+- **staging, 2026-12-03, GitLab 19.3.10** — minecraft, `route_smoke` and
+  `light_mode` all passed: 9 tests, 2 pending. project-home raised no error with
+  the comments fix. minecraft passed once, so the scheduled-job race is only
+  shown not to have hit this run.
+- **staging, 2026-12-03** — minecraft, `route_smoke`, `light_mode` and
+  `visit_cloudchart`, in that order. `route_smoke` failed on project-home's 404
+  for the comments count: GitLab 19.3's API links the issue as a work item,
+  which has no `discussions.json`; `issues/N/discussions.json` answers 200. All
+  10 `visit_cloudchart` failures follow from "The cloudmap records no deployable
+  types to draw".
+- **staging, 2026-12-02, second run** — `aws__minecraft__minecraft` passed as a
+  dry run in 2:40, with `DEPLOY_IMAGE=ghcr.io/aszs/unfurl-private:v1.3.0-beta.3`.
+  The instance wasn't changed in between: the first run lost a race.
+- **staging, 2026-12-02, first run** — the same spec and mode, 0 of 1.
+  Sign-up, the dashboard and the environment worked, and the deploy job
+  succeeded on the staging runner (Sysbox, Kubernetes 1.35). `withJob` found no
+  job id: the page showed "Active pipeline expected, but not found", because it
+  listed the jobs while the delayed deploy job was still `SCHEDULED`.
 - **gdk, 2026-09-15** — `generic` alone, before the above was understood.
 - **gdk, 2026-09-14** — `gcp_sign_in` was 2/3; not investigated.
 
 ## Gaps this table makes visible
 
-- **staging has no evidence at all** — every cell in that column is a claim
+- **staging has four specs recorded** — the other cells in that column are claims
   nobody has checked.
 
 - **No spec anywhere is confirmed to have run as `deploy` rather than

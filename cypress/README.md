@@ -272,6 +272,11 @@ fails here. Three separate failures on 2026-09-15 were this and nothing else:
 - `create-gcp-environment.js`, asserting on the provider title after a save
   that lands back on the long blueprint overview.
 
+GitLab 19 makes it more common: the page scrolls inside a panel rather than the
+window, so anything below the panel's fold is clipped. On 2026-12-03 it was
+`mobile_layout`'s footer button (y=1218, panel ends at 980) and
+`crawl_blueprints`' README card.
+
 **How to recognise it rather than re-derive it.** The element is present in the
 DOM, has no inline `display:none` or `aria-hidden`, and computes
 `visibility: visible` with a real width and height when you query it *after* the
@@ -392,6 +397,13 @@ Two practical consequences:
 
 The gate's ten specs are ordered so this does not bite them, which is why it
 stays invisible until you run something new.
+
+The sign-in carries over too: `testIsolation` is off, so a spec runs signed in
+as whoever the previous spec left. A spec that must see the site signed out
+belongs in `SIGNED_OUT_SPECS` in `support/e2e.js`, which skips the sign-in and
+the `UNFURL_SKIP_SAVE` setup for it, and should clear cookies in its own
+`before`. Only `crawl_blueprints` is there; the rest of `00_visitor/` opens the
+test user's dashboard.
 
 ### On Unfurl Cloud the shared dashboard is a dependency, not just a hazard
 
@@ -530,6 +542,21 @@ Each route asserts one landmark testid: `dashboard-home-page`,
 `dashboard-deployments-page`, `dashboard-environments-page`,
 `dashboard-deployment-page`, `dashboard-environment-page`,
 `project-home-page`, `project-templates-page`.
+
+## Watching a run
+
+`scripts/src/watch-cypress.js` follows a run's log and prints one line per
+event: a spec starting and ending, each failed test with its message, the same
+error repeating, a spec running long or going quiet. It ends when the run does.
+
+```bash
+yarn integration-test run ... > run.log 2>&1 & echo $! > run.pid
+scripts/src/watch-cypress.js run.log --pid "$(cat run.pid)"
+```
+
+The limits are options: `--repeat 5` (warn when one error repeats; add
+`--stop-on-repeat` to stop the run), `--spec-minutes 10`, `--quiet-minutes 5`,
+`--fails-per-spec 10`. `--once` reads a finished log.
 
 ## Screenshots and the baseline
 

@@ -13,14 +13,18 @@ const HEIGHT = 1000
 
 let environmentPath
 
-const ADD = 'button:visible:contains("Add External Resource")'
+const ADD = 'button:contains("Add External Resource")'
 
 // one selector per query: the card re-renders, and a chained .closest()
-// cannot requery a detached subject
+// cannot requery a detached subject.
+// GitLab 19 scrolls the page inside a panel rather than the window, and Cypress
+// counts an element below that panel's fold as hidden, so scroll to it first.
 function expectLayout(mobile) {
+  const [shown, gone] = mobile ? ['.gl-card-footer', '.gl-card-header'] : ['.gl-card-header', '.gl-card-footer']
   cy.withStore().its('getters.isMobileLayout').should('equal', mobile)
-  cy.get(ADD).should('have.length', 1)
-  cy.get(`${mobile ? '.gl-card-footer' : '.gl-card-header'} ${ADD}`).should('have.length', 1)
+  cy.get(`${gone} ${ADD}`).should('not.exist')
+  cy.get(`${shown} ${ADD}`).should('have.length', 1).scrollIntoView()
+  cy.get(`${shown} ${ADD}`).should('be.visible')
 }
 
 describe('Mobile layout', () => {

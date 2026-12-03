@@ -23,6 +23,10 @@ const USERNAME = Cypress.env('OC_USERNAME')
 const PASSWORD = Cypress.env('OC_PASSWORD')
 const GENERATED_PASSWORD = Cypress.env('GENERATED_PASSWORD')
 const IMPERSONATE = Cypress.env('OC_IMPERSONATE')
+// specs that must see the site signed out. Not all of 00_visitor: light_mode,
+// mobile_layout and route_smoke open the test user's dashboard
+const SIGNED_OUT_SPECS = ['crawl_blueprints.cy.js']
+const SIGNED_OUT = SIGNED_OUT_SPECS.includes(Cypress.spec.name)
 const MOCK_DEPLOY = Cypress.env('UNFURL_MOCK_DEPLOY') || Cypress.env('MOCK_DEPLOY')
 const DEPLOY_IMAGE = Cypress.env('DEPLOY_IMAGE')
 const DEPLOY_TAG = Cypress.env('DEPLOY_TAG') // no longer in use
@@ -272,7 +276,7 @@ before(() => {
     } catch (e) { try { cy.task('log', `[fail hook error] ${e.message}`, {log: false}) } catch(_) {} }
     throw err
   })
-  if(Cypress.spec.name.startsWith('00_visitor')) return
+  if(SIGNED_OUT) return
 
   interceptSignInPassword()
 
@@ -341,8 +345,9 @@ beforeEach(() => {
     })
   })
 
-  // set via unfurl environment in standalone tests
-  if(!STANDALONE_UNFURL) {
+  // set via unfurl environment in standalone tests; a signed-out visitor can't
+  // set a CI variable
+  if(!STANDALONE_UNFURL && !SIGNED_OUT) {
     /*
      * This runs before the spec's own hooks, so the page is whatever the
      * previous test left behind -- and a spec that ends on a stubbed page has

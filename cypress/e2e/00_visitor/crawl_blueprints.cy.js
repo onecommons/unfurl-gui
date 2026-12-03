@@ -5,6 +5,10 @@ const OC_URL = Cypress.env('OC_URL')
 const NAMESPACE_PROJECTS = Cypress.env('NAMESPACE_PROJECTS')
 
 describe('Blueprints namespace', () => {
+  // testIsolation is off, so a spec run before this one leaves its user signed
+  // in -- and "can click star" would star every project as that user
+  before(() => cy.clearAllCookies())
+
   let projects = NAMESPACE_PROJECTS.split(',').filter(p => !!p)
   it('Should have more than one project', () => {
     expect(projects).not.to.have.length(0)
@@ -49,7 +53,7 @@ describe('Blueprints namespace', () => {
         cy.contains('label', 'Show cloud logos').prev().click()
         cy.get(`img[src^="${imgSrc}"]`).should('have.attr', 'src').should('include', '&cloud=true')
 
-        cy.contains('footer button', 'OK').click()
+        cy.contains('.modal-footer button', 'OK').click()
         cy.contains("Create an embeddable 'Deploy With Unfurl' button for this blueprint.").should('not.exist')
       })
 
@@ -66,19 +70,16 @@ describe('Blueprints namespace', () => {
         })
       }
 
+      // 19.3 also puts a Components/Extras/Details tab set on the page
       thisProject('has blueprints', project => {
-        cy.get('.tabs.gl-tabs').within(() => {
-          cy.contains('h5', 'Available Deployment Blueprints').should('be.visible')
-        })
-      })
-
-      thisProject('has blueprints', project => {
-        cy.get('.tabs.gl-tabs').within(() => {
-          cy.contains('h5', 'Available Deployment Blueprints').should('be.visible')
-        })
+        cy.contains('.tabs.gl-tabs h5', 'Available Deployment Blueprints').scrollIntoView()
+        cy.contains('.tabs.gl-tabs h5', 'Available Deployment Blueprints').should('be.visible')
       })
 
       thisProject('has README', project => {
+        // GitLab 19 scrolls the page inside a panel, and Cypress counts what is
+        // below its fold as hidden
+        cy.contains('.gl-card h5', 'README.md').scrollIntoView()
         cy.contains('.gl-card h5', 'README.md').should('be.visible')
       })
 
