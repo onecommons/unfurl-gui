@@ -53,7 +53,7 @@
     "@lifeomic/json-schema-to-graphql-types": "^1.4.2",
     "@vue/compat": "3.5.34",
     "@vue/compiler-sfc": "3.5.34",
-    "axios": "^1.7.0",
+    "axios": "^1.20.0",
     "axios-cookiejar-support": "^7.0.0",
     "bootstrap": "4.6.2",
     "core-js": "^3.37.1",
