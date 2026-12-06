@@ -79,14 +79,14 @@ describe('fetchCloudmap', () => {
 
 describe('fetchCommentsIssue', () => {
     // jest does not run the `#!if` preprocessor, so this is the fork's path
-    it('counts the comments on the open general discussion issue', async () => {
+    it('counts the comments on the open general comments issue', async () => {
         axios.get.mockResolvedValue({data: [{web_url: '/org/bp/-/issues/1'}]})
         lookupNumberOfComments.mockResolvedValue(4)
         const ctx = context({...project.state(), globalVars: {projectPath: 'org/bp'}})
 
         await actions.fetchCommentsIssue(ctx)
 
-        expect(axios.get).toHaveBeenCalledWith('/api/v4/projects/org%2Fbp/issues?state=opened&label=general+discussion')
+        expect(axios.get).toHaveBeenCalledWith('/api/v4/projects/org%2Fbp/issues?state=opened&labels=general+comments')
         expect(getters.commentsIssueUrl(ctx.state)).toBe('/org/bp/-/issues/1')
         expect(getters.commentsCount(ctx.state)).toBe(4)
     })

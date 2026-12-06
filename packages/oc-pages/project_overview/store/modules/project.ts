@@ -71,7 +71,7 @@ const actions = {
         let issues: {web_url: string}[] | undefined
 
         // #!if !standalone
-        issues = (await axios.get(`/api/v4/projects/${encodeURIComponent(state.globalVars.projectPath)}/issues?state=opened&label=general+discussion`))?.data
+        issues = (await axios.get(`/api/v4/projects/${encodeURIComponent(state.globalVars.projectPath)}/issues?state=opened&labels=general+comments`))?.data
         // #!endif
 
         if(issues && issues.length > 0) {
