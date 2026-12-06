@@ -71,7 +71,10 @@ module.exports = {
     }
   },
   devServer: {
-    allowedHosts: 'all',
+    // Vue CLI listens on every interface and 'all' skipped the Host check, so
+    // the network, or a page using DNS rebinding, could reach the dev server
+    host: 'localhost',
+    allowedHosts: ['localhost', '.test'],
     // gdk's nginx serves the unfurl server under this path, with the prefix stripped
     proxy: {
       '/services/unfurl-server': {
