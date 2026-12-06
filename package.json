@@ -47,7 +47,7 @@
     "@gitlab/ui": "136.1.0",
     "@gitlab/vue-router-vue3": "npm:vue-router@4.5.1",
     "@gitlab/vuex-vue3": "npm:vuex@4.1.0",
-    "@vue/compat": "3.5.34",
+    "@vue/compat": "3.5.42",
     "@vue/compiler-sfc": "3.5.34",
     "axios": "^1.20.0",
     "axios-cookiejar-support": "^7.0.0",
@@ -71,7 +71,7 @@
     "shortid": "^2.2.8",
     "tailwindcss": "^3.4.1",
     "tough-cookie": "^4.0.0",
-    "vue": "3.5.34",
+    "vue": "3.5.42",
     "vue-json-pretty": "^2.4.0"
   },
   "devDependencies": {
