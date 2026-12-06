@@ -103,10 +103,10 @@ module.exports = {
   configureWebpack: {
     plugins: [
       // pikaday, under gl-datepicker, requires moment as an optional dependency
-      // inside a try/catch. Webpack resolves that statically, and moment's own
-      // dynamic require of ./locale/<name> then drags in all 135 locales --
-      // 203 KiB of the 262 moment costs. The core stays, so moment still works.
-      new webpack.IgnorePlugin({resourceRegExp: /^\.\/locale$/, contextRegExp: /moment$/})
+      // inside a try/catch, and works without it; nothing here uses moment.
+      // Webpack would otherwise resolve it statically and bundle it, or warn
+      // when it isn't installed. GitLab's webpack config does the same.
+      new webpack.IgnorePlugin({resourceRegExp: /^moment$/, contextRegExp: /pikaday/})
     ],
 
     /*

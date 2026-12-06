@@ -10,47 +10,6 @@ const {unfurlGuiRoot, sleep} = require('./shared/util.js')
 
 let exitCodes = {}
 
-async function startApollo() {
-  if(isProgramRunning('apollo')) {
-    process.send({stdout: 'Apollo is already running', exit: true})
-    return
-  }
-
-  const log = getLogWriter('apollo')
-
-  return new Promise((resolve, reject) => {
-    let resolved = false
-    const apollo = spawn(
-      'yarn',
-      ['run', 'vue-cli-service', 'apollo:start'],
-      {
-        cwd: unfurlGuiRoot
-      }
-    )
-
-    apollo.stdout.on('data', data => {
-      data.toString().split('\n').forEach(line => {
-        log(line)
-        if(!resolved && line.startsWith('✔️  GraphQL Server is running on')) {
-          resolve(true)
-          resolved = true
-          process.send({stdout: 'Apollo started', exit: true})
-        }
-      })
-    })
-
-    apollo.stderr.on('data', data => {
-      log(data, "stderr");
-    })
-
-    apollo.on('exit', code => {
-      exitCodes['apollo'] = code
-      const message = `Apollo exited with ${code}`
-      log(message)
-    })
-  })
-}
-
 async function startServe() {
   if(isProgramRunning('serve')) {
     process.send({stdout: 'Vue cli server is already running', exit: true})
@@ -124,13 +83,7 @@ async function main() {
     })
 
     log(`my pid is ${process.pid}`)
-    const shouldStartApollo = !args.length || args.includes('apollo')
     const shouldStartServe = !args.length || args.includes('serve')
-    if(shouldStartApollo) {
-      process.send({stdout: 'Starting apollo...'})
-      log('Starting apollo...')
-      await startApollo()
-    }
     if(shouldStartServe) {
       process.send({stdout: 'Starting dev server...'})
       log('Starting dev server...')
@@ -140,19 +93,12 @@ async function main() {
     while(true) {
       let logMessage = []
 
-      if(shouldStartApollo) {
-        logMessage.push(`Apollo exited ${exitCodes['apollo'] || 'no'}`)
-      }
-
       if(shouldStartServe) {
         logMessage.push(`Dev server exited ${exitCodes['serve'] || 'no'}`)
       }
 
       log(logMessage.join(';\t'))
-      if(
-        (shouldStartApollo && isProgramRunning('apollo')) ||
-        (shouldStartServe && isProgramRunning('serve'))
-      ) {
+      if(shouldStartServe && isProgramRunning('serve')) {
         await sleep(5000)
       } else {
         log('Exiting')
