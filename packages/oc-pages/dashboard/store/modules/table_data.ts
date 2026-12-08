@@ -176,8 +176,26 @@ const actions = {
         commit('setDashboardItems', items)
         commit('setDashboardCounters', {deployments, applications, environments: environmentsCount, totalDeployments})
         commit('setDashboardLoaded', true)
+    },
+
+    // Reloads what dashboard.vue loads when it mounts, leaving the current data
+    // on screen until the new data replaces it. Skipped while the first load or
+    // another refresh is still running.
+    async refreshDashboard({state, commit, dispatch, rootGetters}: ActionContext<State, any>) {
+        if(!state.loaded || refreshing) return
+        refreshing = true
+        try {
+            await Promise.all([dispatch('loadDashboard'), dispatch('populateJobsList')])
+            await dispatch('populateDeploymentItems', rootGetters.getDashboardItems)
+        } catch(e) {
+            commit('createError', {message: `Refresh dashboard: ${(e as Error).message}`, severity: 'minor', context: e})
+        } finally {
+            refreshing = false
+        }
     }
 }
+
+let refreshing = false
 
 const getters = {
     isDashboardLoaded(state: State) {return state.loaded},

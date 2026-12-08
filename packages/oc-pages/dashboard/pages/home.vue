@@ -17,7 +17,6 @@ import {mapGetters} from 'vuex';
 import _ from 'lodash';
 import { __ } from '~/locale';
 import * as routes from '../router/constants'
-import {sectionLinkProps as linkProps, sectionLinkHref as linkHref} from '../router/section-link'
 
 import { GlMarkdown, GlCard, GlIcon } from '@gitlab/ui'
 
@@ -92,7 +91,7 @@ export default defineComponent({
         totalDeploymentsSecondary() {
             if(this.mergeRequests.length > 0) {
                 return {
-                    link: this.sectionLinkHref({name: routes.OC_DASHBOARD_DEPLOYMENTS_INDEX, query: {show: 'merge requests'}}),
+                    link: {name: routes.OC_DASHBOARD_DEPLOYMENTS_INDEX, query: {show: 'merge requests'}},
                     text: `${this.mergeRequests.length} Merge Request${this.mergeRequests.length == 1? '': 's'}`
                 }
             } else {
@@ -101,9 +100,6 @@ export default defineComponent({
         }
     },
     methods: {
-        sectionLinkProps(to: Parameters<typeof linkProps>[1]) { return linkProps(this.$router, to) },
-        sectionLinkHref(to: Parameters<typeof linkHref>[1]) { return linkHref(this.$router, to) },
-
         // vue-router 4 only listens for popstate, and a plain anchor fires
         // hashchange, so letting the browser follow this link moves
         // location.hash without ever moving $route.hash -- and the dashboard's
@@ -144,16 +140,16 @@ export default defineComponent({
                     class="qcard1"
                     :secondary-link="standalone ? undefined : '/projects/new#create_from_template'" />
                 <quantity-card
-                    v-bind="sectionLinkProps({name: routes.OC_DASHBOARD_ENVIRONMENTS_INDEX})"
+                    :to="{name: routes.OC_DASHBOARD_ENVIRONMENTS_INDEX}"
                     :count="environmentsCount"
                     s="Environment"
                     p="Environments"
                     class="qcard2"
-                    :secondary-link="standalone ? undefined : sectionLinkHref({name: routes.OC_DASHBOARD_ENVIRONMENTS_INDEX, query: {create: null}})"/>
+                    :secondary-link="standalone ? undefined : {name: routes.OC_DASHBOARD_ENVIRONMENTS_INDEX, query: {create: null}}"/>
             </div>
             <div class="gl-flex gl-flex-wrap gl-justify-center">
                 <quantity-card
-                    v-bind="sectionLinkProps({name: routes.OC_DASHBOARD_DEPLOYMENTS_INDEX, query: {show: 'running'}})"
+                    :to="{name: routes.OC_DASHBOARD_DEPLOYMENTS_INDEX, query: {show: 'running'}}"
                     :count="runningDeploymentsCount"
                     s="Running Deployment"
                     p="Running Deployments"
@@ -161,7 +157,7 @@ export default defineComponent({
                     :secondary-link="standalone ? {hash: '#new-deployment'} : '/explore/blueprints'" />
                 <!-- TODO figure out a better way to show stopped deployments -->
                 <quantity-card
-                    v-bind="sectionLinkProps({name: routes.OC_DASHBOARD_DEPLOYMENTS_INDEX})"
+                    :to="{name: routes.OC_DASHBOARD_DEPLOYMENTS_INDEX}"
                     :count="totalDeploymentsCount"
                     s="Total Deployment"
                     p="Total Deployments"

@@ -3,7 +3,6 @@ import {defineComponent} from 'vue'
 import {mapGetters} from 'vuex'
 import {GlBreadcrumb} from '@gitlab/ui'
 import * as routes from '../router/constants'
-import {sectionLinkProps} from '../router/section-link'
 
 export default defineComponent({
     name: 'DashboardBreadcrumbs',
@@ -18,7 +17,7 @@ export default defineComponent({
         ...mapGetters(['getHomeProjectName']),
         _items() {
             return [
-                {avatarPath: window.gon.projectAvatar, text: this.getHomeProjectName, ...sectionLinkProps(this.$router, {name: routes.OC_DASHBOARD_HOME, query: {}})},
+                {avatarPath: window.gon.projectAvatar, text: this.getHomeProjectName, to: {name: routes.OC_DASHBOARD_HOME, query: {}}},
                 ...this.items
             ]
         }
