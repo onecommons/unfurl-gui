@@ -1,5 +1,5 @@
 import {deepFreeze, freeze} from 'oc_vue_shared/client_utils/misc'
-import {fetchProjectInfo} from 'oc_vue_shared/client_utils/projects'
+import {fetchProjectInfo, fetchLastCommit, getOrFetchCurrentBranch} from 'oc_vue_shared/client_utils/projects'
 import {useImportedStateOnBreakpointOrElse} from 'oc_vue_shared/storage-keys'
 
 import type {ActionContext, Module} from '@gitlab/vuex-vue3'
@@ -54,7 +54,7 @@ const actions = {
         commit('setDashboardLoaded', false)
 
         await useImportedStateOnBreakpointOrElse('loadDashboard', async() => {
-            await dispatch('ocFetchEnvironments', {fullPath: rootGetters.getHomeProjectPath});
+            await dispatch('ocFetchEnvironments', {fullPath: rootGetters.getHomeProjectPath, staleOk: true});
         })
 
         const items: DashboardItem[] = [];
@@ -176,6 +176,21 @@ const actions = {
         commit('setDashboardItems', items)
         commit('setDashboardCounters', {deployments, applications, environments: environmentsCount, totalDeployments})
         commit('setDashboardLoaded', true)
+        dispatch('checkDashboardCommit')
+    },
+
+    // loadDashboard exports at the commit this tab last saw, without waiting
+    // for GitLab's /branches; this asks it afterwards and reloads if the
+    // branch has moved on since.
+    async checkDashboardCommit({dispatch, rootGetters}: ActionContext<State, any>) {
+        const projectPath = rootGetters.getHomeProjectPath
+        try {
+            const branch = await getOrFetchCurrentBranch(encodeURIComponent(projectPath))
+            const [, , , changed] = await fetchLastCommit(projectPath, branch)
+            if(changed) await dispatch('refreshDashboard')
+        } catch(e) {
+            console.error('checkDashboardCommit', e)
+        }
     },
 
     // Reloads what dashboard.vue loads when it mounts, leaving the current data

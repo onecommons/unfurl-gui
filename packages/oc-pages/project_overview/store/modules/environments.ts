@@ -509,8 +509,8 @@ const actions = {
         commit('setCloudmapConnections', {type, instances})
     },
 
-    async fetchProjectEnvironments({commit, rootGetters}: Context, options: {fullPath: string, branch?: string, setCurrentBranch?: boolean, includeDeployments?: boolean, only?: string}) {
-        const {fullPath, branch, setCurrentBranch, includeDeployments, only} = {includeDeployments: true, ...options}
+    async fetchProjectEnvironments({commit, rootGetters}: Context, options: {fullPath: string, branch?: string, setCurrentBranch?: boolean, includeDeployments?: boolean, only?: string, staleOk?: boolean}) {
+        const {fullPath, branch, setCurrentBranch, includeDeployments, only, staleOk} = {includeDeployments: true, ...options}
         let environments: Json[] = []
         try {
             const result = await fetchEnvironments({
@@ -518,7 +518,8 @@ const actions = {
                 branch: branch || await getOrFetchCurrentBranch(encodeURIComponent(fullPath)),
                 setCurrentBranch,
                 includeDeployments,
-                only
+                only,
+                staleOk,
             })
 
             result.errors.forEach(e => commit('createError', e, {root: true}))
@@ -634,8 +635,8 @@ const actions = {
         // #!endif
     },
 
-    async ocFetchEnvironments({ commit, dispatch, rootGetters }: Context, options: {fullPath?: string, projectPath?: string, branch?: string, setCurrentBranch?: boolean, includeDeployments?: boolean, only?: string}) {
-        const {fullPath, projectPath, branch, setCurrentBranch, includeDeployments, only} = {
+    async ocFetchEnvironments({ commit, dispatch, rootGetters }: Context, options: {fullPath?: string, projectPath?: string, branch?: string, setCurrentBranch?: boolean, includeDeployments?: boolean, only?: string, staleOk?: boolean}) {
+        const {fullPath, projectPath, branch, setCurrentBranch, includeDeployments, only, staleOk} = {
             includeDeployments: true,
             ...options
         }
@@ -655,7 +656,7 @@ const actions = {
                     console.warn('@ocFetchProjectEnvironments: Could not read/write envvars', e)
                 }
             })(),
-            dispatch('fetchProjectEnvironments', {fullPath: _projectPath, branch, setCurrentBranch, includeDeployments, only})
+            dispatch('fetchProjectEnvironments', {fullPath: _projectPath, branch, setCurrentBranch, includeDeployments, only, staleOk})
         ])
 
         commit('setReady', true)

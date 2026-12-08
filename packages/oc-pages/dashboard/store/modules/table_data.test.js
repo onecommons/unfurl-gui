@@ -1,7 +1,11 @@
-import {fetchProjectInfo} from 'oc_vue_shared/client_utils/projects'
+import {fetchProjectInfo, fetchLastCommit, getOrFetchCurrentBranch} from 'oc_vue_shared/client_utils/projects'
 import tableData from './table_data'
 
-jest.mock('oc_vue_shared/client_utils/projects', () => ({fetchProjectInfo: jest.fn()}))
+jest.mock('oc_vue_shared/client_utils/projects', () => ({
+    fetchProjectInfo: jest.fn(),
+    getOrFetchCurrentBranch: jest.fn(async () => 'main'),
+    fetchLastCommit: jest.fn(async () => ['abc', 'main', 0, false]),
+}))
 
 const {mutations, actions, getters} = tableData
 
@@ -50,7 +54,9 @@ describe('loadDashboard', () => {
     it('fetches the environments and lists the leaf rows, hidden resources left out', async () => {
         const {state, ctx} = await load([deploymentDict('app', 'prod')])
 
-        expect(ctx.dispatch).toHaveBeenCalledWith('ocFetchEnvironments', {fullPath: 'org/dash'})
+        // at the commit the tab knows, checked against /branches afterwards
+        expect(ctx.dispatch).toHaveBeenCalledWith('ocFetchEnvironments', {fullPath: 'org/dash', staleOk: true})
+        expect(ctx.dispatch).toHaveBeenCalledWith('checkDashboardCommit')
         expect(state.items.map(i => i.id)).toEqual(['prod.app.web', 'staging'])
         expect(state.loaded).toBe(true)
 
@@ -108,4 +114,25 @@ it('reads the counters, adding open merge requests to the total', () => {
     expect(getters.applicationsCount(state)).toBe(2)
     expect(getters.environmentsCount(state)).toBe(3)
     expect(getters.totalDeploymentsCount(state, {}, {}, {mergeRequests: [{}, {}]})).toBe(6)
+})
+
+describe('checkDashboardCommit', () => {
+    const check = () => {
+        getOrFetchCurrentBranch.mockResolvedValue('main')
+        const ctx = {dispatch: jest.fn(), rootGetters: {getHomeProjectPath: 'org/dash'}}
+        return actions.checkDashboardCommit(ctx).then(() => ctx)
+    }
+
+    it('reloads when the branch has moved past the commit shown', async () => {
+        fetchLastCommit.mockResolvedValueOnce(['def', 'main', 0, true])
+        const ctx = await check()
+        expect(fetchLastCommit).toHaveBeenCalledWith('org/dash', 'main')
+        expect(ctx.dispatch).toHaveBeenCalledWith('refreshDashboard')
+    })
+
+    it('leaves the page alone when the commit shown is current', async () => {
+        fetchLastCommit.mockResolvedValueOnce(['abc', 'main', 0, false])
+        const ctx = await check()
+        expect(ctx.dispatch).not.toHaveBeenCalled()
+    })
 })

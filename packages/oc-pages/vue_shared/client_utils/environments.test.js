@@ -21,6 +21,7 @@ jest.mock('./unfurl-server', () => ({
 jest.mock('./projects', () => ({
     getOrFetchCurrentBranch: jest.fn(async () => 'main'),
     fetchLastCommit: jest.fn(async () => ['abc', 'main', 0, false]),
+    getLastCommit: jest.fn(() => undefined),
 }))
 
 // gitlabProjectEnvironments and fetchDashboardProviders cache per project
@@ -207,6 +208,28 @@ describe('fetchEnvironments', () => {
             ResourceType: {Local: {name: 'Local'}},
         }],
         ...overrides,
+    })
+
+    describe('staleOk', () => {
+        const exportedAt = () => server.unfurlServerExport.mock.calls[0][0].lastCommitResult
+
+        it('exports at the commit the tab knows, without asking /branches', async () => {
+            server.unfurlServerExport.mockResolvedValue(exportWith())
+            projects.getLastCommit.mockReturnValue({commit: 'known', queueid: 0})
+            await envs.fetchEnvironments({fullPath: 'org/dash', branch: 'main', staleOk: true})
+            expect(projects.getLastCommit).toHaveBeenCalledWith('org/dash', 'main')
+            expect(exportedAt()).toEqual(['known', 'main', 0])
+            expect(projects.fetchLastCommit).not.toHaveBeenCalled()
+        })
+
+        it('asks /branches when the known commit was superseded, or there is none', async () => {
+            server.unfurlServerExport.mockResolvedValue(exportWith())
+            projects.getLastCommit.mockReturnValue({commit: 'known', queueid: 0, stale: true})
+            await envs.fetchEnvironments({fullPath: 'org/dash', branch: 'main', staleOk: true})
+            projects.getLastCommit.mockReturnValue(undefined)
+            await envs.fetchEnvironments({fullPath: 'org/dash', branch: 'main', staleOk: true})
+            expect(projects.fetchLastCommit).toHaveBeenCalledTimes(2)
+        })
     })
 
     it('exports environments with deployments at a fresh commit', async () => {

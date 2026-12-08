@@ -8,7 +8,8 @@ import graphqlClient from 'oc/graphql_shim'
 import _ from 'lodash'
 import { lookupCloudProviderAlias } from '../util'
 import {localNormalize} from '../lib/normalize'
-import { getOrFetchCurrentBranch, fetchLastCommit } from './projects'
+import { getOrFetchCurrentBranch, fetchLastCommit, getLastCommit } from './projects'
+import type { LastCommitResult } from './projects'
 
 // A GitLab environment, as /-/environments.json and the environments API list it.
 interface GitlabEnvironment {
@@ -259,14 +260,25 @@ export function connectionsToArray(_environment: DeploymentEnvironment | unknown
     return environment
 }
 
+// what sessionStorage has for the branch, unless the events stream has said
+// another write superseded it
+function knownCommit(projectPath: string, branch: string | undefined): LastCommitResult | undefined {
+    const stored = branch ? getLastCommit(projectPath, branch) : undefined
+    if (!stored?.commit || stored.stale) return undefined
+    return [stored.commit, branch, stored.queueid]
+}
+
 export async function fetchEnvironments(options: {
     fullPath: string
     includeDeployments?: boolean
     branch?: string
     setCurrentBranch?: boolean
     only?: string
+    // export at the commit this tab already knows, if any, rather than wait
+    // for /branches: the caller checks for a newer one afterwards
+    staleOk?: boolean
 }) {
-    const {fullPath, includeDeployments, branch, setCurrentBranch, only} = {
+    const {fullPath, includeDeployments, branch, setCurrentBranch, only, staleOk} = {
         includeDeployments: true,
         ...options
     }
@@ -292,7 +304,7 @@ export async function fetchEnvironments(options: {
             // commit. If a local deploy left the working tree dirty,
             // /branches returns `<sha>-dirty` and the rust+python caches
             // both bypass so the deployment status reflects the new state.
-            lastCommitResult: fetchLastCommit(projectPath, branch),
+            lastCommitResult: (staleOk && knownCommit(projectPath, branch)) || fetchLastCommit(projectPath, branch),
         })
     } catch(_e) {
         const e = _e as Error & {response?: {data?: unknown}}
