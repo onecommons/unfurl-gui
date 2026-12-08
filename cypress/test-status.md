@@ -40,7 +40,7 @@ at all.
 | `00_visitor/light_mode.cy.js`                               |  | pass 2026-12-02 (gate; table, deploy-job and type fixes) | pass 2026-09-15 | pass 2026-12-03 (3, 1 pending, first in the run: makes its own environment; deploy image v1.3.0-beta.4) |
 | `00_visitor/mobile_layout.cy.js`                            |  | pass 2026-12-02 (gate; table, deploy-job and type fixes) | pass 2026-11-21 | pass 2026-12-03 (3 of 3, signed in via SIGNED_OUT_SPECS; deploy image v1.3.0-beta.4) |
 | `00_visitor/route_smoke.cy.js`                              |  | pass 2026-12-02 (gate; table, deploy-job and type fixes) | pass 2026-09-15 | pass 2026-12-03 (5, 1 pending, after minecraft: needs a deployment; deploy image v1.3.0-beta.4) |
-| `00_visitor/visit_cloudchart.cy.js`                         |  | pass 2026-12-02 (gate; table, deploy-job and type fixes) | pass 2026-09-15 | fail 2026-12-06, expected until the next release (1 of 11: no types drawn. The beta.4 server's cloudmap schema refuses records written by unfurl after 2062d065; onecommons/cloudmap on staging is already the current format, so rerun after the server is upgraded) |
+| `00_visitor/visit_cloudchart.cy.js`                         |  | pass 2026-12-02 (gate; table, deploy-job and type fixes) | pass 2026-09-15 | pass 2026-12-08 (11 of 11, on the v1.3.0-beta.5 server with onecommons/cloudmap at 31698d0f: 81 deployable, categorised types; GitLab 19.3.10-26-12-07a) |
 | `01_environments/a10.cy.js`                                 |  | n/a | failed 2026-09-15 | unknown |
 | `01_environments/aws.cy.js`                                 |  | n/a | pass 2026-09-17 | unknown |
 | `01_environments/aws_role_arn.cy.js`                        |  | n/a | pass 2026-09-15 | unknown |
