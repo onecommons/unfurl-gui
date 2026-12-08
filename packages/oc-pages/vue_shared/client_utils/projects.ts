@@ -354,6 +354,24 @@ export function getLastCommit(projectId: ProjectId, branch: string | undefined):
   return lastInSessionStorage
 }
 
+/**
+ * The paths GitLab's compare from `from` to `to` changed, or null when it can't
+ * be read -- standalone has no GitLab API, so callers must treat null as "unknown".
+ */
+export async function fetchChangedPaths(projectPath: string, from: string, to: string): Promise<string[] | null> {
+    try {
+        const {data} = await axios.get(
+            `/api/v4/projects/${encodeURIComponent(projectPath)}/repository/compare`,
+            {params: {from, to}}
+        )
+        const diffs: {old_path?: string, new_path?: string}[] | undefined = data?.diffs
+        if(!Array.isArray(diffs)) return null
+        return diffs.flatMap(d => [d.old_path, d.new_path]).filter((p): p is string => !!p)
+    } catch(e) {
+        return null
+    }
+}
+
 export async function fetchBranch(projectId: ProjectId, branch: string) {
     const result: Branch = (await axios.get(`/api/v4/projects/${projectId}/repository/branches/${branch}`))?.data
     if(result.default) {

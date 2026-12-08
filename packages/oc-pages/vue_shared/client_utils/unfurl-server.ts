@@ -745,6 +745,27 @@ export async function awaitQueuedWrite(projectPath: string, branch?: string, {ti
     }
 }
 
+/**
+ * After a 409 has cleared the stored commit: read the branch again and return
+ * the commit it is at now, waiting while the proxy answers 503 (a batch still
+ * draining). Null when the export reports none, or a dirty one.
+ */
+export async function refreshLatestCommit(projectPath: string, branch: string, {timeoutMs = 90000, intervalMs = 500} = {}): Promise<string | null> {
+    const deadline = Date.now() + timeoutMs
+    for(;;) {
+        try {
+            const data = await unfurlServerExport({format: 'environments', branch, projectPath})
+            const after: string | undefined = data?.latest_commit
+            return after && !after.endsWith('-dirty') ? after : null
+        } catch(_e) {
+            const e = _e as ServerError
+            if(e.response?.status != 503 || Date.now() >= deadline) throw e
+            const retryAfter = Number(e.response!.headers?.['retry-after']) * 1000
+            await new Promise(resolve => setTimeout(resolve, retryAfter > 0 ? retryAfter : intervalMs))
+        }
+    }
+}
+
 export async function unfurlServerUpdate({method, projectPath, branch, patch, commitMessage, variables, sync}: {
     method: string
     projectPath: string

@@ -40,7 +40,7 @@ at all.
 | `00_visitor/light_mode.cy.js`                               |  | pass 2026-12-02 (gate; table, deploy-job and type fixes) | pass 2026-09-15 | pass 2026-12-03 (3, 1 pending, first in the run: makes its own environment; deploy image v1.3.0-beta.4) |
 | `00_visitor/mobile_layout.cy.js`                            |  | pass 2026-12-02 (gate; table, deploy-job and type fixes) | pass 2026-11-21 | pass 2026-12-03 (3 of 3, signed in via SIGNED_OUT_SPECS; deploy image v1.3.0-beta.4) |
 | `00_visitor/route_smoke.cy.js`                              |  | pass 2026-12-02 (gate; table, deploy-job and type fixes) | pass 2026-09-15 | pass 2026-12-03 (5, 1 pending, after minecraft: needs a deployment; deploy image v1.3.0-beta.4) |
-| `00_visitor/visit_cloudchart.cy.js`                         |  | pass 2026-12-02 (gate; table, deploy-job and type fixes) | pass 2026-09-15 | blocked 2026-12-03 (1 of 11; the cloudmap has no type records) |
+| `00_visitor/visit_cloudchart.cy.js`                         |  | pass 2026-12-02 (gate; table, deploy-job and type fixes) | pass 2026-09-15 | fail 2026-12-06, expected until the next release (1 of 11: no types drawn. The beta.4 server's cloudmap schema refuses records written by unfurl after 2062d065; onecommons/cloudmap on staging is already the current format, so rerun after the server is upgraded) |
 | `01_environments/a10.cy.js`                                 |  | n/a | failed 2026-09-15 | unknown |
 | `01_environments/aws.cy.js`                                 |  | n/a | pass 2026-09-17 | unknown |
 | `01_environments/aws_role_arn.cy.js`                        |  | n/a | pass 2026-09-15 | unknown |
@@ -95,7 +95,7 @@ at all.
 | `deployments/drafts.cy.js`                                  | dryrun, deploy | pass 2026-11-21 | skip | unknown |
 | `deployments/index-table-actions.cy.js`                     | dryrun | n/a | pass 2026-09-16 | unknown |
 | `deployments/k8s-secondary-provider.cy.js`                  | dryrun, deploy | unknown | pass 2026-11-22 (dryrun, unfurl 245d61a5: k8s host now dry-run) | unknown |
-| `deployments/multiple-workflows.cy.js`                      | dryrun, deploy | pass 2026-11-22 (needs unfurl aa2c4a38) | failed 2026-11-22: first deploy refused as a stale write (deferred) | unknown |
+| `deployments/multiple-workflows.cy.js`                      | dryrun, deploy | pass 2026-11-22 (needs unfurl aa2c4a38) | pass 2026-12-08 (both drafts deploy: a deploy write refused as a stale queueid is resent when nothing changed the draft's folder since its base; undeploy waits for Teardown to be offered; oc-pages 37f30d67 plus the uncommitted retry, deploy image v1.3.0-beta.4) | unknown |
 | `deployments/nested-tabs.cy.js`                             | dryrun, deploy | pass 2026-11-21 | unknown | unknown |
 | `deployments/node-filter.cy.js`                             | dryrun, deploy | pass 2026-11-21 | unknown | unknown |
 | `deployments/shared-dashboard.cy.js`                        | dryrun, deploy | n/a | pass 2026-11-20 | unknown |

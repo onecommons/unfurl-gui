@@ -14,9 +14,9 @@ import store, {
 } from './deployment_template_updates'
 
 jest.mock('oc_vue_shared/client_utils/envvars', () => ({patchEnv: jest.fn()}))
-jest.mock('oc_vue_shared/client_utils/projects', () => ({fetchProjectInfo: jest.fn(), getOrFetchCurrentBranch: jest.fn(), createBranch: jest.fn()}))
+jest.mock('oc_vue_shared/client_utils/projects', () => ({fetchProjectInfo: jest.fn(), getOrFetchCurrentBranch: jest.fn(), createBranch: jest.fn(), getLastCommit: jest.fn(), fetchChangedPaths: jest.fn()}))
 jest.mock('oc_vue_shared/client_utils/user', () => ({fetchUserAccessToken: jest.fn()}))
-jest.mock('oc_vue_shared/client_utils/unfurl-server', () => ({unfurlServerUpdate: jest.fn()}))
+jest.mock('oc_vue_shared/client_utils/unfurl-server', () => ({unfurlServerUpdate: jest.fn(), refreshLatestCommit: jest.fn()}))
 jest.mock('oc_vue_shared/client_utils/environments', () => ({declareAvailableProviders: jest.fn()}))
 
 const {mutations, actions, getters} = store

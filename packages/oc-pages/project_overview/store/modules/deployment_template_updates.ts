@@ -6,8 +6,8 @@ import {fetchProjectInfo} from 'oc_vue_shared/client_utils/projects'
 import {fetchUserAccessToken} from 'oc_vue_shared/client_utils/user'
 import {unfurl_cloud_vars_url} from 'oc_vue_shared/client_utils/unfurl-invocations'
 import {declareAvailableProviders} from "../../../vue_shared/client_utils/environments";
-import {unfurlServerUpdate} from "../../../vue_shared/client_utils/unfurl-server";
-import { getOrFetchCurrentBranch, createBranch } from "../../../vue_shared/client_utils/projects";
+import {unfurlServerUpdate, refreshLatestCommit} from "../../../vue_shared/client_utils/unfurl-server";
+import { getOrFetchCurrentBranch, createBranch, getLastCommit, fetchChangedPaths } from "../../../vue_shared/client_utils/projects";
 import {freeze} from 'oc_vue_shared/client_utils/misc'
 
 export const UPDATE_TYPE = {
@@ -20,6 +20,26 @@ export const UPDATE_TYPE = {
 
 const SECRET_DIRECTIVE = "get_env"
 const UNDERSCORE_PREFIX_WHITELIST = ['__typename', '_sourceinfo', '_importinfo']
+
+/*
+ * A 409 on a deployment's update_ensemble means the write's base commit is
+ * stale, most often because another draft was created or saved meanwhile:
+ * create_ensemble registers it in unfurl.yaml, and a save touches only that
+ * draft's own folder. update_ensemble writes only this draft's folder, so the
+ * write is safe to send again when nothing since its base changed that folder.
+ * Anything else -- the same draft saved in another tab, an unknown change --
+ * keeps the 409 and its "reload the page" remedy.
+ */
+async function draftUnchangedSince(projectPath: string, branch: string, base: string | undefined, path: string | null | undefined): Promise<boolean> {
+    if(!base || !path) return false
+    const head = await refreshLatestCommit(projectPath, branch).catch(() => null)
+    // nothing moved: the conflict is not one a newer base resolves
+    if(!head || head == base) return false
+    const changed = await fetchChangedPaths(projectPath, base, head)
+    if(!changed) return false
+    const folder = (/\.ya?ml$/.test(path) ? path.slice(0, path.lastIndexOf('/')) : path).replace(/\/+$/, '') + '/'
+    return !changed.some(changedPath => changedPath.startsWith(folder))
+}
 
 // The unfurl export JSON; typed loosely until the payload types exist.
 type Json = Record<string, any>
@@ -1252,13 +1272,24 @@ const actions = {
             commit('setCommitBranchIsNew', false)
         }
 
-        const post = unfurlServerUpdate({
+        const update = {
             method: method!,
             projectPath,
             branch,
             patch,
             commitMessage: state.commitMessage ?? undefined,
             variables
+        }
+        // read before sending: a 409 clears it
+        const base = getLastCommit(projectPath, branch)?.commit
+        const post = unfurlServerUpdate(update).catch(async (e: Error & {response?: {status?: number}}) => {
+            if(
+                e.response?.status == 409 && method == 'update_ensemble' && state.updateType == UPDATE_TYPE.deployment
+                && await draftUnchangedSince(projectPath, branch!, base, path)
+            ) {
+                return unfurlServerUpdate(update)
+            }
+            throw e
         }).catch((e: Error & {response?: {status?: number, data?: unknown}}) => {
             // a 409 is a write on a stale base (another tab, or a save made
             // since this page loaded): the server's wording names no remedy

@@ -1,18 +1,20 @@
 // Saving: what a failure on either side of the write leaves behind.
 import Vuex from 'vuex'
 import {declareAvailableProviders} from 'oc_vue_shared/client_utils/environments'
-import {unfurlServerUpdate} from 'oc_vue_shared/client_utils/unfurl-server'
+import {unfurlServerUpdate, refreshLatestCommit} from 'oc_vue_shared/client_utils/unfurl-server'
 import {patchEnv} from 'oc_vue_shared/client_utils/envvars'
-import {fetchProjectInfo} from 'oc_vue_shared/client_utils/projects'
+import {fetchProjectInfo, getLastCommit, fetchChangedPaths} from 'oc_vue_shared/client_utils/projects'
 import store from './deployment_template_updates'
 
 jest.mock('oc_vue_shared/client_utils/environments', () => ({declareAvailableProviders: jest.fn()}))
-jest.mock('oc_vue_shared/client_utils/unfurl-server', () => ({unfurlServerUpdate: jest.fn()}))
+jest.mock('oc_vue_shared/client_utils/unfurl-server', () => ({unfurlServerUpdate: jest.fn(), refreshLatestCommit: jest.fn()}))
 jest.mock('oc_vue_shared/client_utils/envvars', () => ({patchEnv: jest.fn()}))
 jest.mock('oc_vue_shared/client_utils/projects', () => ({
     fetchProjectInfo: jest.fn(),
     getOrFetchCurrentBranch: jest.fn(),
     createBranch: jest.fn(),
+    getLastCommit: jest.fn(),
+    fetchChangedPaths: jest.fn(),
 }))
 
 const {sendUpdateSubrequests, commitPreparedMutations} = store.actions
@@ -141,5 +143,104 @@ describe('a failed write, with the real store', () => {
         expect(store.getters.hasPreparedMutations).toBe(false)
         const sent = unfurlServerUpdate.mock.calls.map(([args]) => JSON.stringify(args.patch))
         expect(sent[1]).toBe(sent[0])
+    })
+})
+
+describe('a deployment write on a stale base', () => {
+    const errors = require('oc_vue_shared/store_modules/errors').default
+    const DRAFT = 'environments/aws/org/bp/draft-one'
+    const makeStore = ({updateType = 'deployment', path = DRAFT} = {}) => {
+        const store = new Vuex.Store({
+            modules: {updates: {...require('./deployment_template_updates').default}, errors},
+            getters: {
+                lookupVariableByEnvironment: () => () => null,
+                hasDeployPathKey: () => () => true,
+            },
+        })
+        store.commit('setUpdateType', updateType)
+        store.commit('setUpdateObjectProjectPath', 'org/dash')
+        store.commit('setUpdateObjectPath', path)
+        store.commit('setEnvironmentScope', 'aws')
+        store.commit('setCommitBranch', 'main')
+        store.commit('useBaseState', {DeploymentTemplate: {'draft-one': {name: 'draft-one'}}})
+        store.commit('pushPreparedMutation', () => [{typename: 'DeploymentTemplate', target: 'draft-one', patch: {name: 'draft-one', title: 'Draft one'}}])
+        return store
+    }
+    const stale = () => Object.assign(new Error('stale queueid'), {response: {status: 409, data: {code: 'CONFLICT', message: 'stale queueid'}}})
+
+    beforeEach(() => {
+        getLastCommit.mockReturnValue({commit: 'base1', queueid: 0})
+        refreshLatestCommit.mockResolvedValue('head2')
+    })
+
+    it('sends it again when only other drafts changed since its base', async () => {
+        const store = makeStore()
+        unfurlServerUpdate.mockRejectedValueOnce(stale())
+        // what creating and saving a second draft commits
+        fetchChangedPaths.mockResolvedValue(['unfurl.yaml', 'environments/aws/org/bp/draft-two/ensemble.yaml'])
+
+        await store.dispatch('commitPreparedMutations')
+
+        expect(fetchChangedPaths).toHaveBeenCalledWith('org/dash', 'base1', 'head2')
+        expect(unfurlServerUpdate).toHaveBeenCalledTimes(2)
+        expect(unfurlServerUpdate.mock.calls[1][0]).toEqual(unfurlServerUpdate.mock.calls[0][0])
+        expect(store.getters.hasCriticalErrors).toBe(false)
+    })
+
+    it('keeps the conflict when this draft changed since its base', async () => {
+        const store = makeStore()
+        unfurlServerUpdate.mockRejectedValueOnce(stale())
+        fetchChangedPaths.mockResolvedValue([`${DRAFT}/ensemble.yaml`])
+
+        await store.dispatch('commitPreparedMutations')
+
+        expect(unfurlServerUpdate).toHaveBeenCalledTimes(1)
+        expect(store.getters.hasCriticalErrors).toBe(true)
+        expect(store.getters.hasPreparedMutations).toBe(true)
+    })
+
+    it("keeps the conflict when the change since its base can't be read", async () => {
+        const store = makeStore()
+        unfurlServerUpdate.mockRejectedValueOnce(stale())
+        fetchChangedPaths.mockResolvedValue(null)
+
+        await store.dispatch('commitPreparedMutations')
+
+        expect(unfurlServerUpdate).toHaveBeenCalledTimes(1)
+        expect(store.getters.hasCriticalErrors).toBe(true)
+    })
+
+    it('keeps the conflict when the branch has not moved', async () => {
+        const store = makeStore()
+        unfurlServerUpdate.mockRejectedValueOnce(stale())
+        refreshLatestCommit.mockResolvedValue('base1')
+
+        await store.dispatch('commitPreparedMutations')
+
+        expect(fetchChangedPaths).not.toHaveBeenCalled()
+        expect(unfurlServerUpdate).toHaveBeenCalledTimes(1)
+        expect(store.getters.hasCriticalErrors).toBe(true)
+    })
+
+    it('sends it again only once', async () => {
+        const store = makeStore()
+        unfurlServerUpdate.mockRejectedValueOnce(stale()).mockRejectedValueOnce(stale())
+        fetchChangedPaths.mockResolvedValue(['unfurl.yaml'])
+
+        await store.dispatch('commitPreparedMutations')
+
+        expect(unfurlServerUpdate).toHaveBeenCalledTimes(2)
+        expect(store.getters.hasCriticalErrors).toBe(true)
+    })
+
+    it('never retries a write to a shared file', async () => {
+        const store = makeStore({updateType: 'environment', path: 'unfurl.yaml'})
+        unfurlServerUpdate.mockRejectedValueOnce(stale())
+        fetchChangedPaths.mockResolvedValue([])
+
+        await store.dispatch('commitPreparedMutations')
+
+        expect(refreshLatestCommit).not.toHaveBeenCalled()
+        expect(unfurlServerUpdate).toHaveBeenCalledTimes(1)
     })
 })

@@ -2,6 +2,31 @@ const USERNAME = Cypress.env('OC_IMPERSONATE')
 const DASHBOARD_DEST = Cypress.env('DASHBOARD_DEST')
 import slugify from '../../packages/oc-pages/vue_shared/slugify'
 import {dashboardPath} from './dashboard-path'
+const TEARDOWN_ATTEMPTS = 20
+
+/*
+ * The row shows success as soon as the deploy job records the deployment's
+ * status, but the job goes on to commit and push, and the menu leaves out
+ * Teardown while the job can still be cancelled. Wait for the menu to offer it.
+ */
+function waitForTeardownOffered(deploymentTitle, attempt = 1) {
+  cy.contains('tr', deploymentTitle).within(() => {
+    cy.get('.gl-new-dropdown-toggle').click()
+  })
+  cy.get('.gl-new-dropdown-panel:visible').then($panel => {
+    const offered = Array.from($panel.find('.gl-new-dropdown-item'))
+      .some(item => item.textContent.includes('Teardown'))
+    cy.get('body').type('{esc}')
+    if(offered) return
+    if(attempt >= TEARDOWN_ATTEMPTS) {
+      throw new Error(`undeploy: "${deploymentTitle}" never offered Teardown -- its deploy job may still be running`)
+    }
+    cy.wait(Cypress.env('BASE_TIMEOUT'))
+    cy.assertDeploymentRunning(deploymentTitle)
+    waitForTeardownOffered(deploymentTitle, attempt + 1)
+  })
+}
+
 function undeploy(deploymentTitle, _options) {
   const {verify, sharedResource, waitForJob} = Object.assign({
     verify: true,
@@ -14,6 +39,7 @@ function undeploy(deploymentTitle, _options) {
   }, _options)
 
   cy.assertDeploymentRunning(deploymentTitle)
+  waitForTeardownOffered(deploymentTitle)
   cy.deploymentRowAction(deploymentTitle, 'Teardown')
   if(sharedResource) {
     cy.contains('.modal-content', "can't be safely torn down yet")
