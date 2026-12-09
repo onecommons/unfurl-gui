@@ -72,7 +72,7 @@ export default defineComponent({
 
 
         try {
-            await Promise.all([this.loadDashboard(), this.populateJobsList().catch(e => console.error(e))])
+            await this.loadDashboard()
         } catch(e) {
             if(currentNamespace != this.getUsername) {
                 notFoundError()
@@ -84,7 +84,12 @@ export default defineComponent({
 
         this.fetchMergeRequests() // not awaiting
 
+        // drawn without the jobs, which need the deploy paths loadDashboard just
+        // read, and filled in when they arrive
         await this.populateDeploymentItems(this.getDashboardItems)
+        const jobsLoaded = this.populateJobsList()
+            .then(() => this.populateDeploymentItems(this.getDashboardItems))
+            .catch(e => console.error('populateJobsList', e))
 
         if(!window.gon.unfurl_gui) {
             // an environment with nothing deployed still gets a row, and there
@@ -107,6 +112,7 @@ export default defineComponent({
 
 
         if(sessionStorage['trigger-deployment']) {
+            await jobsLoaded
             // we need to await this because our updates all have a shared global state
             // the user can potentially initiate other update operations while one or more of this trigger's subrequests are in flight
             // outside the try: the catch reports it

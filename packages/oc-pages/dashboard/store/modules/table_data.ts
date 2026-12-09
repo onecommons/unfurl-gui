@@ -200,7 +200,9 @@ const actions = {
         if(!state.loaded || refreshing) return
         refreshing = true
         try {
-            await Promise.all([dispatch('loadDashboard'), dispatch('populateJobsList')])
+            // the jobs list asks for the pipelines of the deploy paths loadDashboard reads
+            await dispatch('loadDashboard')
+            await dispatch('populateJobsList')
             await dispatch('populateDeploymentItems', rootGetters.getDashboardItems)
         } catch(e) {
             commit('createError', {message: `Refresh dashboard: ${(e as Error).message}`, severity: 'minor', context: e})

@@ -229,15 +229,58 @@ describe('the deployment-info store', () => {
         }
     })
 
-    it('indexes the jobs list by pipeline', async () => {
-        graphqlClient.query.mockResolvedValue({data: {project: {pipelines: {nodes: [
-            {id: 'gid://gitlab/Ci::Pipeline/5', jobs: {nodes: [{id: 'gid://gitlab/Ci::Build/50', status: 'RUNNING'}]}},
-        ]}}}})
+    it('looks up the jobs of the pipelines the deploy paths name, by ID', async () => {
+        graphqlClient.query.mockResolvedValue({data: {project: {
+            p0: {id: 'gid://gitlab/Ci::Pipeline/5', jobs: {nodes: [{id: 'gid://gitlab/Ci::Build/50', status: 'RUNNING'}]}},
+            // a deleted pipeline comes back as null
+            p1: null,
+        }}})
         const ctx = context(null)
+        ctx.rootGetters.allDeploymentPaths = [{pipelines: [{id: 5}, {id: 6}]}, {pipelines: [{id: 5}]}, {}]
 
         await actions.populateJobsList(ctx)
 
-        expect(graphqlClient.query.mock.calls[0][0].variables).toEqual({fullPath: 'org/dash'})
+        expect(graphqlClient.query).toHaveBeenCalledTimes(1)
+        const {query, variables} = graphqlClient.query.mock.calls[0][0]
+        expect(variables).toEqual({fullPath: 'org/dash'})
+        const text = query.loc.source.body
+        expect(text).toContain('p0: pipeline(id: "gid://gitlab/Ci::Pipeline/5")')
+        expect(text).toContain('p1: pipeline(id: "gid://gitlab/Ci::Pipeline/6")')
+        expect(text).not.toContain('p2:')
         expect(getters.jobByPipelineId(ctx.state)('5')).toEqual({id: '50', status: 'RUNNING'})
+    })
+
+    it('splits many pipelines across queries, and asks nothing when there are none', async () => {
+        graphqlClient.query.mockResolvedValue({data: {project: {}}})
+        const ctx = context(null)
+        ctx.rootGetters.allDeploymentPaths = [{pipelines: Array.from({length: 23}, (_, i) => ({id: i + 1}))}]
+        await actions.populateJobsList(ctx)
+        expect(graphqlClient.query).toHaveBeenCalledTimes(3)
+
+        graphqlClient.query.mockClear()
+        const empty = context(null)
+        empty.state.jobsLoaded = false
+        empty.rootGetters.allDeploymentPaths = []
+        await actions.populateJobsList(empty)
+        expect(graphqlClient.query).not.toHaveBeenCalled()
+        expect(empty.state.jobsLoaded).toBe(true)
+    })
+
+    it('before the jobs arrive, shows the latest pipeline with no job, and waits for nothing', () => {
+        jest.useFakeTimers()
+        const ctx = context({pipelines: [{id: 1}, {id: 3}]})
+        ctx.state.jobsByPipelineId = {}
+        ctx.state.jobsLoaded = false
+        ctx.dispatch = jest.fn()
+
+        actions.populateDeploymentItems(ctx, items)
+        jest.runOnlyPendingTimers()
+
+        const item = ctx.state.deploymentItems['prod:app']
+        expect(item.pipeline).toEqual({id: 3})
+        expect(item.job).toBeUndefined()
+        expect(ctx.commit).not.toHaveBeenCalledWith('createError', expect.anything(), expect.anything())
+        expect(ctx.dispatch).not.toHaveBeenCalled()
+        jest.useRealTimers()
     })
 })

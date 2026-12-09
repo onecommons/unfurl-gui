@@ -7,26 +7,29 @@ import graphqlClient from 'oc/graphql_shim'
 import _ from 'lodash'
 import {freeze} from 'oc_vue_shared/client_utils/misc'
 
-const LOOKUP_JOBS = gql`
-    query lookupJobs($fullPath: ID!){
-        project(fullPath: $fullPath){
-            name
-            pipelines {
-                nodes {
-                    id
-                    jobs {
-                        nodes {
-                            id
-                            status
-                            cancelable
-                            scheduledAt
-                        }
-                    }
-                }
-            }
+// Pipelines are looked up by ID, the ones the deploy paths name: listing the
+// project's pipelines returns only GitLab's first page of them, and a
+// deployment whose pipeline fell off it was reported as missing one.
+const PIPELINES_PER_QUERY = 10
+
+function lookupPipelinesQuery(pipelineIds: string[]) {
+    const fields = pipelineIds.map((id, i) =>
+        `p${i}: pipeline(id: "gid://gitlab/Ci::Pipeline/${id}") { id jobs { nodes { id status cancelable scheduledAt } } }`
+    ).join('\n')
+    return gql(`query lookupJobs($fullPath: ID!) { project(fullPath: $fullPath) { ${fields} } }`)
+}
+
+// the deploy paths' pipeline IDs, without repeats
+function deployPathPipelineIds(deployPaths: {pipelines?: {id?: unknown}[]}[] | undefined): string[] {
+    const ids = new Set<string>()
+    for(const dp of deployPaths || []) {
+        for(const pipeline of dp.pipelines || []) {
+            const id = String(pipeline?.id ?? '')
+            if(/^\d+$/.test(id)) ids.add(id)
         }
     }
-`
+    return [...ids]
+}
 
 
 // A CI job, as the jobs list query returns it.
@@ -41,13 +44,16 @@ interface State {
     // keyed `${environment}:${deployment}`
     deploymentItems: Record<string, DeploymentItem>
     jobsByPipelineId: Record<string, Job>
+    // until the jobs list first arrives, a pipeline without a job isn't one whose job is late
+    jobsLoaded: boolean
 }
 
 type Named = {name: string} | string | undefined
 
 const state = (): State => ({
     deploymentItems: {},
-    jobsByPipelineId: {}
+    jobsByPipelineId: {},
+    jobsLoaded: false,
 })
 
 const getters = {
@@ -75,6 +81,7 @@ const mutations = {
     },
     setJobsByPipelineId(state: State, jobsByPipelineId: State['jobsByPipelineId']) {
         state.jobsByPipelineId = jobsByPipelineId
+        state.jobsLoaded = true
     }
 }
 
@@ -90,7 +97,7 @@ const pendingJobRetries: Record<string, number> = {}
 let pendingJobTimer: ReturnType<typeof setTimeout> | null = null
 
 const actions = {
-    populateDeploymentItems({getters, rootGetters, commit, dispatch}: ActionContext<State, any>, items: DashboardItem[]) {
+    populateDeploymentItems({state, getters, rootGetters, commit, dispatch}: ActionContext<State, any>, items: DashboardItem[]) {
         const dict: State['deploymentItems'] = {}
         const errors: Record<string, boolean> = {}
         const pendingPipelineIds = new Set<string>()
@@ -108,6 +115,15 @@ const actions = {
                     context.deployPath = rootGetters.lookupDeployPath(context.deployment.name, context.environment.name)
 
                     if(!context.deployPath) throw new Error(`Couldn't look up deploy path for ${context.deployment.name} in ${context.environment.name}`)
+
+                    if(!state.jobsLoaded) {
+                        // drawn before the jobs list arrives: the pipeline, and its job once it has
+                        context.pipeline = _.last(context.deployPath?.pipelines)
+                        context.projectPath = rootGetters.getHomeProjectPath
+                        context.namespace = rootGetters.getCurrentNamespace
+                        dict[itemKey] = new DeploymentItem(context)
+                        return
+                    }
 
                     const [pipeline, jobInfo] = (context.deployPath?.pipelines as DeploymentItemContext['pipeline'][])
                         .map(p => [p, getters.jobByPipelineId(p!.id)] as const)
@@ -178,24 +194,29 @@ const actions = {
         }
     },
     async populateJobsList({rootGetters, commit}: ActionContext<State, any>) {
-        let result
+        const newJobsByPipelineId: State['jobsByPipelineId'] = {}
 
         // #!if !standalone
-        result = await graphqlClient.query({
-            query: LOOKUP_JOBS,
+        const pipelineIds = deployPathPipelineIds(rootGetters.allDeploymentPaths)
+        const chunks = _.chunk(pipelineIds, PIPELINES_PER_QUERY)
+        const results = await Promise.all(chunks.map(ids => graphqlClient.query({
+            query: lookupPipelinesQuery(ids),
             fetchPolicy: 'network-only',
             variables: {fullPath: rootGetters.getHomeProjectPath}
-        })
-        // #!endif
-
-        const newJobsByPipelineId: State['jobsByPipelineId'] = {}
-        for(const pipeline of result?.data?.project?.pipelines?.nodes || []) {
-            const pipelineId = pipeline.id.split('/').pop()
-            for(const job of pipeline.jobs.nodes) {
-                const jobId = job.id.split('/').pop()
-                newJobsByPipelineId[pipelineId] = freeze({...job, id: jobId})
+        })))
+        for(const result of results) {
+            // a pipeline that's been deleted comes back as null
+            for(const pipeline of Object.values(result?.data?.project || {}) as any[]) {
+                if(!pipeline?.id) continue
+                const pipelineId = pipeline.id.split('/').pop()
+                for(const job of pipeline.jobs.nodes) {
+                    const jobId = job.id.split('/').pop()
+                    newJobsByPipelineId[pipelineId] = freeze({...job, id: jobId})
+                }
             }
         }
+        // #!endif
+
         commit('setJobsByPipelineId', newJobsByPipelineId)
     }
 }

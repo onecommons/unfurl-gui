@@ -33,14 +33,14 @@ at all.
 | Spec                                                        | type | standalone | gdk | staging |
 |-------------------------------------------------------------|------|------------|-----|---------|
 | `00_visitor/crawl_blueprints.cy.js`                         |  | unknown | unknown | pass 2026-12-03 (154 of 154 in 3m47s, after the 19.3 selector, scroll and sign-out fixes; deploy image v1.3.0-beta.4) |
-| `00_visitor/dev_settings.cy.js`                             |  | pass 2026-12-08 (gate; dashboard renders from the known commit, checks /branches behind) | n/a | n/a (fixture page: staging doesn't serve dist/fixtures; failed 2026-12-03 as expected) |
-| `00_visitor/fork_inputs.cy.js`                              |  | pass 2026-12-08 (gate; dashboard renders from the known commit, checks /branches behind) | n/a | n/a (fixture page: staging doesn't serve dist/fixtures; failed 2026-12-03 as expected) |
-| `00_visitor/form_fixture.cy.js`                             |  | pass 2026-12-08 (gate; dashboard renders from the known commit, checks /branches behind) | n/a | n/a (fixture page: staging doesn't serve dist/fixtures; failed 2026-12-03 as expected) |
-| `00_visitor/gallery.cy.js`                                  |  | pass 2026-12-08 (gate; dashboard renders from the known commit, checks /branches behind) | n/a | n/a (fixture page: staging doesn't serve dist/fixtures; failed 2026-12-03 as expected) |
-| `00_visitor/light_mode.cy.js`                               |  | pass 2026-12-08 (gate; dashboard renders from the known commit, checks /branches behind) | pass 2026-09-15 | pass 2026-12-03 (3, 1 pending, first in the run: makes its own environment; deploy image v1.3.0-beta.4) |
-| `00_visitor/mobile_layout.cy.js`                            |  | pass 2026-12-08 (gate; dashboard renders from the known commit, checks /branches behind) | pass 2026-11-21 | pass 2026-12-03 (3 of 3, signed in via SIGNED_OUT_SPECS; deploy image v1.3.0-beta.4) |
-| `00_visitor/route_smoke.cy.js`                              |  | pass 2026-12-08 (gate; dashboard renders from the known commit, checks /branches behind) | pass 2026-09-15 | pass 2026-12-03 (5, 1 pending, after minecraft: needs a deployment; deploy image v1.3.0-beta.4) |
-| `00_visitor/visit_cloudchart.cy.js`                         |  | pass 2026-12-08 (gate; dashboard renders from the known commit, checks /branches behind) | pass 2026-09-15 | pass 2026-12-09 (11 of 11, GitLab 19.3.10-26-12-08a with unfurl v1.3.0-beta.6; DEPLOY_IMAGE beta.6) |
+| `00_visitor/dev_settings.cy.js`                             |  | pass 2026-12-09 (gate; dashboard draws before the jobs, jobs looked up by pipeline ID) | n/a | n/a (fixture page: staging doesn't serve dist/fixtures; failed 2026-12-03 as expected) |
+| `00_visitor/fork_inputs.cy.js`                              |  | pass 2026-12-09 (gate; dashboard draws before the jobs, jobs looked up by pipeline ID) | n/a | n/a (fixture page: staging doesn't serve dist/fixtures; failed 2026-12-03 as expected) |
+| `00_visitor/form_fixture.cy.js`                             |  | pass 2026-12-09 (gate; dashboard draws before the jobs, jobs looked up by pipeline ID) | n/a | n/a (fixture page: staging doesn't serve dist/fixtures; failed 2026-12-03 as expected) |
+| `00_visitor/gallery.cy.js`                                  |  | pass 2026-12-09 (gate; dashboard draws before the jobs, jobs looked up by pipeline ID) | n/a | n/a (fixture page: staging doesn't serve dist/fixtures; failed 2026-12-03 as expected) |
+| `00_visitor/light_mode.cy.js`                               |  | pass 2026-12-09 (gate; dashboard draws before the jobs, jobs looked up by pipeline ID) | pass 2026-09-15 | pass 2026-12-03 (3, 1 pending, first in the run: makes its own environment; deploy image v1.3.0-beta.4) |
+| `00_visitor/mobile_layout.cy.js`                            |  | pass 2026-12-09 (gate; dashboard draws before the jobs, jobs looked up by pipeline ID) | pass 2026-11-21 | pass 2026-12-03 (3 of 3, signed in via SIGNED_OUT_SPECS; deploy image v1.3.0-beta.4) |
+| `00_visitor/route_smoke.cy.js`                              |  | pass 2026-12-09 (gate; dashboard draws before the jobs, jobs looked up by pipeline ID) | pass 2026-09-15 | pass 2026-12-03 (5, 1 pending, after minecraft: needs a deployment; deploy image v1.3.0-beta.4) |
+| `00_visitor/visit_cloudchart.cy.js`                         |  | pass 2026-12-09 (gate; dashboard draws before the jobs, jobs looked up by pipeline ID) | pass 2026-09-15 | pass 2026-12-09 (11 of 11, GitLab 19.3.10-26-12-08a with unfurl v1.3.0-beta.6; DEPLOY_IMAGE beta.6) |
 | `01_environments/a10.cy.js`                                 |  | n/a | failed 2026-09-15 | unknown |
 | `01_environments/aws.cy.js`                                 |  | n/a | pass 2026-09-17 | unknown |
 | `01_environments/aws_role_arn.cy.js`                        |  | n/a | pass 2026-09-15 | unknown |
@@ -51,12 +51,12 @@ at all.
 | `01_environments/generic.cy.js`                             |  | n/a | pass 2026-09-16 | unknown |
 | `01_environments/github_token.cy.js`                        |  | n/a | failed 2026-09-15 | unknown |
 | `01_environments/repeated_save.cy.js`                       |  | n/a | pass 2026-09-16 | unknown |
-| `blueprints/aws__baserow__baserow.cy.js`                    | dryrun, deploy | pass 2026-12-08 (gate; dashboard renders from the known commit, checks /branches behind) | n/a | pass 2026-12-03 (dryrun, on 19.3.10) |
+| `blueprints/aws__baserow__baserow.cy.js`                    | dryrun, deploy | pass 2026-12-09 (gate; dashboard draws before the jobs, jobs looked up by pipeline ID) | n/a | pass 2026-12-03 (dryrun, on 19.3.10) |
 | `blueprints/aws__container-webapp__container-webapp.cy.js`  | dryrun, deploy | skip | skip | unknown |
 | `blueprints/aws__container-webapp__dockerhub.cy.js`         | dryrun, deploy | skip | skip | unknown |
 | `blueprints/aws__mediawiki__mariadb.cy.js`                  | dryrun, deploy | unknown | unknown | pass 2026-12-03 (dryrun, on 19.3.10) |
-| `blueprints/aws__minecraft__minecraft.cy.js`                | dryrun, deploy | pass 2026-12-08 (gate; dashboard renders from the known commit, checks /branches behind) | pass 2026-09-15 | pass 2026-12-03 (dryrun, 7 of 7 on 19.3.10, last with deploy image v1.3.0-beta.4) |
-| `blueprints/aws__nestedcloud__nestedcloud.cy.js`            | dryrun, deploy | pass 2026-12-08 (gate; dashboard renders from the known commit, checks /branches behind) | unknown | unknown |
+| `blueprints/aws__minecraft__minecraft.cy.js`                | dryrun, deploy | pass 2026-12-09 (gate; dashboard draws before the jobs, jobs looked up by pipeline ID) | pass 2026-09-15 | pass 2026-12-03 (dryrun, 7 of 7 on 19.3.10, last with deploy image v1.3.0-beta.4) |
+| `blueprints/aws__nestedcloud__nestedcloud.cy.js`            | dryrun, deploy | pass 2026-12-09 (gate; dashboard draws before the jobs, jobs looked up by pipeline ID) | unknown | unknown |
 | `blueprints/aws__nextcloud__floatingip.cy.js`               | dryrun, deploy | pass 2026-11-20 | pass 2026-11-22 | pass 2026-12-03 (dryrun, on 19.3.10) |
 | `blueprints/aws__nextcloud__memorydb.cy.js`                 | dryrun, deploy | pass 2026-11-20 | unknown | pass 2026-12-03 (dryrun, on 19.3.10) |
 | `blueprints/aws__nextcloud__postgres.cy.js`                 | dryrun, deploy | pass 2026-11-20 | unknown | pass 2026-12-03 (dryrun, on 19.3.10) |
@@ -91,7 +91,7 @@ at all.
 | `blueprints/k8s__wordpress__wordpress.cy.js`                | dryrun, deploy | unknown | pass 2026-11-22 (dryrun, unfurl 6ee21805) | pass 2026-12-03 (dryrun, on 19.3.10, rate limits on) |
 | `deployments/blueprint-deployment-count.cy.js`              | dryrun | n/a | pass 2026-11-21 | unknown |
 | `deployments/clone-draft.cy.js`                             | dryrun, deploy | skip, failed 2026-11-19 | pass 2026-11-21 (dryrun) | unknown |
-| `deployments/cloudmap-connect.cy.js`                        | dryrun | pass 2026-12-08 (gate; dashboard renders from the known commit, checks /branches behind) | pass 2026-11-19 | unknown |
+| `deployments/cloudmap-connect.cy.js`                        | dryrun | pass 2026-12-09 (gate; dashboard draws before the jobs, jobs looked up by pipeline ID) | pass 2026-11-19 | unknown |
 | `deployments/drafts.cy.js`                                  | dryrun, deploy | pass 2026-11-21 | skip | unknown |
 | `deployments/index-table-actions.cy.js`                     | dryrun | n/a | pass 2026-09-16 | unknown |
 | `deployments/k8s-secondary-provider.cy.js`                  | dryrun, deploy | unknown | pass 2026-11-22 (dryrun, unfurl 245d61a5: k8s host now dry-run) | unknown |
@@ -102,7 +102,7 @@ at all.
 | `deployments/shared-redis.cy.js`                            | dryrun, deploy | n/a | pass 2026-11-22 | unknown |
 | `deployments/shared-volume-aws.cy.js`                       | dryrun, deploy | n/a | pass 2026-11-22 (dryrun) | unknown |
 | `deployments/shared-volume-gcp.cy.js`                       | dryrun, deploy | n/a | pass 2026-11-20 | unknown |
-| `deployments/smorgasbord.cy.js`                             |  | pass 2026-12-08 (gate; dashboard renders from the known commit, checks /branches behind) | pass 2026-11-19 | unknown |
+| `deployments/smorgasbord.cy.js`                             |  | pass 2026-12-09 (gate; dashboard draws before the jobs, jobs looked up by pipeline ID) | pass 2026-11-19 | unknown |
 | `yarn test:ufsv-patch`                                      | dryrun | unknown | n/a | n/a |
 
 ## Provenance of the dated cells
