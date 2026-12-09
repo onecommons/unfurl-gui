@@ -12,11 +12,9 @@ const LOOKUP_JOBS = gql`
         project(fullPath: $fullPath){
             name
             pipelines {
-                count
                 nodes {
                     id
                     jobs {
-                        count
                         nodes {
                             id
                             status
