@@ -6,11 +6,12 @@ on:
     inputs:
       unfurl_server_image:
         description: The unfurl image the tests run the server and unfurl itself from
-        default: ghcr.io/onecommons/unfurl:latest-server
+        # git-sync-segments has what the dashboard needs and main doesn't yet: back to latest-server once it's merged
+        default: ghcr.io/onecommons/unfurl:git-sync-segments-server
 
 env:
   # a push has no inputs, so it takes the same default
-  UNFURL_SERVER_IMAGE: ${{ inputs.unfurl_server_image || 'ghcr.io/onecommons/unfurl:latest-server' }}
+  UNFURL_SERVER_IMAGE: ${{ inputs.unfurl_server_image || 'ghcr.io/onecommons/unfurl:git-sync-segments-server' }}
   GCP_DNS_ZONE: deploythis.io
   AWS_DNS_ZONE: opencloudservices.net
 
