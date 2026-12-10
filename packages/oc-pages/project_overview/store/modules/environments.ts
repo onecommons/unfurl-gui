@@ -4,7 +4,7 @@ import type {ActionContext, Module} from '@gitlab/vuex-vue3'
 import {lookupCloudProviderAlias, slugify, deepClone as cloneDeep} from 'oc_vue_shared/util'
 import {isDiscoverable} from 'oc_vue_shared/client_utils/resource_types'
 import {prepareVariables, triggerAtomicDeployment} from 'oc_vue_shared/client_utils/pipelines'
-import {awaitQueuedWrite} from 'oc_vue_shared/client_utils/unfurl-server'
+import {awaitQueuedWrite, refreshLatestCommit} from 'oc_vue_shared/client_utils/unfurl-server'
 import {toDepTokenEnvKey, patchEnv, fetchEnvironmentVariables} from 'oc_vue_shared/client_utils/envvars'
 import {fetchProjectInfo, generateProjectAccessToken, getOrFetchCurrentBranch} from 'oc_vue_shared/client_utils/projects'
 import type {ProjectInfo} from 'oc_vue_shared/client_utils/projects'
@@ -462,6 +462,31 @@ const actions = {
     },
     undeployFrom({dispatch}: Context, parameters: DeployParameters) {
         return dispatch('environmentTriggerPipeline', {...parameters, workflow: 'undeploy'})
+    },
+    /**
+     * Remove an environment from the dashboard's unfurl.yaml and wait for the commit. A deploy job pushes its results
+     * straight to the branch, outside the write queue, so a delete queued just after one finishes is discarded as
+     * stale (409). Removing an environment doesn't depend on the base it was written against, so resend it once on
+     * the branch's head.
+     */
+    async deleteEnvironmentRecord({rootGetters, commit, dispatch}: Context, environmentName: string) {
+        const projectPath = rootGetters.getHomeProjectPath
+        const prepare = () => {
+            commit('setUpdateObjectProjectPath', projectPath, {root: true})
+            commit('setUpdateType', 'delete-environment', {root: true})
+            commit('pushPreparedMutation', () => [{typename: 'DeploymentEnvironment', target: environmentName, patch: null}], {root: true})
+        }
+        prepare()
+        try {
+            await dispatch('commitPreparedMutations', {waitForCommit: true}, {root: true})
+        } catch(e) {
+            if((e as {response?: {status?: number}}).response?.status != 409) throw e
+            const branch = await getOrFetchCurrentBranch(encodeURIComponent(projectPath))
+            await refreshLatestCommit(projectPath, branch!)
+            commit('clearPreparedMutations', null, {root: true})
+            prepare()
+            await dispatch('commitPreparedMutations', {waitForCommit: true}, {root: true})
+        }
     },
     async deleteDeployment({state, rootGetters, getters, commit, dispatch}: Context, {deploymentName, environmentName}: {deploymentName: string, environmentName: string}) {
         const deployPath = rootGetters.lookupDeployPath(deploymentName, environmentName)

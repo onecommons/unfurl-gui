@@ -1,6 +1,6 @@
 import axios from '~/lib/utils/axios_utils'
 import {prepareVariables, triggerAtomicDeployment} from 'oc_vue_shared/client_utils/pipelines'
-import {awaitQueuedWrite, fetchTypeRepositories} from 'oc_vue_shared/client_utils/unfurl-server'
+import {awaitQueuedWrite, fetchTypeRepositories, refreshLatestCommit} from 'oc_vue_shared/client_utils/unfurl-server'
 import {patchEnv, fetchEnvironmentVariables} from 'oc_vue_shared/client_utils/envvars'
 import {fetchProjectInfo, generateProjectAccessToken, getOrFetchCurrentBranch} from 'oc_vue_shared/client_utils/projects'
 import {fetchEnvironments, shareEnvironmentVariables, fetchDashboardProviders} from 'oc_vue_shared/client_utils/environments'
@@ -10,7 +10,7 @@ import environmentsStore from './environments'
 jest.mock('~/lib/utils/axios_utils', () => ({__esModule: true, default: {get: jest.fn()}}))
 jest.mock('oc_vue_shared/client_utils/pipelines', () => ({prepareVariables: jest.fn(), triggerAtomicDeployment: jest.fn()}))
 jest.mock('oc_vue_shared/client_utils/unfurl-server', () => ({
-    awaitQueuedWrite: jest.fn(), fetchTypeRepositories: jest.fn(), importsAreEqual: jest.fn(),
+    awaitQueuedWrite: jest.fn(), fetchTypeRepositories: jest.fn(), importsAreEqual: jest.fn(), refreshLatestCommit: jest.fn(),
 }))
 jest.mock('oc_vue_shared/client_utils/envvars', () => ({
     ...jest.requireActual('oc_vue_shared/client_utils/envvars'),
@@ -504,4 +504,43 @@ it('runs save hooks until one refuses', async () => {
     const ctx = context({...environmentsStore.state(), saveEnvironmentHooks: [() => true, async () => false, later]})
     await expect(actions.runEnvironmentSaveHooks(ctx)).resolves.toBe(false)
     expect(later).not.toHaveBeenCalled()
+})
+
+// A deploy job pushes straight to the branch, outside the write queue; a delete queued just after one finishes is
+// discarded as stale, and the environment page sat with no message (gdk and staging, 2026-12-10)
+describe('deleting an environment record', () => {
+    const conflict = () => Object.assign(new Error('Request failed with status code 409'), {response: {status: 409}})
+    const ctx = (commitPreparedMutations) => {
+        const c = {rootGetters: {getHomeProjectPath: 'org/dash'}, commit: jest.fn()}
+        c.dispatch = jest.fn(async (name, payload) => name == 'commitPreparedMutations' ? commitPreparedMutations(payload) : undefined)
+        return c
+    }
+
+    it('waits for the delete to commit', async () => {
+        const save = jest.fn()
+        await actions.deleteEnvironmentRecord(ctx(save), 'prod')
+        expect(save).toHaveBeenCalledWith({waitForCommit: true})
+        expect(refreshLatestCommit).not.toHaveBeenCalled()
+    })
+
+    it('sends it again on the branch head when it was discarded as stale', async () => {
+        getOrFetchCurrentBranch.mockResolvedValue('main')
+        const save = jest.fn().mockRejectedValueOnce(conflict()).mockResolvedValue(undefined)
+        const c = ctx(save)
+
+        await actions.deleteEnvironmentRecord(c, 'prod')
+
+        expect(refreshLatestCommit).toHaveBeenCalledWith('org/dash', 'main')
+        expect(save).toHaveBeenCalledTimes(2)
+        const pushed = c.commit.mock.calls.filter(([n]) => n == 'pushPreparedMutation')
+        expect(pushed).toHaveLength(2)
+        expect(pushed[1][1]()).toEqual([{typename: 'DeploymentEnvironment', target: 'prod', patch: null}])
+        expect(c.commit).toHaveBeenCalledWith('clearPreparedMutations', null, {root: true})
+    })
+
+    it('reports a second refusal, and any other failure, to the caller', async () => {
+        getOrFetchCurrentBranch.mockResolvedValue('main')
+        await expect(actions.deleteEnvironmentRecord(ctx(jest.fn().mockRejectedValue(conflict())), 'prod')).rejects.toThrow('409')
+        await expect(actions.deleteEnvironmentRecord(ctx(jest.fn().mockRejectedValue(new Error('Network Error'))), 'prod')).rejects.toThrow('Network')
+    })
 })

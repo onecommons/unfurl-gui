@@ -257,6 +257,7 @@ export default defineComponent({
             'normalizeUnfurlData',
             'environmentFetchTypesWithParams',
             'ocFetchEnvironments',
+            'deleteEnvironmentRecord',
         ]),
 
 
@@ -476,20 +477,16 @@ export default defineComponent({
         async onDelete() {
             const environment = this.environment
 
-            await deleteProvider(this.getHomeProjectPath, environment.name)
-
-            this.setUpdateObjectProjectPath(this.getHomeProjectPath)
-            this.setUpdateType('delete-environment')
-
-            this.pushPreparedMutation(function(accumulator: unknown) {
-                return [ {typename: 'DeploymentEnvironment', target: environment.name, patch: null} ]
-            })
-
-            // committed before the page reloads: the reload reads the environments without the write's queueid, and
-            // would list the deleted one until the write lands
-            await this.commitPreparedMutations({waitForCommit: true})
-
-            await deleteEnvironment(this.getHomeProjectPath, environment.name)
+            try {
+                await deleteProvider(this.getHomeProjectPath, environment.name)
+                // committed before the page reloads: the reload would list the deleted environment until the write lands
+                await this.deleteEnvironmentRecord(environment.name)
+                await deleteEnvironment(this.getHomeProjectPath, environment.name)
+            } catch(e) {
+                // the page would otherwise sit on the environment with nothing said
+                createFlash({type: FLASH_TYPES.ALERT, message: `${environment.name} could not be deleted: ${(e as Error).message}`})
+                return
+            }
 
             sessionStorage['oc_flash'] = JSON.stringify({type: FLASH_TYPES.SUCCESS, message: `${environment.name} was deleted successfully.`})
             return visitUrl(this.$router.resolve({name: routes.OC_DASHBOARD_ENVIRONMENTS_INDEX}).href)
