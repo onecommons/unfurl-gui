@@ -286,7 +286,13 @@ async function unfurlServerGet({
     // key the latest_commit writeback by the branch the server says it ran
     // against — authoritative
     if (data?.latest_commit && responseBranch) {
-        setLastCommit(projectPath, responseBranch, {commit: data.latest_commit})
+        // A read that didn't wait for this tab's queued write answers from before it: recording that answer would
+        // drop the queueid, and the next read would ask for the old commit with nothing for the server to wait on
+        const stored = getLastCommit(projectPath, responseBranch)
+        const sentQueueid = Number(query.find(q => q?.startsWith('queueid='))?.slice('queueid='.length) || 0)
+        if (!(stored?.queueid && sentQueueid < stored.queueid)) {
+            setLastCommit(projectPath, responseBranch, {commit: data.latest_commit})
+        }
     }
     return data
 }

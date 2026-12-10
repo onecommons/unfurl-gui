@@ -923,3 +923,35 @@ describeRefresh('refreshLatestCommit', () => {
         expect(url).not.toContain('latest_commit=page-base')
     })
 })
+
+// A read that did not wait for this tab's queued write answers from before it; recording that answer dropped the
+// queueid, so the next page load asked for the old commit with queueid=0 and the server served the state without the
+// write (staging, 2026-12-10: an environment created and then reported missing, a deploy refused as stale)
+describeRefresh('an export that did not wait for a queued write', () => {
+    test('keeps the queueid it did not wait for', async () => {
+        setLastCommit(TEST_PROJECT, TEST_BRANCH, {commit: 'base', queueid: 4, when: '2026-12-10T00:00:00.000Z'})
+        axios.get.mockImplementation((url) => {
+            if (url.includes('/export')) return Promise.resolve(mockExportResponse('base'))
+            return Promise.reject(new Error(`unexpected GET: ${url}`))
+        })
+
+        await refreshLatestCommit(TEST_PROJECT, TEST_BRANCH)
+
+        expect(getLastCommit(TEST_PROJECT, TEST_BRANCH)).toMatchObject({commit: 'base', queueid: 4})
+    })
+
+    test('records the commit of a read that waited for it', async () => {
+        setLastCommit(TEST_PROJECT, TEST_BRANCH, {commit: 'base', queueid: 4, when: '2026-12-10T00:00:00.000Z'})
+        axios.get.mockImplementation((url) => {
+            if (url.includes('/export')) return Promise.resolve(mockExportResponse('after-write'))
+            return Promise.reject(new Error(`unexpected GET: ${url}`))
+        })
+
+        await unfurlServerExport({format: 'environments', projectPath: TEST_PROJECT, branch: TEST_BRANCH})
+
+        const [url] = axios.get.mock.calls[axios.get.mock.calls.length - 1]
+        expect(url).toContain('queueid=4')
+        expect(getLastCommit(TEST_PROJECT, TEST_BRANCH)?.commit).toBe('after-write')
+        expect(getLastCommit(TEST_PROJECT, TEST_BRANCH)?.queueid || 0).toBe(0)
+    })
+})
