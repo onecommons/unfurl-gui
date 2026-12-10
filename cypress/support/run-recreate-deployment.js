@@ -533,7 +533,9 @@ Cypress.Commands.add('recreateDeployment', options => {
     } else if(shouldSave) {
       cy.get('[data-testid="save-draft-btn"]').click()
       cy.wait(BASE_TIMEOUT / 2)
-      cy.assertNoErrors()
+      // a user who can't push to the default branch saves to a branch and is taken to its merge request,
+      // GitLab's page, with no dashboard store to check
+      cy.url().then(url => { if(!url.includes('/-/merge_requests/')) cy.assertNoErrors() })
     }
   })
 })

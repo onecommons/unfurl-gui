@@ -81,7 +81,17 @@ function withStore(cb) {
       return cy.wrap(win.$store)
     }
     else {return false}
-  }), {timeout: BASE_TIMEOUT * 2,  interval: 500})
+  }), {
+    timeout: BASE_TIMEOUT * 2,
+    interval: 500,
+    // say why: a bare "Timed out retrying" doesn't tell a store that never booted from environments that never loaded
+    errorMsg: () => {
+      const store = window.top?.document.querySelector('iframe.aut-iframe')?.contentWindow?.$store
+      if(!store) return 'withStore: the page has no $store'
+      const errors = (store.getters.errors || []).map(e => `${e.severity}: ${e.message}`)
+      return `withStore: environmentsAreReady is ${store.getters.environmentsAreReady}; errors: ${JSON.stringify(errors).slice(0, 800)}`
+    },
+  })
 }
 
 function assertNoErrors() {

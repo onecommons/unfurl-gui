@@ -53,9 +53,17 @@ function withJob(cb, attempt = 1) {
     const result = deploymentItem && deploymentItem.job && deploymentItem.job.id
     if(!result) {
       if(attempt >= WITH_JOB_ATTEMPTS) {
+        // what the page held: a deploy path without the pipeline is a stale read, one with it a failed job lookup
+        const deployPath = deployment && environment && store.getters.lookupDeployPath(deployment.name, environment.name)
+        const pipelineIds = (deployPath?.pipelines || []).map(p => p.id)
+        const seen = {
+          deployment: deployment?.name, environment: environment?.name, item: !!deploymentItem,
+          pipelineIds, jobsLoaded: store.state.deployment_info?.jobsLoaded ?? store.state.deploymentInfo?.jobsLoaded,
+          jobs: pipelineIds.map(id => store.getters.jobByPipelineId?.(id)?.status ?? null),
+          errors: (store.getters.errors || []).map(e => e.message).slice(0, 5),
+        }
         throw new Error(
-          `withJob: no job id after ${attempt} attempts -- the deployment never got a pipeline. ` +
-          'Check that POST /-/deployments/new succeeded.'
+          `withJob: no job id after ${attempt} attempts. The page had ${JSON.stringify(seen).slice(0, 900)}`
         )
       }
       return withJob(cb, attempt + 1)
