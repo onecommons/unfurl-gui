@@ -33,9 +33,17 @@ const UNDERSCORE_PREFIX_WHITELIST = ['__typename', '_sourceinfo', '_importinfo']
  * Anything else -- the same draft saved in another tab, an unknown change --
  * keeps the 409 and its "reload the page" remedy.
  */
+const HEAD_MOVE_POLLS = 15
+const HEAD_MOVE_POLL_MS = 2000
+
 async function draftUnchangedSince(projectPath: string, branch: string, base: string | undefined, path: string | null | undefined): Promise<boolean> {
     if(!base || !path) return false
-    const head = await refreshLatestCommit(projectPath, branch).catch(() => null)
+    let head = await refreshLatestCommit(projectPath, branch).catch(() => null)
+    // A queueid conflict at an unmoved head: another write on this base is still in the queue. Give it time to land.
+    for(let i = 0; head && head == base && i < HEAD_MOVE_POLLS; i++) {
+        await new Promise(resolve => setTimeout(resolve, HEAD_MOVE_POLL_MS))
+        head = await refreshLatestCommit(projectPath, branch).catch(() => null)
+    }
     // nothing moved: the conflict is not one a newer base resolves
     if(!head || head == base) return false
     const changed = await fetchChangedPaths(projectPath, base, head)

@@ -223,16 +223,45 @@ describe('a deployment write on a stale base', () => {
         expect(store.getters.hasCriticalErrors).toBe(true)
     })
 
-    it('keeps the conflict when the branch has not moved', async () => {
-        const store = makeStore()
-        unfurlServerUpdate.mockRejectedValueOnce(stale())
-        refreshLatestCommit.mockResolvedValue('base1')
+    it('keeps the conflict when the branch never moves', async () => {
+        jest.useFakeTimers()
+        try {
+            const store = makeStore()
+            unfurlServerUpdate.mockRejectedValueOnce(stale())
+            refreshLatestCommit.mockResolvedValue('base1')
 
-        await store.dispatch('commitPreparedMutations')
+            const done = store.dispatch('commitPreparedMutations')
+            await jest.runAllTimersAsync()
+            await done
 
-        expect(fetchChangedPaths).not.toHaveBeenCalled()
-        expect(unfurlServerUpdate).toHaveBeenCalledTimes(1)
-        expect(store.getters.hasCriticalErrors).toBe(true)
+            expect(fetchChangedPaths).not.toHaveBeenCalled()
+            expect(unfurlServerUpdate).toHaveBeenCalledTimes(1)
+            expect(store.getters.hasCriticalErrors).toBe(true)
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    // a queueid conflict at an unmoved head: another write on the same base is still queued (staging, 2026-12-10,
+    // the second of two simultaneous deploys)
+    it('waits for a queued write on the same base to land, then sends it again', async () => {
+        jest.useFakeTimers()
+        try {
+            const store = makeStore()
+            unfurlServerUpdate.mockRejectedValueOnce(stale())
+            refreshLatestCommit.mockResolvedValueOnce('base1').mockResolvedValueOnce('base1').mockResolvedValue('head2')
+            fetchChangedPaths.mockResolvedValue(['environments/aws/org/bp/draft-two/ensemble.yaml'])
+
+            const done = store.dispatch('commitPreparedMutations')
+            await jest.runAllTimersAsync()
+            await done
+
+            expect(fetchChangedPaths).toHaveBeenCalledWith('org/dash', 'base1', 'head2')
+            expect(unfurlServerUpdate).toHaveBeenCalledTimes(2)
+            expect(store.getters.hasPreparedMutations).toBe(false)
+        } finally {
+            jest.useRealTimers()
+        }
     })
 
     it('sends it again only once', async () => {
