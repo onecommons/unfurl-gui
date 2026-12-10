@@ -4,11 +4,11 @@ describe('Create Dashboard', () => {
   before(() => cy.requireProjectCreation())
 
   it('Can create a new dashboard project', () => {
-    // Fixed path, not a random one: OC::UNFURL_DASHBOARD_NAME is 'dashboard'
-    // and oc-pages resolves a user's dashboard by that convention rather than
-    // by id, so a suffixed project is invisible to it. Each run creates a
-    // fresh user, so there is nothing to disambiguate anyway.
-    const dashboardName = 'dashboard'
+    // Not 'dashboard': Unfurl Cloud creates that one when a user signs up, as
+    // on staging and production, and a second one fails with "Path has already
+    // been taken". A dashboard by any other name is one too, and says so with
+    // its own path in the welcome card below.
+    const dashboardName = `dashboard-${Date.now().toString(36)}`
 
     // Reached by URL rather than through the sidebar. 19.3 dropped the
     // menu-item hook this used to click, and its new-project page has no hook
@@ -43,10 +43,7 @@ describe('Create Dashboard', () => {
     // rather than navigating to it: cy.visit does not retry and would race it.
     cy.location('pathname', {timeout: 30000}).should('eq', `/${USERNAME}/${dashboardName}`)
 
-    // Matched without the apostrophe: a project at the canonical
-    // <user>/dashboard gets the short form of this message, with a curly
-    // U+2019, while a differently-named one gets "...to <path> yet" with a
-    // straight quote.
-    cy.contains('deployed anything yet', {timeout: 30000}).should('exist')
+    // dashboard-welcome.vue names any dashboard but the canonical <user>/dashboard
+    cy.contains(`You haven't deployed anything to ${USERNAME}/${dashboardName} yet`, {timeout: 30000}).should('exist')
   })
 })

@@ -26,7 +26,7 @@ function mariaDBSaves(title, fixture) {
   })
 
 
-  cy.contains('button:visible', 'Save').click()
+  cy.get('[data-testid="save-draft-btn"]').click()
   cy.wait(BASE_TIMEOUT / 2)
 
   cy.get('[data-testid="card-compute-for-self-hosted-mariadb"]').should('exist')
@@ -46,7 +46,7 @@ describe('Drafts', () => {
       cy.contains('button:visible', 'Remove').click()
     })
 
-    cy.contains('button:visible', 'Save').click()
+    cy.get('[data-testid="save-draft-btn"]').click()
     cy.wait(BASE_TIMEOUT / 2)
 
     cy.get('[data-testid="create-dependency-the_app.db"]').click()
@@ -58,7 +58,7 @@ describe('Drafts', () => {
       cy.contains('button:visible', 'Next').click()
     })
 
-    cy.contains('button:visible', 'Save').click()
+    cy.get('[data-testid="save-draft-btn"]').click()
 
     cy.wait(BASE_TIMEOUT / 2)
     cy.get('[data-testid="card-self-hosted-mariadb"]').should('exist')

@@ -41,21 +41,21 @@ at all.
 | `00_visitor/mobile_layout.cy.js`                            |  | pass 2026-12-09 (gate; dashboard draws before the jobs, jobs looked up by pipeline ID) | pass 2026-11-21 | pass 2026-12-03 (3 of 3, signed in via SIGNED_OUT_SPECS; deploy image v1.3.0-beta.4) |
 | `00_visitor/route_smoke.cy.js`                              |  | pass 2026-12-09 (gate; dashboard draws before the jobs, jobs looked up by pipeline ID) | pass 2026-09-15 | pass 2026-12-03 (5, 1 pending, after minecraft: needs a deployment; deploy image v1.3.0-beta.4) |
 | `00_visitor/visit_cloudchart.cy.js`                         |  | pass 2026-12-09 (gate; dashboard draws before the jobs, jobs looked up by pipeline ID) | pass 2026-09-15 | pass 2026-12-09 (11 of 11, GitLab 19.3.10-26-12-08a with unfurl v1.3.0-beta.6; DEPLOY_IMAGE beta.6) |
-| `01_environments/a10.cy.js`                                 |  | n/a | failed 2026-09-15 | unknown |
-| `01_environments/aws.cy.js`                                 |  | n/a | pass 2026-09-17 | unknown |
-| `01_environments/aws_role_arn.cy.js`                        |  | n/a | pass 2026-09-15 | unknown |
-| `01_environments/create_dashboard.cy.js`                    |  | n/a | n/a | blocked 2026-12-10 (refuses to start without EXTERNAL=0: it creates a project through the UI, and staging's new users are external) |
-| `01_environments/digitalocean.cy.js`                        |  | n/a | pass 2026-09-15 | unknown |
-| `01_environments/gcp.cy.js`                                 |  | n/a | pass 2026-09-15 | unknown |
-| `01_environments/gcp_sign_in.cy.js`                         | deploy? | n/a | pass 2026-09-15 | unknown |
-| `01_environments/generic.cy.js`                             |  | n/a | pass 2026-09-16 | unknown |
-| `01_environments/github_token.cy.js`                        |  | n/a | failed 2026-09-15 | unknown |
-| `01_environments/repeated_save.cy.js`                       |  | n/a | pass 2026-09-16 | unknown |
+| `01_environments/a10.cy.js`                                 |  | n/a | failed 2026-09-15 | failed 2026-12-10 on 10b (20-spec batch, one shared user; see notes) |
+| `01_environments/aws.cy.js`                                 |  | n/a | pass 2026-09-17 | failed 2026-12-10 on 10b (20-spec batch, one shared user; see notes) |
+| `01_environments/aws_role_arn.cy.js`                        |  | n/a | pass 2026-09-15 | failed 2026-12-10 on 10b (20-spec batch, one shared user; see notes) |
+| `01_environments/create_dashboard.cy.js`                    |  | n/a | pass 2026-12-10 (EXTERNAL=0, signed up by invite code; creates dashboard-<timestamp>, since signup already made 'dashboard') | pass 2026-12-10 on 10b (EXTERNAL=0; creates dashboard-<timestamp>) |
+| `01_environments/digitalocean.cy.js`                        |  | n/a | pass 2026-09-15 | pass 2026-12-10 on 10b (20-spec batch, one shared user; see notes) |
+| `01_environments/gcp.cy.js`                                 |  | n/a | pass 2026-09-15 | failed 2026-12-10 on 10b (20-spec batch, one shared user; see notes) |
+| `01_environments/gcp_sign_in.cy.js`                         | deploy? | n/a | pass 2026-09-15 | failed 2026-12-10 on 10b (20-spec batch, one shared user; see notes) |
+| `01_environments/generic.cy.js`                             |  | n/a | pass 2026-09-16 | pass 2026-12-10 on 10b (20-spec batch, one shared user; see notes) |
+| `01_environments/github_token.cy.js`                        |  | n/a | failed 2026-09-15 | failed 2026-12-10 on 10b (20-spec batch, one shared user; see notes) |
+| `01_environments/repeated_save.cy.js`                       |  | n/a | pass 2026-09-16 | pass 2026-12-10 on 10b (20-spec batch, one shared user; see notes) |
 | `blueprints/aws__baserow__baserow.cy.js`                    | dryrun, deploy | pass 2026-12-09 (gate; dashboard draws before the jobs, jobs looked up by pipeline ID) | n/a | pass 2026-12-03 (dryrun, on 19.3.10) |
 | `blueprints/aws__container-webapp__container-webapp.cy.js`  | dryrun, deploy | skip | skip | unknown |
 | `blueprints/aws__container-webapp__dockerhub.cy.js`         | dryrun, deploy | skip | skip | unknown |
 | `blueprints/aws__mediawiki__mariadb.cy.js`                  | dryrun, deploy | unknown | unknown | pass 2026-12-03 (dryrun, on 19.3.10) |
-| `blueprints/aws__minecraft__minecraft.cy.js`                | dryrun, deploy | pass 2026-12-10 (real cloudmap with the library-source fix; failed on the real cloudmap without it, as on staging) | pass 2026-09-15 | failed 2026-12-10 (no DNS tab; passed 2026-12-03 on beta.4, and standalone 2026-12-10 on unfurl b676087) |
+| `blueprints/aws__minecraft__minecraft.cy.js`                | dryrun, deploy | pass 2026-12-10 (real cloudmap with the library-source fix; failed on the real cloudmap without it, as on staging) | pass 2026-09-15 | pass 2026-12-10 (GitLab 10b, unfurl b676087, DRYRUN=1) |
 | `blueprints/aws__nestedcloud__nestedcloud.cy.js`            | dryrun, deploy | pass 2026-12-09 (gate; dashboard draws before the jobs, jobs looked up by pipeline ID) | unknown | unknown |
 | `blueprints/aws__nextcloud__floatingip.cy.js`               | dryrun, deploy | pass 2026-11-20 | pass 2026-11-22 | pass 2026-12-03 (dryrun, on 19.3.10) |
 | `blueprints/aws__nextcloud__memorydb.cy.js`                 | dryrun, deploy | pass 2026-11-20 | unknown | pass 2026-12-03 (dryrun, on 19.3.10) |
@@ -89,21 +89,21 @@ at all.
 | `blueprints/k8s__container-webapp5__container-webapp.cy.js` | dryrun, deploy | skip | skip | unknown |
 | `blueprints/k8s__ghost__ghost.cy.js`                        | dryrun, deploy | unknown | pass 2026-11-22 (dryrun, unfurl 49f78b87) | pass 2026-12-03 (dryrun, on 19.3.10, rate limits on) |
 | `blueprints/k8s__wordpress__wordpress.cy.js`                | dryrun, deploy | unknown | pass 2026-11-22 (dryrun, unfurl 6ee21805) | pass 2026-12-03 (dryrun, on 19.3.10, rate limits on) |
-| `deployments/blueprint-deployment-count.cy.js`              | dryrun | n/a | pass 2026-11-21 | unknown |
-| `deployments/clone-draft.cy.js`                             | dryrun, deploy | skip, failed 2026-11-19 | pass 2026-11-21 (dryrun) | unknown |
-| `deployments/cloudmap-connect.cy.js`                        | dryrun | pass 2026-12-10 (real cloudmap merged with the fixture's test records; failed without them: its Discourse service is fixture-only) | pass 2026-11-19 | unknown |
-| `deployments/drafts.cy.js`                                  | dryrun, deploy | pass 2026-11-21 | skip | failed 2026-12-10 (no DNS tab under Add External Resource, after the move to GitLab 10a and unfurl b676087; the same unfurl passes standalone, so cause not yet known) |
-| `deployments/index-table-actions.cy.js`                     | dryrun | n/a | pass 2026-09-16 | unknown |
-| `deployments/k8s-secondary-provider.cy.js`                  | dryrun, deploy | unknown | pass 2026-11-22 (dryrun, unfurl 245d61a5: k8s host now dry-run) | unknown |
+| `deployments/blueprint-deployment-count.cy.js`              | dryrun | n/a | pass 2026-11-21 | failed 2026-12-10 on 10b (20-spec batch, one shared user; see notes) |
+| `deployments/clone-draft.cy.js`                             | dryrun, deploy | skip, failed 2026-11-19 | pass 2026-11-21 (dryrun) | failed 2026-12-10 on 10b (20-spec batch, one shared user; see notes) |
+| `deployments/cloudmap-connect.cy.js`                        | dryrun | pass 2026-12-10 (real cloudmap merged with the fixture's test records; failed without them: its Discourse service is fixture-only) | pass 2026-11-19 | failed 2026-12-10 on 10b (20-spec batch, one shared user; see notes) |
+| `deployments/drafts.cy.js`                                  | dryrun, deploy | pass 2026-11-21 | pass 2026-12-10 (DRYRUN=1; saves through save-draft-btn instead of the first visible 'Save') | pass 2026-12-10 on 10b (saves through save-draft-btn) |
+| `deployments/index-table-actions.cy.js`                     | dryrun | n/a | pass 2026-12-10 (with deleteDeployment waiting for the queued write; failed before it, the ensemble's GitLab delete racing the unfurl.yaml write) | failed 2026-12-10 on 10b, alone too: the deleted deployment stays in the table |
+| `deployments/k8s-secondary-provider.cy.js`                  | dryrun, deploy | unknown | pass 2026-11-22 (dryrun, unfurl 245d61a5: k8s host now dry-run) | failed 2026-12-10 on 10b (20-spec batch, one shared user; see notes) |
 | `deployments/library-type.cy.js`                            |  | pass 2026-12-10 (real cloudmap plus the fixture's test records) | unknown | pass 2026-12-10 (DRYRUN=1, unfurl-server and DEPLOY_IMAGE b676087) |
-| `deployments/multiple-workflows.cy.js`                      | dryrun, deploy | pass 2026-11-22 (needs unfurl aa2c4a38) | pass 2026-12-08 (both drafts deploy: a deploy write refused as a stale queueid is resent when nothing changed the draft's folder since its base; undeploy waits for Teardown to be offered; oc-pages 37f30d67 plus the uncommitted retry, deploy image v1.3.0-beta.4) | unknown |
-| `deployments/nested-tabs.cy.js`                             | dryrun, deploy | pass 2026-11-21 | unknown | failed 2026-12-10 (same: no DNS tab) |
-| `deployments/node-filter.cy.js`                             | dryrun, deploy | pass 2026-11-21 | unknown | failed 2026-12-10 (same: no DNS tab) |
-| `deployments/shared-dashboard.cy.js`                        | dryrun, deploy | n/a | pass 2026-11-20 | unknown |
-| `deployments/shared-redis.cy.js`                            | dryrun, deploy | n/a | pass 2026-11-22 | unknown |
-| `deployments/shared-volume-aws.cy.js`                       | dryrun, deploy | n/a | pass 2026-11-22 (dryrun) | unknown |
-| `deployments/shared-volume-gcp.cy.js`                       | dryrun, deploy | n/a | pass 2026-11-20 | unknown |
-| `deployments/smorgasbord.cy.js`                             |  | pass 2026-12-09 (gate; dashboard draws before the jobs, jobs looked up by pipeline ID) | pass 2026-11-19 | unknown |
+| `deployments/multiple-workflows.cy.js`                      | dryrun, deploy | pass 2026-11-22 (needs unfurl aa2c4a38) | pass 2026-12-08 (both drafts deploy: a deploy write refused as a stale queueid is resent when nothing changed the draft's folder since its base; undeploy waits for Teardown to be offered; oc-pages 37f30d67 plus the uncommitted retry, deploy image v1.3.0-beta.4) | failed 2026-12-10 on 10b (20-spec batch, one shared user; see notes) |
+| `deployments/nested-tabs.cy.js`                             | dryrun, deploy | pass 2026-11-21 | unknown | pass 2026-12-10 (GitLab 10b, unfurl b676087, DRYRUN=1) |
+| `deployments/node-filter.cy.js`                             | dryrun, deploy | pass 2026-11-21 | unknown | pass 2026-12-10 (GitLab 10b, unfurl b676087, DRYRUN=1) |
+| `deployments/shared-dashboard.cy.js`                        | dryrun, deploy | n/a | pass 2026-11-20 | failed 2026-12-10 on 10b (20-spec batch, one shared user; see notes) |
+| `deployments/shared-redis.cy.js`                            | dryrun, deploy | n/a | pass 2026-11-22 | failed 2026-12-10 on 10b (20-spec batch, one shared user; see notes) |
+| `deployments/shared-volume-aws.cy.js`                       | dryrun, deploy | n/a | pass 2026-11-22 (dryrun) | failed 2026-12-10 on 10b (20-spec batch, one shared user; see notes) |
+| `deployments/shared-volume-gcp.cy.js`                       | dryrun, deploy | n/a | pass 2026-11-20 | failed 2026-12-10 on 10b (20-spec batch, one shared user; see notes) |
+| `deployments/smorgasbord.cy.js`                             |  | pass 2026-12-09 (gate; dashboard draws before the jobs, jobs looked up by pipeline ID) | pass 2026-11-19 | failed 2026-12-10 on 10b (20-spec batch, one shared user; see notes) |
 | `yarn test:ufsv-patch`                                      | dryrun | unknown | n/a | n/a |
 
 ## Provenance of the dated cells
@@ -565,6 +565,13 @@ at all.
   were all the card being shut, not a layout overlap. Verified with
   `K8S_ANNOTATIONS="a=1, b=2"`.
 
+- **staging, 2026-12-10, the 20 other `01_environments/` and `deployments/` specs on GitLab 10b** (unfurl b676087,
+  DRYRUN=1), one run with one test user: 3 passed (`digitalocean`, `generic`, `repeated_save`), 17 failed. Not 17
+  bugs: `index-table-actions` failed to delete its `cy-delete-test-*` deployment, and from then on every deployments
+  list showed "Unable to display cy-delete-test-… due to errors", failing `k8s-secondary-provider`,
+  `multiple-workflows`, `shared-redis` and both volume specs on that alert. Also seen: an export 500 ("Load
+  environments") twice, "stale queueid" creating an environment, `UNFURL_SKIP_SAVE` 404 in `shared-dashboard` (its other-user test timed out before switching back to the owner, so the next hook wrote the owner's variables as the other user),
+  `a10` needing `EXTERNAL=0`, `github_token` needing a token. To be rerun one spec per user.
 - **staging, 2026-12-03, after `SIGNED_OUT_SPECS`:** `mobile_layout` 3 of 3;
   `light_mode` first in a run (empty dashboard) 3 of 3 with 1 pending, now that it
   creates an environment when there is none; minecraft then `route_smoke` 5 of 5
