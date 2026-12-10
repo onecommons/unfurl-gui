@@ -318,6 +318,22 @@ describe('deleteDeployment', () => {
         expect(committed(ctx, 'pushPreparedMutation')[0]()).toEqual([{typename: 'DeploymentPath', patch: null, target: 'environments/prod/my-app'}])
         expect(deleteFiles).toHaveBeenCalledWith('org%2Fdash', ['environments/prod/my-app/ensemble.yaml'], {commitMessage: 'Delete deployment records for my-app', accessToken: 'tok'})
     })
+
+    // the unfurl.yaml write is only queued when commitPreparedMutations returns; deleting the ensemble through
+    // GitLab first moves the branch under it, and the write never lands (seen on staging, 2026-12-10)
+    it('deletes the ensemble only after the deploy path change has committed', async () => {
+        const order = []
+        awaitQueuedWrite.mockImplementation(async projectPath => { order.push(`committed ${projectPath}`) })
+        deleteFiles.mockImplementation(async () => { order.push('deleteFiles') })
+        const ctx = context({
+            ...environmentsStore.state(),
+            variablesByEnvironment: {'*': {UNFURL_PROJECT_TOKEN: 'tok'}, prod: {}},
+        }, {getHomeProjectPath: 'org/dash', lookupDeployPath: () => ({name: 'environments/prod/my-app'})}, {commitPreparedMutations: () => { order.push('queued') }})
+
+        await actions.deleteDeployment(ctx, {deploymentName: 'my-app', environmentName: 'prod'})
+
+        expect(order).toEqual(['queued', 'committed org/dash', 'deleteFiles'])
+    })
 })
 
 describe('loading environments', () => {

@@ -485,6 +485,11 @@ const actions = {
         })
         await dispatch('commitPreparedMutations', {}, {root: true})
 
+        // Committed, not just queued, before GitLab moves the branch: the queued unfurl.yaml write would
+        // otherwise commit on the old head and never land, leaving the deployment listed with no ensemble
+        // ("Unable to display ... due to errors" on every deployments page after)
+        await awaitQueuedWrite(rootGetters.getHomeProjectPath)
+
         // TODO remove after switch to delete_ensemble
         await deleteFiles(
             encodeURIComponent(rootGetters.getHomeProjectPath),
