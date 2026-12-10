@@ -56,7 +56,7 @@ jest.mock('~/lib/utils/axios_utils', () => {
 })
 
 import axios from '~/lib/utils/axios_utils'
-import { unfurlServerExport, unfurlServerUpdate, awaitQueuedWrite } from './unfurl-server'
+import { unfurlServerExport, unfurlServerUpdate, awaitQueuedWrite, refreshLatestCommit } from './unfurl-server'
 import { createBranch, fetchLastCommit, getLastCommit, setLastCommit, getProjectCurrentBranch, getProjectDefaultBranch } from './projects'
 import { applyEvent, setStaleHandler } from './unfurl-server-events'
 
@@ -905,4 +905,21 @@ itMock('asks the queue only when the branch list is actually fetched', async () 
     setLastCommit(PROBE_PROJECT, TEST_BRANCH, undefined)
     await fetchLastCommit(PROBE_PROJECT, TEST_BRANCH)
     expect(queueCalls).toHaveLength(1)
+})
+
+// A draft's deploy refused as stale asks for the branch's head to decide whether to resend. Pinned to the commit
+// the page last saw, as every other export is, the answer was always that commit, and the resend never fired.
+const describeRefresh = MODE === 'mock' ? describe : describe.skip
+describeRefresh('refreshLatestCommit', () => {
+    test("asks for the branch's head, not the commit the page last saw", async () => {
+        setLastCommit(TEST_PROJECT, TEST_BRANCH, {commit: 'page-base', queueid: 0, when: '2026-12-10T00:00:00.000Z'})
+        axios.get.mockImplementation((url) => {
+            if (url.includes('/export')) return Promise.resolve(mockExportResponse('branch-head'))
+            return Promise.reject(new Error(`unexpected GET: ${url}`))
+        })
+
+        expect(await refreshLatestCommit(TEST_PROJECT, TEST_BRANCH)).toBe('branch-head')
+        const [url] = axios.get.mock.calls[axios.get.mock.calls.length - 1]
+        expect(url).not.toContain('latest_commit=page-base')
+    })
 })

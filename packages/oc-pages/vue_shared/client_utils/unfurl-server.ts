@@ -291,7 +291,7 @@ async function unfurlServerGet({
     return data
 }
 
-export async function unfurlServerExport({format, branch, projectPath, includeDeployments, sendCredentials, deploymentPath, environment, lastCommitResult: providedLastCommit, setCurrentBranch = true}: {
+export async function unfurlServerExport({format, branch, projectPath, includeDeployments, sendCredentials, deploymentPath, environment, lastCommitResult: providedLastCommit, setCurrentBranch = true, unpinned = false}: {
     format: string
     projectPath: string
     branch?: string
@@ -301,6 +301,8 @@ export async function unfurlServerExport({format, branch, projectPath, includeDe
     environment?: string
     lastCommitResult?: LastCommitResult | Promise<LastCommitResult | undefined>
     setCurrentBranch?: boolean
+    /** ask for the branch's head, not the commit this page last saw: without it the answer is that commit */
+    unpinned?: boolean
 }) {
     const resolvedFromCache = !branch
     if (!branch) {
@@ -319,7 +321,7 @@ export async function unfurlServerExport({format, branch, projectPath, includeDe
         providedLastCommit,
     ])
     let lastCommitResult: LastCommitResult | undefined = resolvedFromCaller
-    if (!lastCommitResult && branch) {
+    if (!lastCommitResult && branch && !unpinned) {
         const cached = getLastCommit(projectPath, branch)
         if (cached) lastCommitResult = [cached.commit, branch, cached.queueid]
     }
@@ -757,7 +759,7 @@ export async function refreshLatestCommit(projectPath: string, branch: string, {
     const deadline = Date.now() + timeoutMs
     for(;;) {
         try {
-            const data = await unfurlServerExport({format: 'environments', branch, projectPath})
+            const data = await unfurlServerExport({format: 'environments', branch, projectPath, unpinned: true})
             const after: string | undefined = data?.latest_commit
             return after && !after.endsWith('-dirty') ? after : null
         } catch(_e) {
