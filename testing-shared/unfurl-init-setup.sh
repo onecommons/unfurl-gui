@@ -11,8 +11,34 @@ unfurl_cmd=${UNFURL_CMD:-unfurl}
 $unfurl_cmd init $UNFURL_SERVER_CWD
 
 # the server's own cloudmap: with no upstream cloudmap server configured, the
-# GUI's /cloudmap reads name no project and are answered from this file
-cp "${UFSV_CLOUDMAP:-testing-shared/fixtures/cloudmap.yaml}" "$UNFURL_SERVER_CWD/cloudmap.yaml"
+# GUI's /cloudmap reads name no project and are answered from this file.
+# By default the real one, so a change in what the cloudmap records shows up here
+# (testing-shared/fixtures/cloudmap.yaml missed one: library types recording their
+# library as their source), with the fixture's test-only records added
+# (merge-cloudmap.mjs). UFSV_CLOUDMAP is a path or a URL; "fixture" names the fixture alone.
+# TODO: after Unfurl Cloud's upgrade to 19.3, unfurl.cloud's rather than staging's
+cloudmap_host=dev.unfurl.cloud
+# where package rules send onecommons' packages, as they do a deploy's
+if [[ "${UNFURL_PACKAGE_RULES:-}" =~ unfurl\.cloud/onecommons/\*[[:space:]]+([^/[:space:]]+)/onecommons/\* ]]; then
+  cloudmap_host=${BASH_REMATCH[1]}
+fi
+scheme=https
+case "$cloudmap_host" in *.test|*.test:*) scheme=http ;; esac  # gdk
+cloudmap=${UFSV_CLOUDMAP:-$scheme://$cloudmap_host/onecommons/cloudmap/-/raw/main/cloudmap.yaml}
+[ "$cloudmap" = fixture ] && cloudmap=testing-shared/fixtures/cloudmap.yaml
+fixture=testing-shared/fixtures/cloudmap.yaml
+case "$cloudmap" in
+  http://*|https://*)
+    if ! curl -fsS -m 120 -o "$UNFURL_SERVER_CWD/cloudmap.real.yaml" "$cloudmap"; then
+      echo "couldn't fetch the cloudmap from $cloudmap: set UFSV_CLOUDMAP=fixture to test offline" >&2
+      exit 1
+    fi
+    node testing-shared/merge-cloudmap.mjs "$UNFURL_SERVER_CWD/cloudmap.real.yaml" "$fixture" "$UNFURL_SERVER_CWD/cloudmap.yaml" || exit 1
+    rm "$UNFURL_SERVER_CWD/cloudmap.real.yaml" ;;
+  "$fixture") cp "$fixture" "$UNFURL_SERVER_CWD/cloudmap.yaml" ;;
+  *) node testing-shared/merge-cloudmap.mjs "$cloudmap" "$fixture" "$UNFURL_SERVER_CWD/cloudmap.yaml" || exit 1 ;;
+esac
+echo "cloudmap: $cloudmap"
 
 if [ -n "$UFSV_LOCAL" ]
 then

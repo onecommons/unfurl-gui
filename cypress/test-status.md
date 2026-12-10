@@ -44,7 +44,7 @@ at all.
 | `01_environments/a10.cy.js`                                 |  | n/a | failed 2026-09-15 | unknown |
 | `01_environments/aws.cy.js`                                 |  | n/a | pass 2026-09-17 | unknown |
 | `01_environments/aws_role_arn.cy.js`                        |  | n/a | pass 2026-09-15 | unknown |
-| `01_environments/create_dashboard.cy.js`                    |  | n/a | n/a | unknown |
+| `01_environments/create_dashboard.cy.js`                    |  | n/a | n/a | blocked 2026-12-10 (refuses to start without EXTERNAL=0: it creates a project through the UI, and staging's new users are external) |
 | `01_environments/digitalocean.cy.js`                        |  | n/a | pass 2026-09-15 | unknown |
 | `01_environments/gcp.cy.js`                                 |  | n/a | pass 2026-09-15 | unknown |
 | `01_environments/gcp_sign_in.cy.js`                         | deploy? | n/a | pass 2026-09-15 | unknown |
@@ -55,7 +55,7 @@ at all.
 | `blueprints/aws__container-webapp__container-webapp.cy.js`  | dryrun, deploy | skip | skip | unknown |
 | `blueprints/aws__container-webapp__dockerhub.cy.js`         | dryrun, deploy | skip | skip | unknown |
 | `blueprints/aws__mediawiki__mariadb.cy.js`                  | dryrun, deploy | unknown | unknown | pass 2026-12-03 (dryrun, on 19.3.10) |
-| `blueprints/aws__minecraft__minecraft.cy.js`                | dryrun, deploy | pass 2026-12-09 (gate; dashboard draws before the jobs, jobs looked up by pipeline ID) | pass 2026-09-15 | pass 2026-12-03 (dryrun, 7 of 7 on 19.3.10, last with deploy image v1.3.0-beta.4) |
+| `blueprints/aws__minecraft__minecraft.cy.js`                | dryrun, deploy | pass 2026-12-10 (real cloudmap with the library-source fix; failed on the real cloudmap without it, as on staging) | pass 2026-09-15 | failed 2026-12-10 (no DNS tab; passed 2026-12-03 on beta.4, and standalone 2026-12-10 on unfurl b676087) |
 | `blueprints/aws__nestedcloud__nestedcloud.cy.js`            | dryrun, deploy | pass 2026-12-09 (gate; dashboard draws before the jobs, jobs looked up by pipeline ID) | unknown | unknown |
 | `blueprints/aws__nextcloud__floatingip.cy.js`               | dryrun, deploy | pass 2026-11-20 | pass 2026-11-22 | pass 2026-12-03 (dryrun, on 19.3.10) |
 | `blueprints/aws__nextcloud__memorydb.cy.js`                 | dryrun, deploy | pass 2026-11-20 | unknown | pass 2026-12-03 (dryrun, on 19.3.10) |
@@ -91,13 +91,14 @@ at all.
 | `blueprints/k8s__wordpress__wordpress.cy.js`                | dryrun, deploy | unknown | pass 2026-11-22 (dryrun, unfurl 6ee21805) | pass 2026-12-03 (dryrun, on 19.3.10, rate limits on) |
 | `deployments/blueprint-deployment-count.cy.js`              | dryrun | n/a | pass 2026-11-21 | unknown |
 | `deployments/clone-draft.cy.js`                             | dryrun, deploy | skip, failed 2026-11-19 | pass 2026-11-21 (dryrun) | unknown |
-| `deployments/cloudmap-connect.cy.js`                        | dryrun | pass 2026-12-09 (gate; dashboard draws before the jobs, jobs looked up by pipeline ID) | pass 2026-11-19 | unknown |
-| `deployments/drafts.cy.js`                                  | dryrun, deploy | pass 2026-11-21 | skip | unknown |
+| `deployments/cloudmap-connect.cy.js`                        | dryrun | pass 2026-12-10 (real cloudmap merged with the fixture's test records; failed without them: its Discourse service is fixture-only) | pass 2026-11-19 | unknown |
+| `deployments/drafts.cy.js`                                  | dryrun, deploy | pass 2026-11-21 | skip | failed 2026-12-10 (no DNS tab under Add External Resource, after the move to GitLab 10a and unfurl b676087; the same unfurl passes standalone, so cause not yet known) |
 | `deployments/index-table-actions.cy.js`                     | dryrun | n/a | pass 2026-09-16 | unknown |
 | `deployments/k8s-secondary-provider.cy.js`                  | dryrun, deploy | unknown | pass 2026-11-22 (dryrun, unfurl 245d61a5: k8s host now dry-run) | unknown |
+| `deployments/library-type.cy.js`                            |  | pass 2026-12-10 (real cloudmap plus the fixture's test records) | unknown | pass 2026-12-10 (DRYRUN=1, unfurl-server and DEPLOY_IMAGE b676087) |
 | `deployments/multiple-workflows.cy.js`                      | dryrun, deploy | pass 2026-11-22 (needs unfurl aa2c4a38) | pass 2026-12-08 (both drafts deploy: a deploy write refused as a stale queueid is resent when nothing changed the draft's folder since its base; undeploy waits for Teardown to be offered; oc-pages 37f30d67 plus the uncommitted retry, deploy image v1.3.0-beta.4) | unknown |
-| `deployments/nested-tabs.cy.js`                             | dryrun, deploy | pass 2026-11-21 | unknown | unknown |
-| `deployments/node-filter.cy.js`                             | dryrun, deploy | pass 2026-11-21 | unknown | unknown |
+| `deployments/nested-tabs.cy.js`                             | dryrun, deploy | pass 2026-11-21 | unknown | failed 2026-12-10 (same: no DNS tab) |
+| `deployments/node-filter.cy.js`                             | dryrun, deploy | pass 2026-11-21 | unknown | failed 2026-12-10 (same: no DNS tab) |
 | `deployments/shared-dashboard.cy.js`                        | dryrun, deploy | n/a | pass 2026-11-20 | unknown |
 | `deployments/shared-redis.cy.js`                            | dryrun, deploy | n/a | pass 2026-11-22 | unknown |
 | `deployments/shared-volume-aws.cy.js`                       | dryrun, deploy | n/a | pass 2026-11-22 (dryrun) | unknown |

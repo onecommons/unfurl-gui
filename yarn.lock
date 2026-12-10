@@ -10545,6 +10545,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"js-yaml@npm:^4.1.0":
+  version: 4.3.3
+  resolution: "js-yaml@npm:4.3.3"
+  dependencies:
+    argparse: ^2.0.1
+  bin:
+    js-yaml: bin/js-yaml.js
+  checksum: 0b6f059966c6b003f6d70ffcf8c08b73b7de40881ee80a9c75fa1a1629d48a808bb33ef3caf37070223a970bfdbb6c7d2f19b031b9e4e775357cd35f54b5d845
+  languageName: node
+  linkType: hard
+
 "jsbn@npm:~0.1.0":
   version: 0.1.1
   resolution: "jsbn@npm:0.1.1"
@@ -14950,6 +14961,7 @@ __metadata:
     jest-environment-jsdom: ^29.7.0
     jquery: ^3.6.0
     js-cookie: ^3.0.7
+    js-yaml: ^4.1.0
     lodash: 4.17.20
     lowdb: ^1.0.0
     marked: ^0.3.12
