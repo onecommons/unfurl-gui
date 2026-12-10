@@ -10,7 +10,6 @@ import { __, n__ } from '~/locale'
 import {lookupCloudProviderAlias, cloudProviderFriendlyName, slugify, STD_REPOSITORY_URL} from 'oc_vue_shared/util'
 import {projectPathToHomeRoute} from 'oc_vue_shared/client_utils/dashboard'
 import {fetchDashboardProviders, deleteEnvironment} from 'oc_vue_shared/client_utils/environments'
-import {awaitQueuedWrite} from 'oc_vue_shared/client_utils/unfurl-server'
 import {fetchProvider, deleteProvider} from 'oc_vue_shared/client_utils/environment-providers'
 import type {Provider} from 'oc_vue_shared/client_utils/environment-providers'
 import {defineAsyncComponent, defineComponent} from 'vue'
@@ -486,13 +485,11 @@ export default defineComponent({
                 return [ {typename: 'DeploymentEnvironment', target: environment.name, patch: null} ]
             })
 
-            await this.commitPreparedMutations()
+            // committed before the page reloads: the reload reads the environments without the write's queueid, and
+            // would list the deleted one until the write lands
+            await this.commitPreparedMutations({waitForCommit: true})
 
             await deleteEnvironment(this.getHomeProjectPath, environment.name)
-
-            // Committed, not just queued, before the page reloads: the reload reads the environments without the
-            // write's queueid, and would list the deleted one until the write lands
-            await awaitQueuedWrite(this.getHomeProjectPath)
 
             sessionStorage['oc_flash'] = JSON.stringify({type: FLASH_TYPES.SUCCESS, message: `${environment.name} was deleted successfully.`})
             return visitUrl(this.$router.resolve({name: routes.OC_DASHBOARD_ENVIRONMENTS_INDEX}).href)

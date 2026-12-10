@@ -6,9 +6,12 @@ import {fetchProjectInfo} from 'oc_vue_shared/client_utils/projects'
 import {fetchUserAccessToken} from 'oc_vue_shared/client_utils/user'
 import {unfurl_cloud_vars_url} from 'oc_vue_shared/client_utils/unfurl-invocations'
 import {declareAvailableProviders} from "../../../vue_shared/client_utils/environments";
-import {unfurlServerUpdate, refreshLatestCommit} from "../../../vue_shared/client_utils/unfurl-server";
+import {unfurlServerUpdate, refreshLatestCommit, awaitQueuedWrite} from "../../../vue_shared/client_utils/unfurl-server";
 import { getOrFetchCurrentBranch, createBranch, getLastCommit, fetchChangedPaths } from "../../../vue_shared/client_utils/projects";
 import {freeze} from 'oc_vue_shared/client_utils/misc'
+
+// the project and branch the last write went to, for commitPreparedMutations' waitForCommit
+let lastWrite: {projectPath: string, branch?: string} | null = null
 
 export const UPDATE_TYPE = {
     deployment: 'deployment', DEPLOYMENT: 'deployment',
@@ -1272,6 +1275,7 @@ const actions = {
             commit('setCommitBranchIsNew', false)
         }
 
+        lastWrite = {projectPath, branch: branch || undefined}
         const update = {
             method: method!,
             projectPath,
@@ -1327,7 +1331,11 @@ const actions = {
         await Promise.all([post, sync])
     },
 
-    async commitPreparedMutations({state, dispatch, commit}: Context, o?: {dryRun?: boolean}) {
+    /**
+     * Resolves once the write is queued, not committed. Pass `waitForCommit` when anything follows the save -- a
+     * deploy, a GitLab write, a reload or navigation: until the write commits, those see the branch without it.
+     */
+    async commitPreparedMutations({state, dispatch, commit}: Context, o?: {dryRun?: boolean, waitForCommit?: boolean}) {
         if(!UPDATE_TYPE[state.updateType as keyof typeof UPDATE_TYPE]) {
             throw new Error('Save changes: An update type must be specified before committing mutations')
         }
@@ -1357,6 +1365,9 @@ const actions = {
                 return result
             }
             commit('resetStagedChanges', {dryRun})
+            if(o?.waitForCommit && !dryRun && lastWrite) {
+                await awaitQueuedWrite(lastWrite.projectPath, lastWrite.branch)
+            }
             return result
         } catch(e) {
             if(staged && !o?.dryRun) {

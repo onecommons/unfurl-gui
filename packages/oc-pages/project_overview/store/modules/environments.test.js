@@ -285,6 +285,15 @@ describe('environmentTriggerPipeline', () => {
         expect(patch.pipelines).toHaveLength(3)
     })
 
+    // read before the write lands, the deploy path has no pipeline, and the deployment's page never shows its job
+    it('returns only once the deploy path, with its pipeline, has committed', async () => {
+        const order = []
+        const ctx = context(state(), rootGetters(), {runDeploymentHooks: () => true,
+            commitPreparedMutations: (o) => { order.push(o?.waitForCommit ? 'saved, waited for commit' : 'saved') }})
+        await ctx.dispatch('environmentTriggerPipeline', parameters)
+        expect(order).toEqual(['saved, waited for commit'])
+    })
+
     it('takes dependencies from the deployment when no project is open', async () => {
         const ctx = context(state(), rootGetters({
             getCurrentProjectPath: null,
@@ -323,16 +332,15 @@ describe('deleteDeployment', () => {
     // GitLab first moves the branch under it, and the write never lands (seen on staging, 2026-12-10)
     it('deletes the ensemble only after the deploy path change has committed', async () => {
         const order = []
-        awaitQueuedWrite.mockImplementation(async projectPath => { order.push(`committed ${projectPath}`) })
         deleteFiles.mockImplementation(async () => { order.push('deleteFiles') })
         const ctx = context({
             ...environmentsStore.state(),
             variablesByEnvironment: {'*': {UNFURL_PROJECT_TOKEN: 'tok'}, prod: {}},
-        }, {getHomeProjectPath: 'org/dash', lookupDeployPath: () => ({name: 'environments/prod/my-app'})}, {commitPreparedMutations: () => { order.push('queued') }})
+        }, {getHomeProjectPath: 'org/dash', lookupDeployPath: () => ({name: 'environments/prod/my-app'})}, {commitPreparedMutations: (o) => { order.push(o?.waitForCommit ? 'saved, waited for commit' : 'saved') }})
 
         await actions.deleteDeployment(ctx, {deploymentName: 'my-app', environmentName: 'prod'})
 
-        expect(order).toEqual(['queued', 'committed org/dash', 'deleteFiles'])
+        expect(order).toEqual(['saved, waited for commit', 'deleteFiles'])
     })
 })
 

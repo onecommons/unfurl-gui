@@ -448,7 +448,9 @@ const actions = {
                 }]
             })
 
-            await dispatch('commitPreparedMutations', {}, {root: true})
+            // committed before the caller moves on to the deployment's page: read earlier, its deploy path has no
+            // pipeline yet, so the page never looks up the job (until a reload)
+            await dispatch('commitPreparedMutations', {waitForCommit: true}, {root: true})
             commit('clearUpstream')
             commit('clearRepositoryDependencies', null)
         }
@@ -483,12 +485,9 @@ const actions = {
                 target: deployPath.name
             }]
         })
-        await dispatch('commitPreparedMutations', {}, {root: true})
-
-        // Committed, not just queued, before GitLab moves the branch: the queued unfurl.yaml write would
-        // otherwise commit on the old head and never land, leaving the deployment listed with no ensemble
-        // ("Unable to display ... due to errors" on every deployments page after)
-        await awaitQueuedWrite(rootGetters.getHomeProjectPath)
+        // committed before GitLab moves the branch: the queued unfurl.yaml write would otherwise commit on the old
+        // head and never land, leaving the deployment listed with no ensemble
+        await dispatch('commitPreparedMutations', {waitForCommit: true}, {root: true})
 
         // TODO remove after switch to delete_ensemble
         await deleteFiles(

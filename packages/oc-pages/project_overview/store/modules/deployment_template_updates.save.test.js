@@ -1,13 +1,13 @@
 // Saving: what a failure on either side of the write leaves behind.
 import Vuex from 'vuex'
 import {declareAvailableProviders} from 'oc_vue_shared/client_utils/environments'
-import {unfurlServerUpdate, refreshLatestCommit} from 'oc_vue_shared/client_utils/unfurl-server'
+import {unfurlServerUpdate, refreshLatestCommit, awaitQueuedWrite} from 'oc_vue_shared/client_utils/unfurl-server'
 import {patchEnv} from 'oc_vue_shared/client_utils/envvars'
 import {fetchProjectInfo, getLastCommit, fetchChangedPaths} from 'oc_vue_shared/client_utils/projects'
 import store from './deployment_template_updates'
 
 jest.mock('oc_vue_shared/client_utils/environments', () => ({declareAvailableProviders: jest.fn()}))
-jest.mock('oc_vue_shared/client_utils/unfurl-server', () => ({unfurlServerUpdate: jest.fn(), refreshLatestCommit: jest.fn()}))
+jest.mock('oc_vue_shared/client_utils/unfurl-server', () => ({unfurlServerUpdate: jest.fn(), refreshLatestCommit: jest.fn(), awaitQueuedWrite: jest.fn()}))
 jest.mock('oc_vue_shared/client_utils/envvars', () => ({patchEnv: jest.fn()}))
 jest.mock('oc_vue_shared/client_utils/projects', () => ({
     fetchProjectInfo: jest.fn(),
@@ -143,6 +143,19 @@ describe('a failed write, with the real store', () => {
         expect(store.getters.hasPreparedMutations).toBe(false)
         const sent = unfurlServerUpdate.mock.calls.map(([args]) => JSON.stringify(args.patch))
         expect(sent[1]).toBe(sent[0])
+    })
+
+    it('waits for the write to commit only when asked', async () => {
+        await makeStore().dispatch('commitPreparedMutations')
+        expect(awaitQueuedWrite).not.toHaveBeenCalled()
+
+        await makeStore().dispatch('commitPreparedMutations', {waitForCommit: true})
+        expect(awaitQueuedWrite).toHaveBeenCalledWith('org/dash', 'main')
+    })
+
+    it('reports a write the server discarded to a caller that waits', async () => {
+        awaitQueuedWrite.mockRejectedValueOnce(new Error('the last change was not saved: conflict'))
+        await expect(makeStore().dispatch('commitPreparedMutations', {waitForCommit: true})).rejects.toThrow('not saved')
     })
 })
 
