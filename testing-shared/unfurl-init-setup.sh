@@ -16,8 +16,7 @@ $unfurl_cmd init $UNFURL_SERVER_CWD
 # (testing-shared/fixtures/cloudmap.yaml missed one: library types recording their
 # library as their source), with the fixture's test-only records added
 # (merge-cloudmap.mjs). UFSV_CLOUDMAP is a path or a URL; "fixture" names the fixture alone.
-# TODO: after Unfurl Cloud's upgrade to 19.3, unfurl.cloud's rather than staging's
-cloudmap_host=dev.unfurl.cloud
+cloudmap_host=unfurl.cloud
 # where package rules send onecommons' packages, as they do a deploy's
 if [[ "${UNFURL_PACKAGE_RULES:-}" =~ unfurl\.cloud/onecommons/\*[[:space:]]+([^/[:space:]]+)/onecommons/\* ]]; then
   cloudmap_host=${BASH_REMATCH[1]}

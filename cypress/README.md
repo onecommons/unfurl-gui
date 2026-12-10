@@ -24,6 +24,17 @@ yarn integration-test run --namespace onecommons/blueprints -- \
   -s cypress/e2e/blueprints/aws__minecraft__minecraft.cy.js
 ```
 
+The standalone server's cloudmap is the real one, fetched at setup, with the
+fixture's test-only records added (`testing-shared/merge-cloudmap.mjs`).
+`UFSV_CLOUDMAP` chooses it:
+
+```bash
+# default: unfurl.cloud's, or the host UNFURL_PACKAGE_RULES sends unfurl.cloud/onecommons/* to
+export UFSV_CLOUDMAP=https://dev.unfurl.cloud/onecommons/cloudmap/-/raw/main/cloudmap.yaml  # another URL
+export UFSV_CLOUDMAP=/path/to/cloudmap/cloudmap.yaml   # a local checkout
+export UFSV_CLOUDMAP=fixture                           # testing-shared/fixtures/cloudmap.yaml alone, offline
+```
+
 `UNFURL_TEST_TMPDIR` must be outside the checkout, or unfurl's parent-walk
 adopts this repo's own `_unfurl/` as the parent project. `-s` accepts a
 comma-separated list of specs.
