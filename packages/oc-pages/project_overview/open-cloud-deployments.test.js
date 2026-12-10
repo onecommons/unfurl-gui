@@ -9,7 +9,8 @@ jest.mock('oc_vue_shared/client_utils/unfurl-server', () => ({
     getCloudmap: (query, options) => {
         mockQueries.push(new URLSearchParams(query.join('&')))
         mockOptions.push(options)
-        return Promise.resolve(mockAnswers.shift())
+        const answer = mockAnswers.shift()
+        return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer)
     },
 }))
 
@@ -91,4 +92,18 @@ test('lists nothing for a type with no recorded blueprint', async () => {
     mockAnswers = [{result: {types: {T: {}}}}]
     expect(await fetchOpenCloudDeployments('T')).toEqual([])
     expect(mockQueries).toHaveLength(1)
+})
+
+// as axios rejects the server's 404: a blueprint the cloudmap hasn't analyzed
+const notFound = Object.assign(new Error('Request failed with status code 404'), {response: {status: 404}})
+
+test("lists nothing for a type the cloudmap doesn't record", async () => {
+    mockAnswers = [notFound]
+    expect(await fetchOpenCloudDeployments('Nestedcloud@unfurl.cloud/onecommons/blueprints/nestedcloud')).toEqual([])
+    expect(mockQueries).toHaveLength(1)
+})
+
+test('still fails when the cloudmap does', async () => {
+    mockAnswers = [Object.assign(new Error('Request failed with status code 500'), {response: {status: 500}})]
+    await expect(fetchOpenCloudDeployments('T')).rejects.toThrow('500')
 })

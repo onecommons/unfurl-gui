@@ -83,11 +83,18 @@ export function openCloudDeployments(response: InstantiationsResponse | undefine
  * deployed from. The user's own are under Your Deployments.
  */
 export async function fetchOpenCloudDeployments(primaryType: string): Promise<OpenCloudDeployment[]> {
-    const typeRecord = await getCloudmap([
-        'kind=types',
-        `key=${encodeURIComponent(primaryType)}`,
-        `select=${encodeURIComponent('/source')}`,
-    ], {publicView: true}) as {result?: {types?: Record<string, {source?: string}>}} | undefined
+    let typeRecord: {result?: {types?: Record<string, {source?: string}>}} | undefined
+    try {
+        typeRecord = await getCloudmap([
+            'kind=types',
+            `key=${encodeURIComponent(primaryType)}`,
+            `select=${encodeURIComponent('/source')}`,
+        ], {publicView: true}) as typeof typeRecord
+    } catch(e) {
+        // a blueprint the cloudmap hasn't analyzed: its key isn't there, so nothing was deployed from it
+        if((e as {response?: {status?: number}})?.response?.status == 404) return []
+        throw e
+    }
     const source = typeRecord?.result?.types?.[primaryType]?.source
     if(!source) return []
 
