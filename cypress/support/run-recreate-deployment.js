@@ -450,8 +450,9 @@ Cypress.Commands.add('recreateDeployment', options => {
       cy.intercept({method: 'POST', times: 1}, options.patchAssertions)
     }
 
-    // formily oninput bug
-    cy.get('input:first').blur({ force: true })
+    // formily oninput bug: blur the field last typed into. Not `input:first`: when the last card
+    // handled was left on its Extras tab, no card shows an Inputs tab and the page has no input
+    cy.document().then(doc => doc.activeElement?.blur?.())
     cy.wait(BASE_TIMEOUT / 50)
 
     if(shouldDeploy) {
