@@ -207,6 +207,45 @@ describe('fetchTypeRepositories', () => {
         expect(librariesRequested()[0]).toContain('type=cloudmap.artifacts.tosca.TypeLibrary')
     })
 
+    // as staging's cloudmap records them since 2026-12-06: a library's types name the library as their source
+    describe('when a library type records its library as its source', () => {
+        const STD_LIBRARY = 'git://gitlab.example/org/std.git#:dummy-ensemble.yaml'
+        const OLD_LIBRARY = 'git://gitlab.example/org/old-types.git#:dummy-ensemble.yaml'
+        const ZONE = 'Route53DNSZone@gitlab.example/org/std:dns_services'
+        const OLD_ZONE = 'Route53DNSZone@gitlab.example/org/old-types'
+        const sourcedLibraryTypes = {
+            result: {types: {
+                [ZONE]: {extends: [ZONE], source: STD_LIBRARY, metadata: {title: 'Amazon Web Services DNS'},
+                    'unfurl.tosca.metadata': {implementations: ['create']}},
+                [OLD_ZONE]: {extends: [OLD_ZONE], source: OLD_LIBRARY, 'unfurl.tosca.metadata': {implementations: ['create']}},
+            }},
+            followed: {repositories: {}},
+        }
+        const sourcedLibraries = {result: {artifacts: {[STD_LIBRARY]: {}, [OLD_LIBRARY]: {}}}, followed: {repositories: {}}}
+        // std's export, which the repository imports: its type has the category the dialog's tab comes from
+        const exported = {...typesFor['org/base'], ResourceType: {
+            ...typesFor['org/base'].ResourceType,
+            [ZONE]: {name: ZONE, metadata: {category: 'dns', deprecates: OLD_ZONE}},
+        }}
+
+        beforeEach(() => {
+            cloudmapResponse = sourcedLibraryTypes
+            librariesResponse = sourcedLibraries
+            const get = axios.get.getMockImplementation()
+            axios.get.mockImplementation(async url => url.includes('/types?') ? {data: exported} : get(url))
+        })
+
+        it("keeps the imported library's own type, category and all, rather than a blueprint placeholder", async () => {
+            const {types} = await server.fetchTypeRepositories(repositories.slice(0, 1))
+            expect(types[ZONE]).toEqual({name: ZONE, metadata: {category: 'dns', deprecates: OLD_ZONE}})
+        })
+
+        it('offers no type an exported type deprecates', async () => {
+            const {types} = await server.fetchTypeRepositories(repositories.slice(0, 1))
+            expect(types[OLD_ZONE]).toBeUndefined()
+        })
+    })
+
     it("keeps the blueprints when the libraries can't be read, and asks again next time", async () => {
         cloudmapResponse = libraryTypes
         librariesResponse = new Error('unavailable')

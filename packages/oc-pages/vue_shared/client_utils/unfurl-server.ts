@@ -645,8 +645,11 @@ export async function fetchTypeRepositories(repositories: Repository[], params?:
     // a package these repositories import is at the version they import, which may
     // not define what the cloudmap recorded: its library types aren't offered
     const imported = new Set(typesDictionaries.flatMap(td => Object.keys(td.ResourceType || {}).map(typePackage)).filter(Boolean))
+    // nor a library's type that an exported type replaces (std's Route53DNSZone deprecates unfurl-types')
+    const deprecated = new Set(typesDictionaries.flatMap(td => Object.values<{metadata?: {deprecates?: string | string[]}}>(td.ResourceType || {})
+        .flatMap(type => type.metadata?.deprecates ?? [])))
     const [blueprintTypes, libraryTypes] = _.partition(Object.values(cloudmapResourceTypes) as CloudmapResourceType[], type => type.directives.includes('substitute'))
-        .map((list, i) => _.keyBy(i == 1 ? list.filter(type => !imported.has(typePackage(type.name))) : list, 'name'))
+        .map((list, i) => _.keyBy(i == 1 ? list.filter(type => !imported.has(typePackage(type.name)) && !deprecated.has(type.name)) : list, 'name'))
 
     if(typesDictionaries.length) {
         // track all templates that might be copied for node substitution later

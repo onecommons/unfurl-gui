@@ -124,8 +124,10 @@ export function cloudmapTypes(response: CloudmapResponse | undefined, libraries?
         libraryOf[withoutGitSuffix(repositoryKey(url)).slice('git://'.length)] ||= url
     }
 
+    const libraryArtifacts = new Set(Object.keys(libraries?.result?.artifacts || {}))
     for(const [name, cloudType] of Object.entries(response?.result?.types || {})) {
-        const fromLibrary = !cloudType.source
+        // a library's type may record the library itself as its source: it's still no blueprint's root
+        const fromLibrary = !cloudType.source || libraryArtifacts.has(cloudType.source)
         // a library records implementations for the concrete types it defines;
         // a type recorded only as some blueprint's dependency has none
         if(fromLibrary && !cloudType[TOSCA_METADATA_EXTENSION]?.implementations) continue
