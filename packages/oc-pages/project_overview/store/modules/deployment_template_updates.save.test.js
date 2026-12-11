@@ -153,6 +153,26 @@ describe('a failed write, with the real store', () => {
         expect(awaitQueuedWrite).toHaveBeenCalledWith('org/dash', 'main')
     })
 
+    // a delete refused outright (409 at the POST) returned normally, so the environment page reported it deleted and
+    // the environment stayed (staging, 2026-12-11)
+    it('raises a write the server refused to a caller that waits', async () => {
+        const refused = Object.assign(new Error('stale queueid'), {response: {status: 409, data: {code: 'CONFLICT'}}})
+        unfurlServerUpdate.mockRejectedValueOnce(refused)
+        const store = makeStore()
+        await expect(store.dispatch('commitPreparedMutations', {waitForCommit: true})).rejects.toBe(refused)
+        expect(store.getters.hasPreparedMutations).toBe(true)
+        expect(awaitQueuedWrite).not.toHaveBeenCalled()
+        store.commit('clearErrors')
+    })
+
+    it('still returns normally for a caller that does not wait', async () => {
+        unfurlServerUpdate.mockRejectedValueOnce(Object.assign(new Error('stale queueid'), {response: {status: 409}}))
+        const store = makeStore()
+        await store.dispatch('commitPreparedMutations')
+        expect(store.getters.hasPreparedMutations).toBe(true)
+        store.commit('clearErrors')
+    })
+
     it('reports a write the server discarded to a caller that waits', async () => {
         awaitQueuedWrite.mockRejectedValueOnce(new Error('the last change was not saved: conflict'))
         await expect(makeStore().dispatch('commitPreparedMutations', {waitForCommit: true})).rejects.toThrow('not saved')

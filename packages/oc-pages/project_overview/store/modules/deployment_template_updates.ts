@@ -12,6 +12,8 @@ import {freeze} from 'oc_vue_shared/client_utils/misc'
 
 // the project and branch the last write went to, for commitPreparedMutations' waitForCommit
 let lastWrite: {projectPath: string, branch?: string} | null = null
+// the server's refusal of the last write, for commitPreparedMutations' waitForCommit
+let lastWriteError: Error | null = null
 
 export const UPDATE_TYPE = {
     deployment: 'deployment', DEPLOYMENT: 'deployment',
@@ -1308,6 +1310,7 @@ const actions = {
             const remedy = e.response?.status == 409
                 ? ': the dashboard has changed since this page loaded. Reload the page and try again'
                 : ''
+            lastWriteError = e
             commit('setCommitFailed', true)
             commit(
                 'createError',
@@ -1344,6 +1347,7 @@ const actions = {
      * deploy, a GitLab write, a reload or navigation: until the write commits, those see the branch without it.
      */
     async commitPreparedMutations({state, dispatch, commit}: Context, o?: {dryRun?: boolean, waitForCommit?: boolean}) {
+        lastWriteError = null
         if(!UPDATE_TYPE[state.updateType as keyof typeof UPDATE_TYPE]) {
             throw new Error('Save changes: An update type must be specified before committing mutations')
         }
@@ -1370,6 +1374,10 @@ const actions = {
             const result = await dispatch('sendUpdateSubrequests', {dryRun})
             if(state.commitFailed && !dryRun) {
                 commit('restoreStagedState', staged)
+                // a caller that acts on the commit must not go on as if the write landed
+                if(o?.waitForCommit) {
+                    throw lastWriteError || new Error('the change was not saved')
+                }
                 return result
             }
             commit('resetStagedChanges', {dryRun})
