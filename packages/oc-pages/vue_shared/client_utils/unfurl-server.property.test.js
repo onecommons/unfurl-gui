@@ -40,13 +40,14 @@
 //
 // Known issues, each pinned by a `test.failing` at the end of this file. By
 // default the property tolerates them so it can look for others; FC_STRICT=1
-// enforces invariants 1, 2 and 4 in full and finds both within a few hundred runs.
+// enforces invariants 1, 2 and 4 in full.
 //   A. A write answered 409 clears the stored commit *and* queueid, so an
 //      earlier write of this tab still queued is forgotten: awaitQueuedWrite
 //      returns null before it commits, and never reports it if it is discarded.
-//   B. A batch the backend rejects leaves HEAD where it was, and its failed
-//      sentinel on HEAD's queue key refuses every queued write against HEAD
-//      until the key's TTL runs out (86400s by default).
+//   B. (fixed in unfurl 96e406d5) A batch the backend rejected left its failed
+//      sentinel on HEAD's queue key, refusing every queued write against HEAD
+//      until the key's TTL ran out. The sentinel now answers only the batch's
+//      own queueids (1..Q); 0 or above Q restarts the counter at Q+1.
 //
 // Replay a failure with FC_SEED=<seed> FC_PATH=<path>; FC_RUNS sets the run
 // count, FC_SYNC=1 adds sync writes.
@@ -118,8 +119,14 @@ class FakeQueueServer {
             return {queueid: 1}
         }
         if (current.startsWith('failed:')) {
+            // unfurl 96e406d5: the sentinel answers only the batch's own writers
+            // (1..Q); a refreshed writer (0) or a later one (> Q) restarts at Q+1
             const [, status, q] = current.split(':')
-            return {failed: {status: Number(status), queueid: Number(q)}}
+            const failedQueueid = Number(q)
+            if (queueid >= 1 && queueid <= failedQueueid) return {failed: {status: Number(status), queueid: failedQueueid}}
+            this.keys.set(base, String(failedQueueid + 1))
+            this.issue(base, failedQueueid + 1)
+            return {queueid: failedQueueid + 1}
         }
         const [newCommit, last] = current.includes(',') ? current.split(',') : [null, current]
         const lastQueueid = Number(last)
@@ -387,14 +394,6 @@ async function settle(s) {
     s.drain('commit')
     await note(s, 'settle:await', awaitQueuedWrite(PROJECT, BRANCH, WAIT))
     await note(s, 'settle:refresh', refreshLatestCommit(PROJECT, BRANCH, WAIT))
-    if (s.keys.get(s.head)?.startsWith('failed:') && !process.env.FC_STRICT) {
-        // Known: a batch the backend rejected leaves HEAD where it was, and its
-        // sentinel refuses every queued write against HEAD until the key's TTL
-        // (a day) runs out
-        // (known issue B). Let the day pass, so the rest of recovery is still checked.
-        s.keys.delete(s.head)
-        s.log.push('ttl: sentinel on head expired')
-    }
     const id = ++nextWriteId
     const write = () => note(s, `settle:write#${id}`, unfurlServerUpdate({
         method: 'update_environment', projectPath: PROJECT, branch: BRANCH, patch: [{id}],
@@ -456,7 +455,7 @@ test.failing('a write answered 409 does not forget an earlier write still queued
 })
 
 // Known issue B, as the property shrank it. Remove `.failing` once fixed.
-test.failing('a failed batch does not block queued writes against an unmoved head', async () => {
+test('a failed batch does not block queued writes against an unmoved head', async () => {
     const server = await loadedPage()
     await write(1)
     server.drain('fail')                    // rolled back: HEAD stays c1
