@@ -21,7 +21,17 @@ const OC_DISCRIMINATOR = process.env.OC_DISCRIMINATOR
 const EXTERNAL = process.env.hasOwnProperty('EXTERNAL')? process.env['EXTERNAL'] || '1' : '1'
 const STANDALONE_UNFURL = OC_URL.includes('://localhost') 
 const ENV_NAMING_FUNCTION = process.env.ENV_NAMING_FUNCTION || (STANDALONE_UNFURL? 'identity' : 'identifierFromCurrentTime')
-const UNFURL_TEST_TMPDIR = process.env.UNFURL_TEST_TMPDIR = path.resolve(process.env.UNFURL_TEST_TMPDIR || "tmp")
+// Resolved through symlinks: on macOS /tmp is /private/tmp, git reports the
+// project by the real path, and `unfurl serve --gui` registers it under that,
+// so a `local:/tmp/...` project id was unknown to it (an assert in
+// get_project_url, a 500 on every export). Only for a server run here: a
+// container's bind mounts name the path as given, and its /tmp is real.
+const UNFURL_TEST_TMPDIR = process.env.UNFURL_TEST_TMPDIR = (() => {
+  const dir = path.resolve(process.env.UNFURL_TEST_TMPDIR || "tmp")
+  if (process.env.UNFURL_SERVER_IMAGE) return dir
+  fs.mkdirSync(dir, {recursive: true})
+  return fs.realpathSync(dir)
+})()
 const STANDALONE_PROJECT_DIR = `${UNFURL_TEST_TMPDIR}/ufsv`
 let unfurlServer
 let code = 0
