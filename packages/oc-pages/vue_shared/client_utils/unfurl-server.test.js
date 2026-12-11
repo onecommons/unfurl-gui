@@ -56,7 +56,7 @@ jest.mock('~/lib/utils/axios_utils', () => {
 })
 
 import axios from '~/lib/utils/axios_utils'
-import { unfurlServerExport, unfurlServerUpdate, awaitQueuedWrite, refreshLatestCommit } from './unfurl-server'
+import { unfurlServerExport, unfurlServerUpdate, unfurlServerGetTypes, awaitQueuedWrite, refreshLatestCommit, pinParams } from './unfurl-server'
 import { createBranch, fetchLastCommit, getLastCommit, setLastCommit, getProjectCurrentBranch, getProjectDefaultBranch } from './projects'
 import { applyEvent, setStaleHandler } from './unfurl-server-events'
 
@@ -988,5 +988,78 @@ describeRefresh('an export that did not wait for a queued write', () => {
         expect(url).toContain('queueid=4')
         expect(getLastCommit(TEST_PROJECT, TEST_BRANCH)?.commit).toBe('after-write')
         expect(getLastCommit(TEST_PROJECT, TEST_BRANCH)?.queueid || 0).toBe(0)
+    })
+})
+
+
+// /types shares the export's pinning (unfurlServerGet's `pin`): naming the commit
+// the tab last saw lets the server mark the response cacheable for a day, where an
+// unpinned URL revalidated on every page load (issue #546). Types never wait on a
+// queued dashboard write, so they send no queueid.
+const describeTypesPin = MODE === 'mock' ? describe : describe.skip
+describeTypesPin('a /types read', () => {
+    let projectSeq = 0
+    function typesProject() {
+        // unfurlServerGetTypes keeps one answer per project for the page's life
+        return `types-pin/project-${++projectSeq}`
+    }
+    function mockTypes() {
+        axios.get.mockImplementation((url) => {
+            if (/\/types\?/.test(url)) return Promise.resolve(mockExportResponse('types-head'))
+            if (url.includes('/api/v4/projects/')) return Promise.resolve({data: {visibility: 'private'}})
+            return Promise.reject(new Error(`unexpected GET: ${url}`))
+        })
+    }
+    const typesUrl = () => axios.get.mock.calls.map(([url]) => url).find(url => /\/types\?/.test(url))
+
+    test('names the commit this tab last saw for the repository, without a queueid', async () => {
+        const project = typesProject()
+        setLastCommit(project, TEST_BRANCH, {commit: 'seen-before', queueid: 3, when: '2026-12-11T00:00:00.000Z'})
+        mockTypes()
+
+        await unfurlServerGetTypes({projectPath: project, branch: TEST_BRANCH, file: 'ensemble-template.yaml'})
+
+        expect(typesUrl()).toContain('latest_commit=seen-before')
+        expect(typesUrl()).not.toContain('queueid=')
+    })
+
+    test('names no commit when the tab has none for it', async () => {
+        const project = typesProject()
+        mockTypes()
+
+        await unfurlServerGetTypes({projectPath: project, branch: TEST_BRANCH, file: 'ensemble-template.yaml'})
+
+        expect(typesUrl()).not.toContain('latest_commit=')
+    })
+})
+
+// The one rule every read's pin goes through (unfurlServerGet): exports, /types,
+// and anything else that names the commit this tab last saw.
+describe('pinParams', () => {
+    const PROJECT = 'pin-params/project'
+    afterEach(() => {
+        delete localStorage['unfurl_gui:unfurl-server-url']
+        delete localStorage['unfurl_gui:always-send-latest-commit']
+    })
+
+    test('names the stored commit, and its queueid only when asked to', () => {
+        setLastCommit(PROJECT, 'main', {commit: 'seen', queueid: 3, when: '2026-12-11T00:00:00.000Z'})
+        expect(pinParams(PROJECT, 'main', 'stored', true)).toEqual({params: ['latest_commit=seen', 'queueid=3'], sentQueueid: 3})
+        expect(pinParams(PROJECT, 'main', 'stored', false)).toEqual({params: ['latest_commit=seen'], sentQueueid: 0})
+    })
+
+    test("names nothing for 'none', and no commit from another branch's tuple", () => {
+        setLastCommit(PROJECT, 'main', {commit: 'seen', queueid: 3, when: '2026-12-11T00:00:00.000Z'})
+        expect(pinParams(PROJECT, 'main', 'none', true)).toEqual({params: ['queueid=0'], sentQueueid: 0})
+        expect(pinParams(PROJECT, 'main', ['other-commit', 'other-branch', 2], true).params).toEqual(['queueid=2'])
+        expect(pinParams(PROJECT, 'main', ['caller-commit', 'main', 0], false).params).toEqual(['latest_commit=caller-commit'])
+    })
+
+    test("names no commit when a developer points the page at their own server, unless told to", () => {
+        setLastCommit(PROJECT, 'main', {commit: 'seen', queueid: 0, when: '2026-12-11T00:00:00.000Z'})
+        localStorage['unfurl_gui:unfurl-server-url'] = 'http://localhost:5001'
+        expect(pinParams(PROJECT, 'main', 'stored', false).params).toEqual([])
+        localStorage['unfurl_gui:always-send-latest-commit'] = 'true'
+        expect(pinParams(PROJECT, 'main', 'stored', false).params).toEqual(['latest_commit=seen'])
     })
 })

@@ -206,10 +206,44 @@ async function unfurlServerAuth({projectPath, sendCredentials, defaultSendCreden
     }
 }
 
-// Build the URL with `auth_project` + optional
-// branch + credentials, issue the GET, and seed sessionStorage with the
-// server-reported latest_commit so the next request can send it as
-// `latest_commit=<sha>` and take the proxy's cache fast-path.
+/*
+ * Which commit a read names. 'stored' is the commit an earlier read of this
+ * project and branch reported (the writeback at the end of unfurlServerGet);
+ * a tuple is one the caller resolved itself; 'none' asks for the branch's head.
+ * Naming a commit lets the server answer from its cache, and makes the response
+ * cacheable for a day (serve.py's Cache-Control for a URL that names one).
+ */
+export type ReadPin = 'stored' | 'none' | LastCommitResult
+
+/**
+ * The `latest_commit` and `queueid` parameters a read sends, and the queueid it
+ * waits for (0 when it sends none).
+ */
+export function pinParams(projectPath: string, branch: string | undefined, pin: ReadPin, sendQueueid: boolean): {params: string[], sentQueueid: number} {
+    let pinned: LastCommitResult | undefined
+    if(Array.isArray(pin)) {
+        pinned = pin
+    } else if(pin == 'stored' && branch) {
+        const cached = getLastCommit(projectPath, branch)
+        if(cached) pinned = [cached.commit, branch, cached.queueid] as LastCommitResult
+    }
+    const [latestCommit, pinnedBranch, pinnedQueueid] = pinned || [] as unknown as Partial<LastCommitResult>
+    const params: string[] = []
+    // not when a developer points the page at their own server for this project:
+    // its working copy is what they want to see, whatever this tab saw last
+    if(alwaysSendLatestCommit() || !unfurlServerUrlOverride(projectPath)) {
+        if(latestCommit && branch && branch == pinnedBranch) {
+            params.push(`latest_commit=${latestCommit}`)
+        }
+    }
+    const sentQueueid = sendQueueid ? Number(pinnedQueueid) || 0 : 0
+    if(sendQueueid) params.push(`queueid=${sentQueueid}`)
+    return {params, sentQueueid}
+}
+
+// Build the URL with `auth_project` + optional branch + credentials + the
+// pinned commit, issue the GET, and seed sessionStorage with the
+// server-reported latest_commit so the next read can name it.
 async function unfurlServerGet({
     projectPath, endpoint, branch,
     query = [],
@@ -218,12 +252,17 @@ async function unfurlServerGet({
     // branch=<name> url parameter on the page route (?branch=, ?bprev=) —
     // those must not overwrite the project's current_branch
     setCurrentBranch = true,
+    pin = 'none',
+    // the proxy holds an /export until the write with this queueid has landed
+    sendQueueid = false,
 }: {
     projectPath: string
     endpoint: string
     branch?: string
     query?: (string | undefined | null)[]
     setCurrentBranch?: boolean
+    pin?: ReadPin
+    sendQueueid?: boolean
 } & Credentials): Promise<ExportResponse | undefined> {
     const baseUrl = getOverride(projectPath) || DEFAULT_UNFURL_SERVER_URL
     const includePasswordInQuery = shouldEncodePasswordsInExportUrl()
@@ -236,6 +275,9 @@ async function unfurlServerGet({
     if(branch) params.push(`branch=${branch}`)
     // only a /cloudmap read of the server's own cloudmap names no project
     if(projectPath) params.push(`auth_project=${encodeURIComponent(projectPath)}`)
+
+    const {params: pinned, sentQueueid} = pinParams(projectPath, branch, pin, sendQueueid)
+    params.push(...pinned)
     for(const p of query) {
         if(p === undefined || p === null || p === '') continue
         params.push(p)
@@ -289,7 +331,6 @@ async function unfurlServerGet({
         // A read that didn't wait for this tab's queued write answers from before it: recording that answer would
         // drop the queueid, and the next read would ask for the old commit with nothing for the server to wait on
         const stored = getLastCommit(projectPath, responseBranch)
-        const sentQueueid = Number(query.find(q => q?.startsWith('queueid='))?.slice('queueid='.length) || 0)
         if (!(stored?.queueid && sentQueueid < stored.queueid)) {
             setLastCommit(projectPath, responseBranch, {commit: data.latest_commit})
         }
@@ -316,31 +357,16 @@ export async function unfurlServerExport({format, branch, projectPath, includeDe
     // response reported using (recorded by unfurlServerGet).
       branch = getProjectCurrentBranch(encodeURIComponent(projectPath))
     }
-    // Resolve latest_commit from the caller's tuple (which may be a promise) or
-    // fall back to whatever sessionStorage already has. We never call
-    // fetchLastCommit on our own: callers that need a guaranteed-fresh value
-    // resolve it themselves and pass it in via `lastCommitResult`. When neither
-    // source has a commit we omit `latest_commit` from the URL and accept
-    // whatever the server's most-recent state happens to be.
+    // The caller's tuple (which may be a promise), else the commit this tab
+    // last saw. We never call fetchLastCommit on our own: callers that need a
+    // guaranteed-fresh value resolve it themselves and pass it in.
     const [auth, resolvedFromCaller] = await Promise.all([
         unfurlServerAuth({projectPath, sendCredentials}),
         providedLastCommit,
     ])
-    let lastCommitResult: LastCommitResult | undefined = resolvedFromCaller
-    if (!lastCommitResult && branch && !unpinned) {
-        const cached = getLastCommit(projectPath, branch)
-        if (cached) lastCommitResult = [cached.commit, branch, cached.queueid]
-    }
-    const [latestCommit, inferredBranch, queueid] = lastCommitResult || [] as unknown as Partial<LastCommitResult>
+    const pin: ReadPin = resolvedFromCaller || (unpinned ? 'none' : 'stored')
 
     const query = [`format=${format}`]
-    // if we specified a branch, pass latest commit unless we're in developer mode for this project
-    if(alwaysSendLatestCommit() || !unfurlServerUrlOverride(projectPath)) {
-        if(latestCommit && branch && branch == inferredBranch) {
-            query.push(`latest_commit=${latestCommit}`)
-        }
-    }
-    query.push(`queueid=${queueid || 0}`)
 
     if(includeDeployments) {
         query.push('include_all_deployments=1')
@@ -359,7 +385,7 @@ export async function unfurlServerExport({format, branch, projectPath, includeDe
         return await unfurlServerGet({
             projectPath, endpoint: '/export', branch,
             query, ...auth,
-            setCurrentBranch,
+            setCurrentBranch, pin, sendQueueid: true,
         })
     } catch(e) {
         // don't let a stale cached current_branch pin every subsequent
@@ -368,6 +394,25 @@ export async function unfurlServerExport({format, branch, projectPath, includeDe
             setProjectCurrentBranch(encodeURIComponent(projectPath), undefined)
         }
         throw e
+    }
+}
+
+/*
+ * A read that may need no credentials: none for a project last seen public, the
+ * user's otherwise. A remembered "public" can be stale (a project made private
+ * since is unreadable without credentials), so a failed anonymous read is asked
+ * again once with them. `sendCredentials: false` forces an anonymous read.
+ */
+async function readPossiblyPublic<T>(
+    projectPath: string, sendCredentials: boolean | undefined, read: (credentials: Credentials) => Promise<T>,
+): Promise<T> {
+    const auth = await unfurlServerAuth({projectPath, sendCredentials, defaultSendCredentials: 'public-aware'})
+    try {
+        return await read(auth)
+    } catch(e) {
+        if(auth.sendCredentials || sendCredentials === false) throw e
+        forgetProjectVisibility(projectPath)
+        return await read({...auth, sendCredentials: true})
     }
 }
 
@@ -390,11 +435,6 @@ export async function unfurlServerGetTypes({file, branch, projectPath, sendCrede
 
     // cached before the first await, so a concurrent request for the same key shares this one
     const result = (async () => {
-        const auth = await unfurlServerAuth({
-            projectPath, sendCredentials,
-            defaultSendCredentials: 'public-aware',
-        })
-
         const query: string[] = []
 
         if(sentFile) {
@@ -410,19 +450,12 @@ export async function unfurlServerGetTypes({file, branch, projectPath, sendCrede
             }
         })
 
-        const get = (credentials: Credentials) => unfurlServerGet({
+        // pinned to the commit last seen, so later page loads read it from the
+        // browser cache; no queueid, since dashboard writes don't change types
+        return await readPossiblyPublic(projectPath, sendCredentials, credentials => unfurlServerGet({
             projectPath, endpoint: '/types', branch,
-            query, ...credentials,
-        })
-        try {
-            return await get(auth)
-        } catch(e) {
-            // a remembered "public" can be stale: a project made private since
-            // is unreadable without credentials, so ask again with them
-            if(auth.sendCredentials || sendCredentials === false) throw e
-            forgetProjectVisibility(projectPath)
-            return await get({...auth, sendCredentials: true})
-        }
+            query, ...credentials, pin: 'stored',
+        }))
     })()
     unfurlTypesResponsesCache[cacheKey] = result
 
@@ -449,15 +482,11 @@ export async function getFromCloudmap(endpoint: string, query: string[], {public
     // a server without a cloudmap: an empty answer, cached like any other
     if(!source) return {}
     const {projectPath = '', branch, cloudmapPath} = source
+    if(cloudmapPath) query = [...query, `cloudmap_path=${encodeURIComponent(cloudmapPath)}`]
     // credentials unlock a project's private records; with no project named
     // the server reads its public cloudmaps, and they'd unlock nothing
-    const auth = await unfurlServerAuth({
-        projectPath,
-        sendCredentials: projectPath ? undefined : false,
-        defaultSendCredentials: 'public-aware',
-    })
-    if(cloudmapPath) query = [...query, `cloudmap_path=${encodeURIComponent(cloudmapPath)}`]
-    return await unfurlServerGet({projectPath, endpoint, branch, setCurrentBranch: false, query, ...auth})
+    return await readPossiblyPublic(projectPath, projectPath ? undefined : false, credentials =>
+        unfurlServerGet({projectPath, endpoint, branch, setCurrentBranch: false, query, ...credentials}))
 }
 
 /**
