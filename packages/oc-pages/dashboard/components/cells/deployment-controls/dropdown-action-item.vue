@@ -17,11 +17,11 @@ export default defineComponent({
     computed: {
         item() {
             // an href makes it render an <a>; the label comes from the slot, so
-            // nothing else is read off `item`
-            return {
-                ...(this.href? {href: this.href}: {}),
-                ...(this.disabled? {extraAttrs: {disabled: true}}: {}),
-            }
+            // nothing else is read off `item`. A disabled one drops its href: as a
+            // link it kept looking live while GlLink swallowed the click, and a
+            // disabled <button> is what the dropdown greys out
+            if(this.disabled) return {extraAttrs: {disabled: true}}
+            return this.href? {href: this.href}: {}
         },
     },
 })
