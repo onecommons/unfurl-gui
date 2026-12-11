@@ -2,7 +2,7 @@ import axios from '~/lib/utils/axios_utils'
 import {prepareVariables, triggerAtomicDeployment} from 'oc_vue_shared/client_utils/pipelines'
 import {awaitQueuedWrite, fetchTypeRepositories, refreshLatestCommit} from 'oc_vue_shared/client_utils/unfurl-server'
 import {patchEnv, fetchEnvironmentVariables} from 'oc_vue_shared/client_utils/envvars'
-import {fetchProjectInfo, generateProjectAccessToken, getOrFetchCurrentBranch} from 'oc_vue_shared/client_utils/projects'
+import {fetchProjectInfo, generateProjectAccessToken, getOrFetchCurrentBranch, getLastCommit, setLastCommit} from 'oc_vue_shared/client_utils/projects'
 import {fetchEnvironments, shareEnvironmentVariables, fetchDashboardProviders} from 'oc_vue_shared/client_utils/environments'
 import {deleteFiles} from 'oc_vue_shared/client_utils/commits'
 import environmentsStore from './environments'
@@ -18,6 +18,7 @@ jest.mock('oc_vue_shared/client_utils/envvars', () => ({
 }))
 jest.mock('oc_vue_shared/client_utils/projects', () => ({
     fetchProjectInfo: jest.fn(), generateProjectAccessToken: jest.fn(), getOrFetchCurrentBranch: jest.fn(),
+    getLastCommit: jest.fn(), setLastCommit: jest.fn(),
 }))
 jest.mock('oc_vue_shared/client_utils/environments', () => ({
     fetchEnvironments: jest.fn(), shareEnvironmentVariables: jest.fn(), fetchDashboardProviders: jest.fn(),
@@ -294,6 +295,21 @@ describe('environmentTriggerPipeline', () => {
         expect(order).toEqual(['saved, waited for commit'])
     })
 
+    // a deploy job's push makes the write recording the pipeline stale; before, the refusal was swallowed and the
+    // deployment never showed its teardown's job (gdk, 2026-12-11)
+    it("records the pipeline again on the branch head when a deploy job's push made the write stale", async () => {
+        getOrFetchCurrentBranch.mockResolvedValue('main')
+        const conflict = Object.assign(new Error('Request failed with status code 409'), {response: {status: 409}})
+        const save = jest.fn().mockRejectedValueOnce(conflict).mockResolvedValue(undefined)
+        const ctx = context(state(), rootGetters(), {runDeploymentHooks: () => true, commitPreparedMutations: save})
+        await ctx.dispatch('environmentTriggerPipeline', parameters)
+        expect(refreshLatestCommit).toHaveBeenCalledWith('org/dash', 'main')
+        expect(save).toHaveBeenCalledTimes(2)
+        const recorded = committed(ctx, 'pushPreparedMutation')
+        expect(recorded).toHaveLength(2)
+        expect(recorded[1]()[0].patch.pipelines.length).toBeGreaterThan(0)
+    })
+
     it('takes dependencies from the deployment when no project is open', async () => {
         const ctx = context(state(), rootGetters({
             getCurrentProjectPath: null,
@@ -536,6 +552,27 @@ describe('deleting an environment record', () => {
         expect(pushed).toHaveLength(2)
         expect(pushed[1][1]()).toEqual([{typename: 'DeploymentEnvironment', target: 'prod', patch: null}])
         expect(c.commit).toHaveBeenCalledWith('clearPreparedMutations', null, {root: true})
+    })
+
+    // a gdk run: the discarded write's queueid stayed recorded, the head lookup's answer was ignored for it, and the
+    // resend went out on the old base and was refused again
+    it("clears the dead write's queueid before looking up the head", async () => {
+        getOrFetchCurrentBranch.mockResolvedValue('main')
+        getLastCommit.mockReturnValue({commit: 'old', queueid: 1, discarded: 'conflict'})
+        const order = []
+        setLastCommit.mockImplementation((_p, _b, data) => order.push(`cleared queueid=${data.queueid}`))
+        refreshLatestCommit.mockImplementation(async () => { order.push('refreshed') })
+        const discarded = Object.assign(new Error('the last change was not saved: conflict'), {discarded: true})
+        await actions.deleteEnvironmentRecord(ctx(jest.fn().mockRejectedValueOnce(discarded).mockResolvedValue(undefined)), 'prod')
+        expect(order).toEqual(['cleared queueid=0', 'refreshed'])
+    })
+
+    it('also resends a write that was queued and then discarded', async () => {
+        getOrFetchCurrentBranch.mockResolvedValue('main')
+        const discarded = Object.assign(new Error('the last change was not saved: conflict'), {discarded: true})
+        const save = jest.fn().mockRejectedValueOnce(discarded).mockResolvedValue(undefined)
+        await actions.deleteEnvironmentRecord(ctx(save), 'prod')
+        expect(save).toHaveBeenCalledTimes(2)
     })
 
     it('reports a second refusal, and any other failure, to the caller', async () => {

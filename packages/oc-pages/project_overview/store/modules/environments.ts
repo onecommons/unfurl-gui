@@ -6,7 +6,7 @@ import {isDiscoverable} from 'oc_vue_shared/client_utils/resource_types'
 import {prepareVariables, triggerAtomicDeployment} from 'oc_vue_shared/client_utils/pipelines'
 import {awaitQueuedWrite, refreshLatestCommit} from 'oc_vue_shared/client_utils/unfurl-server'
 import {toDepTokenEnvKey, patchEnv, fetchEnvironmentVariables} from 'oc_vue_shared/client_utils/envvars'
-import {fetchProjectInfo, generateProjectAccessToken, getOrFetchCurrentBranch} from 'oc_vue_shared/client_utils/projects'
+import {fetchProjectInfo, generateProjectAccessToken, getOrFetchCurrentBranch, getLastCommit, setLastCommit} from 'oc_vue_shared/client_utils/projects'
 import type {ProjectInfo} from 'oc_vue_shared/client_utils/projects'
 import {fetchEnvironments, shareEnvironmentVariables, fetchDashboardProviders} from 'oc_vue_shared/client_utils/environments'
 import {tryResolveDirective} from 'oc_vue_shared/lib'
@@ -228,6 +228,32 @@ const mutations = {
     }
 };
 
+/**
+ * Save the mutations `prepare` pushes and wait for the commit. A deploy job pushes its results straight to the
+ * branch, outside the write queue, so a write based on the commit before that push is refused as stale (409); for
+ * writes whose effect doesn't depend on that base -- an environment's removal, a pipeline recorded on a deploy path,
+ * neither of which a job's push touches -- resend once on the branch head.
+ */
+async function saveResendingIfStale({commit, dispatch}: Pick<Context, 'commit' | 'dispatch'>, projectPath: string, prepare: () => void) {
+    prepare()
+    try {
+        await dispatch('commitPreparedMutations', {waitForCommit: true}, {root: true})
+    } catch(e) {
+        // refused at once (409), or queued and then discarded when the batch couldn't apply on the moved branch
+        const err = e as {response?: {status?: number}, discarded?: boolean}
+        if(err.response?.status != 409 && !err.discarded) throw e
+        const branch = await getOrFetchCurrentBranch(encodeURIComponent(projectPath))
+        // the refused or discarded write is no longer pending: left recorded, its queueid would make the head lookup's
+        // answer be ignored (unfurlServerGet keeps a queueid a read didn't wait for) and the resend go out on the old base
+        const stored = getLastCommit(projectPath, branch!)
+        if(stored?.queueid) setLastCommit(projectPath, branch!, {...stored, queueid: 0, discarded: ''})
+        await refreshLatestCommit(projectPath, branch!)
+        commit('clearPreparedMutations', null, {root: true})
+        prepare()
+        await dispatch('commitPreparedMutations', {waitForCommit: true}, {root: true})
+    }
+}
+
 const actions = {
 
     async runEnvironmentSaveHooks({state}: Context) {
@@ -426,31 +452,30 @@ const actions = {
         }
 
         if(!parameters.skipCommit) {
-            commit('setUpdateType', 'environment', {root: true})
-            commit('setUpdateObjectProjectPath', state.projectPath, {root: true})
             const commitMessage = parameters.workflow == 'undeploy'?
                 `Undeploy ${parameters.deploymentName} from ${parameters.environmentName}`:
                 `Deploy ${parameters.deploymentName} into ${parameters.environmentName}`
 
-            commit('setCommitMessage', commitMessage)
-
-            commit('pushPreparedMutation', () => {
-                return [{
-                    typename: 'DeploymentPath',
-                    patch: {
-                        __typename: 'DeploymentPath',
-                        environment: parameters.environmentName,
-                        'project_id': data?.project?.id,
-                        pipelines,
-                        'incremental_deploy': state.incrementalDeploymentEnabled ?? false,
-                    },
-                    target: parameters.deployPath
-                }]
-            })
-
             // committed before the caller moves on to the deployment's page: read earlier, its deploy path has no
             // pipeline yet, so the page never looks up the job (until a reload)
-            await dispatch('commitPreparedMutations', {waitForCommit: true}, {root: true})
+            await saveResendingIfStale({commit, dispatch}, state.projectPath || rootGetters.getHomeProjectPath, () => {
+                commit('setUpdateType', 'environment', {root: true})
+                commit('setUpdateObjectProjectPath', state.projectPath, {root: true})
+                commit('setCommitMessage', commitMessage)
+                commit('pushPreparedMutation', () => {
+                    return [{
+                        typename: 'DeploymentPath',
+                        patch: {
+                            __typename: 'DeploymentPath',
+                            environment: parameters.environmentName,
+                            'project_id': data?.project?.id,
+                            pipelines,
+                            'incremental_deploy': state.incrementalDeploymentEnabled ?? false,
+                        },
+                        target: parameters.deployPath
+                    }]
+                })
+            })
             commit('clearUpstream')
             commit('clearRepositoryDependencies', null)
         }
@@ -463,30 +488,14 @@ const actions = {
     undeployFrom({dispatch}: Context, parameters: DeployParameters) {
         return dispatch('environmentTriggerPipeline', {...parameters, workflow: 'undeploy'})
     },
-    /**
-     * Remove an environment from the dashboard's unfurl.yaml and wait for the commit. A deploy job pushes its results
-     * straight to the branch, outside the write queue, so a delete queued just after one finishes is discarded as
-     * stale (409). Removing an environment doesn't depend on the base it was written against, so resend it once on
-     * the branch's head.
-     */
+    /** Remove an environment from the dashboard's unfurl.yaml and wait for the commit. */
     async deleteEnvironmentRecord({rootGetters, commit, dispatch}: Context, environmentName: string) {
         const projectPath = rootGetters.getHomeProjectPath
-        const prepare = () => {
+        await saveResendingIfStale({commit, dispatch}, projectPath, () => {
             commit('setUpdateObjectProjectPath', projectPath, {root: true})
             commit('setUpdateType', 'delete-environment', {root: true})
             commit('pushPreparedMutation', () => [{typename: 'DeploymentEnvironment', target: environmentName, patch: null}], {root: true})
-        }
-        prepare()
-        try {
-            await dispatch('commitPreparedMutations', {waitForCommit: true}, {root: true})
-        } catch(e) {
-            if((e as {response?: {status?: number}}).response?.status != 409) throw e
-            const branch = await getOrFetchCurrentBranch(encodeURIComponent(projectPath))
-            await refreshLatestCommit(projectPath, branch!)
-            commit('clearPreparedMutations', null, {root: true})
-            prepare()
-            await dispatch('commitPreparedMutations', {waitForCommit: true}, {root: true})
-        }
+        })
     },
     async deleteDeployment({state, rootGetters, getters, commit, dispatch}: Context, {deploymentName, environmentName}: {deploymentName: string, environmentName: string}) {
         const deployPath = rootGetters.lookupDeployPath(deploymentName, environmentName)

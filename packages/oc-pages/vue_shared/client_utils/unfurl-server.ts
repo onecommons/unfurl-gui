@@ -716,7 +716,8 @@ export async function awaitQueuedWrite(projectPath: string, branch?: string, {ti
      */
     if(before?.discarded) {
         setLastCommit(projectPath, resolvedBranch, {...before, discarded: ''})
-        throw new Error(`the last change was not saved: ${before.discarded}`)
+        // marked, so a caller that can resend on a newer base tells it from any other failure
+        throw Object.assign(new Error(`the last change was not saved: ${before.discarded}`), {discarded: true})
     }
     // no queueid means the write was applied synchronously, or has already
     // been waited on -- either way there is nothing outstanding
