@@ -3,7 +3,7 @@ import {defineComponent} from 'vue'
 import {mapGetters, mapActions} from 'vuex'
 import {DetectIcon} from 'oc_vue_shared/components/oc'
 import {generateGitLabIssueSync} from 'oc_vue_shared/client_utils/gitlab-issues'
-import {GlDropdown, GlDropdownItem, GlDropdownDivider} from '@gitlab/ui'
+import {GlButton, GlDisclosureDropdown, GlDisclosureDropdownItem} from '@gitlab/ui'
 
 // TODO make this a global thing so it can apply to other operations
 // Share actions run one at a time, each after the last has settled -- failed
@@ -27,7 +27,7 @@ export default defineComponent({
             return {openCloudPublish: JSON.parse(setting)}
         } catch(e) { return {openCloudPublish: null} }
     },
-    components: {DetectIcon, GlDropdown, GlDropdownItem, GlDropdownDivider},
+    components: {DetectIcon, GlButton, GlDisclosureDropdown, GlDisclosureDropdownItem},
     computed: {
         ...mapGetters(['getCurrentEnvironment', 'getDeploymentTemplate', 'getResourceSharedState', 'getHomeProjectPath', 'resolveResourceTypeFromAny', 'userCanEdit']),
         canShareResource() {
@@ -135,24 +135,31 @@ export default defineComponent({
 
 </script>
 <template>
-
-    <gl-dropdown v-if="canShareResource" style="margin: 0 -0.5em;" toggle-class="text-decoration-none" no-caret right :popper-opts="{ positionFixed: true }">
+    <!-- Not gl-dropdown: popper v1's positionFixed takes the viewport for the containing block, but
+         .panel-content's `contain: layout` makes the panel one, so the menu opened a panel's offset away
+         and was clipped. floating-ui resolves against the real one (as in deployment-controls.vue). -->
+    <gl-disclosure-dropdown v-if="canShareResource" style="margin: 0 -0.5em;" placement="bottom-end" positioning-strategy="fixed" no-caret>
+        <template #toggle>
+            <gl-button class="text-decoration-none">
+                <div class="gl-flex gl-items-center">
+                    <detect-icon name="share" :size="18" /> <span>{{dropdownText}}</span>
+                </div>
+            </gl-button>
+        </template>
         <template #header v-if="sharedStatus">
-            <div>
-                <div style="padding: 0 1rem" v-html="sharedWithText" />
-                <gl-dropdown-divider />
-            </div>
+            <div class="gl-border-b gl-py-3" style="padding: 0 1rem" v-html="sharedWithText" />
         </template>
-        <template #button-content>
-            <div class="gl-flex gl-items-center">
-                <detect-icon name="share" :size="18" /> <span>{{dropdownText}}</span>
-            </div>
-        </template>
-        <gl-dropdown-item v-if="sharedStatus != 'environment'" @click="shareWithEnvironment">
-            <div class="gl-inline-flex">Share in current environment</div>
-        </gl-dropdown-item>
-        <gl-dropdown-item v-if="sharedStatus != 'dashboard'" @click="shareWithDashboard">Share with all environments</gl-dropdown-item>
-        <gl-dropdown-item v-if="openCloudPublish" @click="sharePublic">Share publicly</gl-dropdown-item>
-        <gl-dropdown-item v-if="sharedStatus" @click="stopSharing">Stop sharing <b>{{card.title}}</b></gl-dropdown-item>
-    </gl-dropdown>
+        <gl-disclosure-dropdown-item v-if="sharedStatus != 'environment'" @action="shareWithEnvironment">
+            <template #list-item>Share in current environment</template>
+        </gl-disclosure-dropdown-item>
+        <gl-disclosure-dropdown-item v-if="sharedStatus != 'dashboard'" @action="shareWithDashboard">
+            <template #list-item>Share with all environments</template>
+        </gl-disclosure-dropdown-item>
+        <gl-disclosure-dropdown-item v-if="openCloudPublish" @action="sharePublic">
+            <template #list-item>Share publicly</template>
+        </gl-disclosure-dropdown-item>
+        <gl-disclosure-dropdown-item v-if="sharedStatus" @action="stopSharing">
+            <template #list-item>Stop sharing <b>{{card.title}}</b></template>
+        </gl-disclosure-dropdown-item>
+    </gl-disclosure-dropdown>
 </template>
