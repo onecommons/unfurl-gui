@@ -8301,6 +8301,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"fast-check@npm:^4.11.0":
+  version: 4.11.0
+  resolution: "fast-check@npm:4.11.0"
+  dependencies:
+    pure-rand: ^8.0.0
+  checksum: 521bdd22fd68b45eae7d52a650dd2bcaef6ddba8f02ddc2ca37ba53700dcb5239cb10edad0ee12ccd9d0f5b4a172df14a2ae491a328a08717126b3abc9d7af51
+  languageName: node
+  linkType: hard
+
 "fast-deep-equal@npm:^3.1.1, fast-deep-equal@npm:^3.1.3":
   version: 3.1.3
   resolution: "fast-deep-equal@npm:3.1.3"
@@ -12863,6 +12872,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"pure-rand@npm:^8.0.0":
+  version: 8.4.2
+  resolution: "pure-rand@npm:8.4.2"
+  checksum: 84bb2d24e817539eb65a44a2ffb76c8e097d97e14275e59abdf3e86a69784c7bee7fc258f9a12222acd5699772ffdfaa5272bce37526713483e508eebd0c4b23
+  languageName: node
+  linkType: hard
+
 "qs@npm:^6.15.2, qs@npm:^6.17.1":
   version: 6.17.1
   resolution: "qs@npm:6.17.1"
@@ -14900,6 +14916,7 @@ __metadata:
     eslint: 9.39.5
     eslint-plugin-prettier: ^5.1.3
     eslint-plugin-vue: ^9.26.0
+    fast-check: ^4.11.0
     form-data: ^4.0.6
     globals: ^17.14.0
     graphql: ^15.7.2
