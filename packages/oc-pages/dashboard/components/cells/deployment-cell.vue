@@ -50,7 +50,7 @@ export default defineComponent({
     <deployment-status-icon :scope="scope" />
     <dashboard-router-link :noRouter="noRouter" :href="noRouter? deploymentItem?.viewableLink: deploymentItem?.viewableTo">
         <div v-if="displayStatus && deployment" class="status-item">
-            <div class="font-weight-bold" style="line-height: 0">{{deployment.title}}</div>
+            <div class="font-weight-bold">{{deployment.title}}</div>
         </div> 
         <div v-else-if="deployment"> {{deployment.title}} </div>
     </dashboard-router-link>
