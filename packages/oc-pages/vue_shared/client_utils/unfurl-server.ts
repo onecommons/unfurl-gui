@@ -1,6 +1,6 @@
 import axios from '~/lib/utils/axios_utils'
 import { fetchUserAccessToken } from './user';
-import { fetchProjectInfo, getLastCommit, setLastCommit, discardQueuedWrite, getProjectCurrentBranch, setProjectCurrentBranch, getProjectDefaultBranch, setProjectDefaultBranch, createBranch } from "./projects";
+import { fetchProjectInfo, getLastCommit, setLastCommit, discardQueuedWrite, getOwedWrite, setOwedWrite, clearOwedWrite, getProjectCurrentBranch, setProjectCurrentBranch, getProjectDefaultBranch, setProjectDefaultBranch, createBranch } from "./projects";
 import { ensureWatching, beginWrite, endWrite } from './unfurl-server-events';
 import { XhrIFrame } from './crossorigin-xhr';
 import {DEFAULT_UNFURL_SERVER_URL, shouldEncodePasswordsInExportUrl, unfurlServerUrlOverride, alwaysSendLatestCommit, cloudmapSource, lookupKey, setLocalStorageKey} from '../storage-keys';
@@ -719,15 +719,46 @@ export async function awaitQueuedWrite(projectPath: string, branch?: string, {ti
         // marked, so a caller that can resend on a newer base tells it from any other failure
         throw Object.assign(new Error(`the last change was not saved: ${before.discarded}`), {discarded: true})
     }
+    /*
+     * A write a 409 made us forget the place of: wait for it first, pinned to the
+     * commit and queueid it was queued with, since the stored record no longer
+     * holds them (getOwedWrite).
+     */
+    const owed = getOwedWrite(projectPath, resolvedBranch)
+    let landed: string | null = null
+    if(owed) {
+        try {
+            landed = await waitForQueuedExport(projectPath, resolvedBranch, [owed.commit, resolvedBranch, owed.queueid], {timeoutMs, intervalMs})
+        } catch(_e) {
+            const e = _e as ServerError
+            if(e.response?.status == 409 && e.response?.data?.code == 'WRITE_DISCARDED') {
+                // the read already recorded the loss (discardQueuedWrite); report it here, once
+                clearOwedWrite(projectPath, resolvedBranch)
+                const stored = getLastCommit(projectPath, resolvedBranch)
+                if(stored?.discarded) setLastCommit(projectPath, resolvedBranch, {...stored, discarded: ''})
+                throw Object.assign(new Error(`the last change was not saved: ${e.response.data.message || e.message}`), {discarded: true})
+            }
+            throw e
+        }
+        clearOwedWrite(projectPath, resolvedBranch)
+    }
+    const current = owed ? getLastCommit(projectPath, resolvedBranch) : before
     // no queueid means the write was applied synchronously, or has already
     // been waited on -- either way there is nothing outstanding
-    if(!before?.queueid) return null
+    if(!current?.queueid) return landed
 
+    return waitForQueuedExport(projectPath, resolvedBranch, undefined, {timeoutMs, intervalMs})
+}
+
+async function waitForQueuedExport(
+    projectPath: string, branch: string, lastCommitResult: LastCommitResult | undefined,
+    {timeoutMs, intervalMs}: {timeoutMs: number, intervalMs: number}
+): Promise<string | null> {
     const deadline = Date.now() + timeoutMs
     for(;;) {
         try {
             const data = await unfurlServerExport({
-                format: 'environments', branch: resolvedBranch, projectPath,
+                format: 'environments', branch, projectPath, lastCommitResult,
             })
             const after = data?.latest_commit ?? null
             /*
@@ -832,6 +863,9 @@ export async function unfurlServerUpdate({method, projectPath, branch, patch, co
     } catch(_e) {
         const e = _e as ServerError
         if(e.response?.status == 409) {
+            // an earlier write of ours still in the queue must not be forgotten with the record
+            const stored = getLastCommit(projectPath, branch)
+            if(stored?.commit && stored.queueid) setOwedWrite(projectPath, branch, {commit: stored.commit, queueid: stored.queueid})
             /*
              * Clear the stored commit *and* queueid. Resetting the queueid to 0
              * and keeping the commit does not work: inc_queueid's script fails

@@ -443,7 +443,7 @@ test('the write queue client keeps its invariants under any interleaving', async
 }, 120000)
 
 // Known issue A, as the property shrank it. Remove `.failing` once fixed.
-test.failing('a write answered 409 does not forget an earlier write still queued', async () => {
+test('a write answered 409 does not forget an earlier write still queued', async () => {
     const server = await loadedPage()
     await write(1)                          // queued: c1, queueid 1
     server.otherWrite()                     // another tab takes queueid 2 on c1

@@ -248,6 +248,38 @@ export function setLastCommit(projectId: ProjectId, branch: string | undefined, 
 }
 
 /*
+ * A write this tab queued and has not yet seen land, kept apart from the stored
+ * commit. Every writer of that record builds it afresh, and a 409 clears it, so
+ * an earlier write still in the queue would be forgotten there: awaitQueuedWrite
+ * reported nothing outstanding and a deploy went ahead before the save landed.
+ * It leaves only when awaitQueuedWrite sees the write land or learns it was lost.
+ */
+export interface OwedWrite {commit: string, queueid: number}
+
+function owedWriteKey(projectId: ProjectId, branch: string | undefined) {
+    return `${projectId}#${branch}.owed_write`
+}
+
+export function getOwedWrite(projectId: ProjectId, branch: string | undefined): OwedWrite | undefined {
+    try {
+        return JSON.parse(sessionStorage[owedWriteKey(projectId, branch)])
+    } catch (e) {
+        return undefined
+    }
+}
+
+/** Records `owed` unless a later write on the same base is already owed (it implies this one). */
+export function setOwedWrite(projectId: ProjectId, branch: string | undefined, owed: OwedWrite) {
+    const current = getOwedWrite(projectId, branch)
+    if (current && current.commit == owed.commit && current.queueid >= owed.queueid) return
+    sessionStorage[owedWriteKey(projectId, branch)] = JSON.stringify(owed)
+}
+
+export function clearOwedWrite(projectId: ProjectId, branch: string | undefined) {
+    delete sessionStorage[owedWriteKey(projectId, branch)]
+}
+
+/*
  * What is queued against each base commit on a branch -- the fact `/branches`
  * cannot report, knowing only where the repo is.
  *
@@ -358,9 +390,13 @@ export async function fetchLastCommit(projectPath: string, _branch?: string): Pr
  */
 export function discardQueuedWrite(projectId: ProjectId, branch: string | undefined, reason?: string) {
     const stored = branch && getLastCommit(projectId, branch)
-    if (!stored) return false
+    const owed = branch ? getOwedWrite(projectId, branch) : undefined
+    // after a 409 cleared the stored commit, the owed write is the only record
+    // that this tab was waiting on anything
+    if (!stored && !owed) return false
+    if (owed) clearOwedWrite(projectId, branch)
 
-    setLastCommit(projectId, branch, {...stored, queueid: 0, discarded: reason || 'a queued update was discarded'})
+    setLastCommit(projectId, branch, {...(stored || {}), queueid: 0, discarded: reason || 'a queued update was discarded'})
     return true
 }
 

@@ -108,6 +108,16 @@ at all.
 
 ## Provenance of the dated cells
 
+- **standalone, 2026-12-11, gate against `ghcr.io/onecommons/unfurl:git-sync-segments-server`
+  (8d7bca20, unfurl 96e406d5's failed-batch fix) and `git-sync-segments` for `UNFURL_CMD`, with the
+  rust proxy and redis:** all 13 gate specs pass, and the `JEST_PRE_CYPRESS` unfurl-server suite
+  8/8, with oc-pages' fix for a 409 forgetting an earlier queued write. Its live test ("a write
+  answered 409 while an earlier one is still queued") fails without the fix (awaitQueuedWrite
+  returns null with the write still queued) and passes with it, against the same images.
+  The same gate against the local unfurl checkout failed before cypress: every `/export` of
+  `local:/tmp/unfurl-debug/ufsv` hit `get_project_url`'s `local:` assert (cause not yet found; not
+  a server regression).
+
 - **standalone, 2026-11-29** -- the full gate with local `unfurl serve`
   (unfurl `dbe2a5d5` plus the uncommitted `extends` change that became
   `19e40a33`), after unfurl-gui's converters started rebuilding a type's own

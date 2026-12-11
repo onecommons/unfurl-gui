@@ -439,6 +439,42 @@ describeLive('a write against a commit another writer moved past', () => {
     })
 })
 
+// Issue A of unfurl-server.property.test.js, against the real proxy. A 409 on a
+// write cleared the stored commit and queueid, so a write of this tab still in
+// the queue was forgotten: awaitQueuedWrite returned null at once, and a deploy
+// could start before that save landed.
+describeLive('a write answered 409 while an earlier one is still queued', () => {
+    test('awaitQueuedWrite still waits for the earlier write', async () => {
+        await unfurlServerExport({format: 'environments', projectPath: TEST_PROJECT, branch: TEST_BRANCH})
+        const write1 = makeTestPatch()
+        await unfurlServerUpdate({
+            method: TEST_METHOD, projectPath: TEST_PROJECT, branch: TEST_BRANCH,
+            patch: write1, commitMessage: 'the earlier write, from unfurl-server.test.js',
+        })
+        const ours = getLastCommit(TEST_PROJECT, TEST_BRANCH)
+        expect(ours?.queueid).toBeGreaterThan(0)
+
+        // another tab queues on the same base with the queueid it knows, which
+        // moves the key past ours (this tab's storage stands in for the other's)
+        await unfurlServerUpdate({
+            method: TEST_METHOD, projectPath: TEST_PROJECT, branch: TEST_BRANCH,
+            patch: makeTestPatch(), commitMessage: 'the other tab, from unfurl-server.test.js',
+        })
+        setLastCommit(TEST_PROJECT, TEST_BRANCH, {commit: ours.commit, queueid: ours.queueid, when: ours.when})
+
+        // our next write is behind the key: refused
+        await expect(unfurlServerUpdate({
+            method: TEST_METHOD, projectPath: TEST_PROJECT, branch: TEST_BRANCH,
+            patch: makeTestPatch(), commitMessage: 'the refused write, from unfurl-server.test.js',
+        })).rejects.toMatchObject({response: {status: 409}})
+
+        const landed = await awaitQueuedWrite(TEST_PROJECT, TEST_BRANCH)
+        expect(landed).toBeTruthy()
+        const data = await unfurlServerExport({format: 'environments', projectPath: TEST_PROJECT, branch: TEST_BRANCH})
+        expect(Object.keys(data?.DeploymentEnvironment || {})).toContain(write1[0].name)
+    })
+})
+
 // The read that learns of the discard is often not the one that depends on
 // it -- a page refresh, say, while the deploy waits for its save. The deploy
 // must still hear that the save was lost, not go ahead as though it landed.
