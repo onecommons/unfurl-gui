@@ -880,7 +880,7 @@ itMock('an export clears a frozen branch, which is how a reload recovers', async
  * rust proxy at all, so every read would otherwise pay a round trip for an
  * answer that is empty by construction.
  */
-itMock('asks the queue only when the branch list is actually fetched', async () => {
+itMock('asks the queue on every read, with the branch list cached or not', async () => {
     // its own project: the branches cache is module-level and keyed by project,
     // so a shared one is already warm from whatever ran before
     const PROBE_PROJECT = 'fixtures/probe-project'
@@ -900,11 +900,10 @@ itMock('asks the queue only when the branch list is actually fetched', async () 
     await fetchLastCommit(PROBE_PROJECT, TEST_BRANCH)
     expect(queueCalls).toHaveLength(1)
 
-    // second read is served from the branches cache, so there is nothing new to
-    // join against and nothing worth asking
+    // asked again with the branch list cached: a cached list is older still, and the queue is what corrects it
     setLastCommit(PROBE_PROJECT, TEST_BRANCH, undefined)
     await fetchLastCommit(PROBE_PROJECT, TEST_BRANCH)
-    expect(queueCalls).toHaveLength(1)
+    expect(queueCalls).toHaveLength(2)
 })
 
 // A draft's deploy refused as stale asks for the branch's head to decide whether to resend. Pinned to the commit

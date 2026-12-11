@@ -255,17 +255,38 @@ export function setLastCommit(projectId: ProjectId, branch: string | undefined, 
  * with no proxy answers `{commits: {}}`, which is true rather than a stub:
  * with no queue, nothing is ever pending.
  */
+// unfurl-server URLs that have no write queue to ask about
+const noQueueState = new Set<string>()
+
 export async function fetchQueueState(projectPath: string, branch: string | undefined): Promise<Record<string, {new_commit?: string}> | null> {
     const base = unfurlServerUrlOverride(projectPath) || DEFAULT_UNFURL_SERVER_URL
     const url = `${base}/queue_state?auth_project=${encodeURIComponent(projectPath)}`
         + `&branch=${encodeURIComponent(branch!)}`
 
+    if (noQueueState.has(base)) return null
     try {
         const {data} = await axios.get(url.replace(/^\/+/, '/'))
         return data?.commits || null
     } catch (e) {
+        // no write queue here (the Python server alone has no such route; the proxy without Redis answers 503):
+        // stop asking for the rest of the page's life
+        const status = (e as {response?: {status?: number}})?.response?.status
+        if (status == 404 || status == 503) noQueueState.add(base)
         return null
     }
+}
+
+// The newest commit unfurl-server made from `id`: each batch records the commit it produced against the commit it was
+// written from, so /branches lagging several writes behind is corrected by following them. A commit made elsewhere (a
+// deploy job's push, a merge) has no entry, and the chain stops there.
+function followQueueChain(id: string, queued: Record<string, {new_commit?: string}> | null): string {
+    let current = id
+    const seen = new Set([id])
+    for (let next = queued?.[current]?.new_commit; next && !seen.has(next); next = queued?.[current]?.new_commit) {
+        seen.add(next)
+        current = next
+    }
+    return current
 }
 
 // Returns [commit, branch, queueid, changed] where `changed` is true iff this
@@ -282,13 +303,11 @@ export async function fetchLastCommit(projectPath: string, _branch?: string): Pr
         return [lastInSessionStorage.commit, branch, lastInSessionStorage.queueid, false]
     }
 
-    // Only meaningful against a commit `/branches` just fetched, so it rides
-    // with that rather than firing on every read -- which also spares a server
-    // with no queue a round trip per read.
-    const branchesWereCached = Boolean(branchesData[projectId])
+    // Asked every time, not only with a fresh /branches: a cached branch list is older still, and the queue is what
+    // corrects it. A server with no queue is asked once (fetchQueueState).
     const [branches, queued] = await Promise.all([
         fetchBranches(projectId),
-        branchesWereCached ? null : fetchQueueState(projectPath, branch),
+        fetchQueueState(projectPath, branch),
     ])
 
     const {commit, name} = branches.find(b => branch? b.name == branch: b.default) || branches.find(b => b.name == 'main') || {} as Partial<Branch>
@@ -322,8 +341,7 @@ export async function fetchLastCommit(projectPath: string, _branch?: string): Pr
      * there is no queueid of ours for a larger one to invalidate and none for
      * a `discarded` entry to strip.
      */
-    const entry = !isDirty && id !== undefined ? queued?.[id] : undefined
-    const current = (entry?.new_commit && entry.new_commit !== id) ? entry.new_commit : id
+    const current = !isDirty && id !== undefined ? followQueueChain(id, queued) : id
 
     const changed = current !== lastInSessionStorage?.commit
     setLastCommit(projectPath, branch, {commit: current, queueid: 0, when: created_at})

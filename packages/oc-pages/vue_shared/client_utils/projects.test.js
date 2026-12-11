@@ -285,3 +285,56 @@ describe('merge requests', () => {
         expect(axios.put).toHaveBeenCalledWith('/api/v4/projects/7/merge_requests/3', {title})
     })
 })
+
+// /branches lags the pushes behind unfurl-server's writes; on staging it reported a head two writes behind the one the
+// page had just been told, and the page went back to it, so its next write was refused as stale (2026-12-11)
+describe('fetchLastCommit and a lagging /branches', () => {
+    const QUEUE = '/services/unfurl-server/queue_state?auth_project=org%2Fdash&branch=main'
+    const branchesAt = (id, queue = {}) => axios.get.mockImplementation(async url => {
+        if(url == '/api/v4/projects/org%2Fdash/repository/branches') return {data: [{name: 'main', default: true, commit: {id}}]}
+        if(url == QUEUE) {
+            if(queue instanceof Error) throw queue
+            return {data: {commits: queue}}
+        }
+        throw new Error(`unexpected ${url}`)
+    })
+    const writes = (...commits) => commits.forEach(commit => projects.setLastCommit('org/dash', 'main', {commit}))
+
+    // what the staging failure was: the page knew c4, /branches answered c2 two writes later, and the queue links them
+    it('keeps ours when the queue links a lagging /branches head forward to it', async () => {
+        writes('c1', 'c2', 'c3', 'c4')
+        branchesAt('c2', {c2: {new_commit: 'c3', queueid: 1}, c3: {new_commit: 'c4', queueid: 1}})
+        await expect(projects.fetchLastCommit('org/dash', 'main')).resolves.toEqual(['c4', 'main', 0, false])
+    })
+
+    it('takes a commit made outside unfurl-server', async () => {
+        writes('c1', 'c2', 'c3')
+        branchesAt('by-ci')
+        await expect(projects.fetchLastCommit('org/dash', 'main')).resolves.toEqual(['by-ci', 'main', 0, true])
+    })
+
+    // a tab that has recorded nothing (a new one) gets the history from the server's queue keys instead
+    it("follows the queue's chain from a lagging head to the newest commit unfurl-server made", async () => {
+        branchesAt('c1', {c1: {new_commit: 'c2', queueid: 1}, c2: {new_commit: 'c3', queueid: 1}})
+        await expect(projects.fetchLastCommit('org/dash', 'main')).resolves.toEqual(['c3', 'main', 0, true])
+    })
+
+    it('stops the chain at a commit made elsewhere', async () => {
+        branchesAt('by-ci', {c1: {new_commit: 'c2', queueid: 1}})
+        await expect(projects.fetchLastCommit('org/dash', 'main')).resolves.toEqual(['by-ci', 'main', 0, true])
+    })
+
+    it('asks the queue even when the branch list is cached', async () => {
+        branchesAt('c1', {})
+        await projects.fetchLastCommit('org/dash', 'main')
+        branchesAt('c1', {c1: {new_commit: 'c2', queueid: 1}})
+        await expect(projects.fetchLastCommit('org/dash', 'main')).resolves.toEqual(['c2', 'main', 0, true])
+    })
+
+    it('stops asking a server with no queue', async () => {
+        branchesAt('c1', Object.assign(new Error('404'), {response: {status: 404}}))
+        await projects.fetchLastCommit('org/dash', 'main')
+        await projects.fetchLastCommit('org/dash', 'main')
+        expect(axios.get.mock.calls.filter(([url]) => url == QUEUE)).toHaveLength(1)
+    })
+})
