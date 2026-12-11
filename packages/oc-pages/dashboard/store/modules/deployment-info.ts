@@ -14,7 +14,7 @@ const PIPELINES_PER_QUERY = 10
 
 function lookupPipelinesQuery(pipelineIds: string[]) {
     const fields = pipelineIds.map((id, i) =>
-        `p${i}: pipeline(id: "gid://gitlab/Ci::Pipeline/${id}") { id jobs { nodes { id status cancelable scheduledAt } } }`
+        `p${i}: pipeline(id: "gid://gitlab/Ci::Pipeline/${id}") { id jobs(retried: false) { nodes { id status cancelable scheduledAt } } }`
     ).join('\n')
     return gql(`query lookupJobs($fullPath: ID!) { project(fullPath: $fullPath) { ${fields} } }`)
 }
