@@ -1,6 +1,6 @@
 import axios from '~/lib/utils/axios_utils'
 import { fetchUserAccessToken } from './user';
-import { fetchProjectInfo, getLastCommit, setLastCommit, discardQueuedWrite, getOwedWrite, setOwedWrite, clearOwedWrite, getProjectCurrentBranch, setProjectCurrentBranch, getProjectDefaultBranch, setProjectDefaultBranch, createBranch } from "./projects";
+import { getLastCommit, setLastCommit, discardQueuedWrite, getOwedWrite, setOwedWrite, clearOwedWrite, getProjectCurrentBranch, setProjectCurrentBranch, getProjectDefaultBranch, setProjectDefaultBranch, createBranch } from "./projects";
 import { ensureWatching, beginWrite, endWrite } from './unfurl-server-events';
 import { XhrIFrame } from './crossorigin-xhr';
 import {DEFAULT_UNFURL_SERVER_URL, shouldEncodePasswordsInExportUrl, unfurlServerUrlOverride, alwaysSendLatestCommit, cloudmapSource, lookupKey, setLocalStorageKey} from '../storage-keys';
@@ -110,6 +110,7 @@ async function doXhr(projectPath: string, _method: string, url: string, body?: u
 let healthCheckPromise: Promise<void> | undefined
 
 export function healthCheckIfNeeded(projectPath: string) {
+    // only check when a developer has pointed the page at their own unfurl server.
     const url = unfurlServerUrlOverride(projectPath)
     if(!url) return
 
@@ -135,72 +136,18 @@ async function healthCheckErrorHelper(projectPath: string) {
 
 }
 
-const VISIBILITY_KEY = 'unfurl-gui:project-visibility'
-const VISIBILITY_TTL_MS = 24 * 60 * 60 * 1000
-
-function storedVisibilities(): Record<string, {visibility: string, at: number}> {
-    try { return JSON.parse(localStorage[VISIBILITY_KEY] || '{}') }
-    catch { return {} }
-}
-
-export function forgetProjectVisibility(projectPath: string) {
-    const {[projectPath]: _forgotten, ...rest} = storedVisibilities()
-    try { localStorage[VISIBILITY_KEY] = JSON.stringify(rest) } catch { /* nothing remembered either */ }
-}
-
-// Remembered across page loads: the lookup held up every /types request on
-// every load, and a project's visibility rarely changes. A stale "private"
-// only sends credentials it need not; a stale "public" is retried with them
-// (unfurlServerGetTypes).
-export async function projectVisibility(projectPath: string): Promise<string | undefined> {
-    const known = storedVisibilities()[projectPath]
-    if(known && Date.now() - known.at < VISIBILITY_TTL_MS) return known.visibility
-    // The lookup only decides whether to skip credentials. A project the
-    // instance doesn't host (a dashboard importing types from elsewhere)
-    // 404s here, and letting that reject would abort the fetch it was only
-    // trying to optimise -- fall back to sending credentials instead.
-    const visibility = await fetchProjectInfo(encodeURIComponent(projectPath))
-        .then(pinfo => pinfo?.visibility)
-        .catch(() => undefined)
-    if(visibility) {
-        try {
-            localStorage[VISIBILITY_KEY] = JSON.stringify({...storedVisibilities(), [projectPath]: {visibility, at: Date.now()}})
-        } catch { /* storage full or blocked: look it up again next time */ }
-    }
-    return visibility
-}
-
-// Resolve credentials + run the unfurl-server health check. Shared so the
-// mechanics are in one place. The defaulting rule for `sendCredentials` is
-// caller-controlled via `defaultSendCredentials`:
-//   - `true`            → unconditionally send (unfurlServerExport's rule).
-//   - `'public-aware'`  → look up project visibility and skip credentials for
-//                         public projects (unfurlServerGetTypes's rule).
-// In gui mode `fetchUserAccessToken` short-circuits to '' and the visibility
-// lookup is skipped — no GitLab round-trips either way.
-async function unfurlServerAuth({projectPath, sendCredentials, defaultSendCredentials = true}: {
+// Resolve credentials + run the unfurl-server health check. Credentials are
+// sent unless the caller says not to (sendCredentials: false), e.g. a read that
+// names no project. In gui mode `fetchUserAccessToken` short-circuits to ''.
+async function unfurlServerAuth({projectPath, sendCredentials}: {
     projectPath: string
     sendCredentials?: boolean
-    defaultSendCredentials?: true | 'public-aware'
 }): Promise<Credentials> {
-    const shouldFetchProjectInfo =
-        // no project, nothing to look up: '' fetched /api/v4/projects/, the
-        // list of every project, which held up the types it was fetched for
-        !!projectPath &&
-        (sendCredentials ?? null) == null &&
-        defaultSendCredentials === 'public-aware' &&
-        !window.gon.unfurl_gui
-    const fetchProjectInfoPromise = shouldFetchProjectInfo ? projectVisibility(projectPath) : null
-    const [password, visibility] = await Promise.all([
-        // only sent with credentials, so not worth a fetch without them
-        sendCredentials === false ? undefined : fetchUserAccessToken(),
-        fetchProjectInfoPromise,
-    ])
+    // only sent with credentials, so not worth a fetch without them
+    const password = sendCredentials === false ? undefined : await fetchUserAccessToken()
     await healthCheckErrorHelper(projectPath)
-    const resolved = sendCredentials
-        ?? (defaultSendCredentials === 'public-aware' ? visibility !== 'public' : true)
     return {
-        sendCredentials: resolved,
+        sendCredentials: sendCredentials ?? true,
         username: window.gon.current_username,
         password,
     }
@@ -397,25 +344,6 @@ export async function unfurlServerExport({format, branch, projectPath, includeDe
     }
 }
 
-/*
- * A read that may need no credentials: none for a project last seen public, the
- * user's otherwise. A remembered "public" can be stale (a project made private
- * since is unreadable without credentials), so a failed anonymous read is asked
- * again once with them. `sendCredentials: false` forces an anonymous read.
- */
-async function readPossiblyPublic<T>(
-    projectPath: string, sendCredentials: boolean | undefined, read: (credentials: Credentials) => Promise<T>,
-): Promise<T> {
-    const auth = await unfurlServerAuth({projectPath, sendCredentials, defaultSendCredentials: 'public-aware'})
-    try {
-        return await read(auth)
-    } catch(e) {
-        if(auth.sendCredentials || sendCredentials === false) throw e
-        forgetProjectVisibility(projectPath)
-        return await read({...auth, sendCredentials: true})
-    }
-}
-
 const unfurlTypesResponsesCache: Record<string, Promise<ExportResponse | undefined> | undefined> = {}
 // cloudmap: false leaves the cloudmap's types out of fetchTypeRepositories;
 // connections, the environment's connection types by their full names, keeps
@@ -452,10 +380,11 @@ export async function unfurlServerGetTypes({file, branch, projectPath, sendCrede
 
         // pinned to the commit last seen, so later page loads read it from the
         // browser cache; no queueid, since dashboard writes don't change types
-        return await readPossiblyPublic(projectPath, sendCredentials, credentials => unfurlServerGet({
+        const auth = await unfurlServerAuth({projectPath, sendCredentials})
+        return await unfurlServerGet({
             projectPath, endpoint: '/types', branch,
-            query, ...credentials, pin: 'stored',
-        }))
+            query, ...auth, pin: 'stored',
+        })
     })()
     unfurlTypesResponsesCache[cacheKey] = result
 
@@ -485,8 +414,8 @@ export async function getFromCloudmap(endpoint: string, query: string[], {public
     if(cloudmapPath) query = [...query, `cloudmap_path=${encodeURIComponent(cloudmapPath)}`]
     // credentials unlock a project's private records; with no project named
     // the server reads its public cloudmaps, and they'd unlock nothing
-    return await readPossiblyPublic(projectPath, projectPath ? undefined : false, credentials =>
-        unfurlServerGet({projectPath, endpoint, branch, setCurrentBranch: false, query, ...credentials}))
+    const auth = await unfurlServerAuth({projectPath, sendCredentials: projectPath ? undefined : false})
+    return await unfurlServerGet({projectPath, endpoint, branch, setCurrentBranch: false, query, ...auth})
 }
 
 /**
@@ -654,7 +583,6 @@ function groupTemplatesByPrimary(typesExportDict: ExportResponse) {
     }
 }
 
-// just assume all repositories are public forn now
 export async function fetchTypeRepositories(repositories: Repository[], params?: TypesParams & {tempOnly?: boolean}) {
     const tempOnly = params?.tempOnly; delete params?.tempOnly
 

@@ -269,56 +269,6 @@ describe('fetchTypeRepositories', () => {
         expect(urlsRequested()).not.toContain('/api/v4/projects/')
     })
 
-    describe('on Unfurl Cloud, deciding whether /types carries credentials', () => {
-        const projectLookups = () => urlsRequested().filter(url => url == '/api/v4/projects/org%2Fbase')
-        const typesHeaders = () => axios.get.mock.calls.filter(([url]) => url.includes('/types?')).map(([, config]) => config?.headers || {})
-        let visibility, typesFail
-        beforeEach(() => {
-            window.gon.unfurl_gui = false
-            window.gon.cloudmap = false
-            visibility = 'public'
-            typesFail = false
-            const get = axios.get.getMockImplementation()
-            axios.get.mockImplementation(async (url, config) => {
-                if(url.includes('unfurl_access_token')) return {data: {token: 't'}}
-                if(url.startsWith('/api/v4/projects/')) return {data: {visibility}}
-                if(url.includes('/types?') && typesFail && !config?.headers?.['x-git-credentials']) throw new Error('404')
-                return get(url, config)
-            })
-        })
-        // a new page: fresh modules, the same localStorage and the same server
-        const reload = () => {
-            const impl = axios.get.getMockImplementation()
-            jest.isolateModules(() => {
-                server = require('./unfurl-server')
-                axios = require('~/lib/utils/axios_utils').default
-            })
-            axios.get.mockImplementation(impl)
-        }
-
-        it('sends none for a public project, and remembers that across page loads', async () => {
-            await server.fetchTypeRepositories(repositories.slice(0, 1))
-            expect(projectLookups()).toHaveLength(1)
-            expect(typesHeaders()[0]).not.toHaveProperty('x-git-credentials')
-
-            reload()
-            await server.fetchTypeRepositories(repositories.slice(0, 1))
-            expect(projectLookups()).toHaveLength(0)
-            expect(typesHeaders()[0]).not.toHaveProperty('x-git-credentials')
-        })
-
-        it('retries with credentials when a remembered "public" has gone private', async () => {
-            await server.fetchTypeRepositories(repositories.slice(0, 1))
-            reload()
-            typesFail = true
-            visibility = 'private'
-            const {types} = await server.fetchTypeRepositories(repositories.slice(0, 1))
-            expect(Object.keys(types)).toContain('Compute')
-            expect(typesHeaders().at(-1)).toHaveProperty('x-git-credentials')
-            expect(JSON.parse(localStorage['unfurl-gui:project-visibility'])).not.toHaveProperty('org/base')
-        })
-    })
-
     it('asks nothing of a server without a cloudmap', async () => {
         window.gon.cloudmap = false
         const {types} = await server.fetchTypeRepositories(repositories.slice(0, 1))
@@ -486,22 +436,21 @@ describe('credentials for /types', () => {
         window.gon.unfurl_gui = false
         axios.get.mockImplementation(async url => {
             if(url == '/api/v4/unfurl_access_token') return {data: {token: 'tok'}}
-            if(url.startsWith('/api/v4/projects/')) return {data: {visibility}}
             return {data: {ResourceType: {}}}
         })
     })
-    let visibility
     const typesCall = () => axios.get.mock.calls.find(([url]) => url.includes('/types?'))
 
-    it('sends credentials for a private project', async () => {
-        visibility = 'private'
-        await server.unfurlServerGetTypes({projectPath: 'org/private', branch: 'main'})
+    // public or not: the server keeps a credentialed read in its own clone, and
+    // asking GitLab first cost a request per project for little
+    it('sends them, and asks GitLab nothing about the project', async () => {
+        await server.unfurlServerGetTypes({projectPath: 'org/any', branch: 'main'})
         expect(typesCall()[1].headers['x-git-credentials']).toBe(btoa('tester:tok'))
+        expect(axios.get.mock.calls.map(([url]) => url)).not.toContain('/api/v4/projects/org%2Fany')
     })
 
-    it('leaves them off for a public one', async () => {
-        visibility = 'public'
-        await server.unfurlServerGetTypes({projectPath: 'org/public', branch: 'main'})
+    it('sends none when the caller says not to', async () => {
+        await server.unfurlServerGetTypes({projectPath: 'org/other', branch: 'main', sendCredentials: false})
         expect(typesCall()[1].headers['x-git-credentials']).toBeUndefined()
     })
 })
