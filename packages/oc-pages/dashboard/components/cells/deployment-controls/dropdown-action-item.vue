@@ -17,10 +17,10 @@ export default defineComponent({
     computed: {
         item() {
             // an href makes it render an <a>; the label comes from the slot, so
-            // nothing else is read off `item`. A disabled one drops its href: as a
-            // link it kept looking live while GlLink swallowed the click, and a
-            // disabled <button> is what the dropdown greys out
-            if(this.disabled) return {extraAttrs: {disabled: true}}
+            // nothing else is read off `item`. A disabled one drops its href (as a
+            // link it kept looking live while GlLink swallowed the click) and is a
+            // disabled <button>; `disabled` on the <li> turns off the hover styles
+            if(this.disabled) return {extraAttrs: {disabled: true}, wrapperClass: 'disabled'}
             return this.href? {href: this.href}: {}
         },
     },
@@ -31,3 +31,12 @@ export default defineComponent({
         <template #list-item><slot/></template>
     </gl-disclosure-dropdown-item>
 </template>
+<style scoped>
+/* @gitlab/ui greys a disabled item only inside .gl-disclosure-dropdown, and the
+   deployment menu's panel is teleported to <body> (positioning-strategy="fixed"),
+   so its items never match: the same look, applied from the item */
+.gl-new-dropdown-item :deep(.gl-new-dropdown-item-content:disabled) {
+    color: var(--gl-dropdown-option-text-color-disabled);
+    cursor: not-allowed;
+}
+</style>
