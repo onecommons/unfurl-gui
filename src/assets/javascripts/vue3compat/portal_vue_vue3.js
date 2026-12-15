@@ -4,14 +4,14 @@
  *
  * Keep it byte-identical so a refresh from the fork stays a clean diff.
  */
-import { Teleport, h, reactive, cloneVNode } from 'vue';
+import { Fragment, Teleport, h, reactive, shallowReactive, cloneVNode } from 'vue';
 
 const portalTargetAttrs = reactive({});
 const portalTargetRegistry = reactive({});
 
 // Wormhole pattern: Portal registers content, PortalTarget renders it
 // This avoids Teleport's issues with target element lifecycle which break portal-vue
-const wormholeContent = reactive({});
+const wormholeContent = shallowReactive({});
 const wormholeSource = reactive({});
 
 export const MountingPortal = {
@@ -122,7 +122,9 @@ export const PortalTarget = {
       return attrs;
     },
     portalContent() {
-      return wormholeContent[this.name];
+      // Keyed by source so content from a new Portal instance remounts. Patching across
+      // instances keeps the previous instance's compiler-cached event handlers.
+      return h(Fragment, { key: wormholeSource[this.name] }, [wormholeContent[this.name]]);
     },
   },
   mounted() {

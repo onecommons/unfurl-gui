@@ -11,6 +11,13 @@
  * Its Vue subclass is not copied: that exists to reproduce Vue 2's "replace the
  * mount element" behaviour for `new Vue({el})`, and standalone mounts with
  * createApp, which never replaced it.
+ *
+ * Nor are the development-only hooks 19.7 added there. The plugin-install
+ * assertions catch a `Vue.use` that runs after `new Vue`; standalone installs
+ * plugins with app.use. The errorHandler would reach every createApp here,
+ * since compat copies Vue.config into each app, and a global handler once
+ * left formily's Inputs panel empty by swallowing errors Vue would otherwise
+ * rethrow.
  */
 import Vue from '@vue/compat'
 
