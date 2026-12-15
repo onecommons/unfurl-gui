@@ -225,7 +225,8 @@ module.exports = {
     // lodash-es ships untranspiled esm and the 19.3 ci_variable_drawer imports
     // it directly, so mounting that component for real needs it transformed.
     // d3 7 and its dependencies are esm-only too; public_cloud draws with it.
-    "/node_modules/(?!(lodash-es|d3|d3-[^/]+|internmap|delaunator|robust-predicates)/)",
+    // So is marked 16.
+    "/node_modules/(?!(lodash-es|d3|d3-[^/]+|internmap|delaunator|robust-predicates|marked)/)",
   //   "\\.pnp\\.[^\\/]+$"
   ],
 

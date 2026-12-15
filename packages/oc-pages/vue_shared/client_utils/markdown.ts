@@ -5,7 +5,7 @@ export function parseMarkdown(input: string | null | undefined): string {
     // the gitlab marked dependency is so old that I don't want to mess with renderer or tokens
     if(! input) { return '' }
     try {
-        let result = markedParse(input)
+        let result = markedParse(input, {async: false})
         result = result.replace(/<a /i, '<a target="_blank" rel="noopener noreferrer" ')
         // FORBID_TAGS is not ours to need -- the fork registers global DOMPurify
         // hooks (app/assets/javascripts/lib/dompurify.js) that read

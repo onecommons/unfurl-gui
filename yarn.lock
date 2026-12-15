@@ -2113,7 +2113,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@formily/shared@npm:2.2.30":
+"@formily/shared@npm:2.2.30, @formily/shared@npm:~2.2.0":
   version: 2.2.30
   resolution: "@formily/shared@npm:2.2.30"
   dependencies:
@@ -2128,7 +2128,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@formily/shared@npm:2.3.7, @formily/shared@npm:~2.3.0":
+"@formily/shared@npm:2.3.7":
   version: 2.3.7
   resolution: "@formily/shared@npm:2.3.7"
   dependencies:
@@ -3387,13 +3387,6 @@ __metadata:
   version: 4.17.27
   resolution: "@types/lodash@npm:4.17.27"
   checksum: abdc4b1d03a42d8b1048e097e1c5d5b2093e787464f0e7684141736f92c84d4d26eaac283afa128a2e2bf87251bc6003b78f454bb86551c9a6d4d7778b03ed26
-  languageName: node
-  linkType: hard
-
-"@types/marked@npm:4.3.2":
-  version: 4.3.2
-  resolution: "@types/marked@npm:4.3.2"
-  checksum: c1107079d6c368dd60a668a41aa2101d006cad404b6eb4af6723d419dc869b278928fb769825f11d0d311a8cf437428992729c8a47253b6a3894a6326b1ee4d9
   languageName: node
   linkType: hard
 
@@ -11077,12 +11070,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"marked@npm:^4.0.10, marked@npm:^4.0.18":
-  version: 4.3.0
-  resolution: "marked@npm:4.3.0"
+"marked@npm:^16.0.0":
+  version: 16.4.2
+  resolution: "marked@npm:16.4.2"
   bin:
     marked: bin/marked.js
-  checksum: 0db6817893952c3ec710eb9ceafb8468bf5ae38cb0f92b7b083baa13d70b19774674be04db5b817681fa7c5c6a088f61300815e4dd75a59696f4716ad69f6260
+  checksum: 8749bc6228ff59eb63f82c7310750336eb85c42c2b37d0d24f86807cf9e7b441bf8a20ed1bbcadfcd7a2db41d1b6069642286d4403815b90c2ce5be6aa00124c
   languageName: node
   linkType: hard
 
@@ -11681,13 +11674,13 @@ __metadata:
   dependencies:
     "@formily/core": ~2.2.0
     "@formily/reactive-vue": ~2.3.0
-    "@formily/shared": ~2.3.0
+    "@formily/shared": ~2.2.0
     "@formily/vue": ~2.2.0
     "@vue/test-utils": ^2.4.6
     d3: ^7.6.1
-    dompurify: 3.5.0
+    dompurify: ^3.5.0
     graphql-tag: ^2.11.0
-    marked: ^4.0.18
+    marked: ^16.0.0
     mime-types: ^2.1.12
     mitt: ^3.0.1
     sass: 1.34.1
@@ -14903,7 +14896,6 @@ __metadata:
     "@gitlab/vuex-vue3": "npm:vuex@4.1.0"
     "@types/d3": ~7.4.0
     "@types/lodash": ~4.17.0
-    "@types/marked": 4.3.2
     "@types/semver": ~7.7.0
     "@typescript-eslint/parser": 8.72.1
     "@vue/cli-plugin-babel": ^5.0.8
@@ -14940,7 +14932,7 @@ __metadata:
     js-yaml: ^4.1.0
     lodash: 4.17.20
     lowdb: ^1.0.0
-    marked: ^0.3.12
+    marked: ^16.0.0
     mitt: ^3.0.1
     mkdirp: ^0.5.5
     openapi-typescript: 7.13.0
