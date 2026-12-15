@@ -1,4 +1,5 @@
 import Vuex from "vuex";
+import createLogger from "vuex/dist/logger";
 import {normpath} from 'oc_vue_shared/lib/normalize'
 import {projectPathToHomeRoute} from 'oc_vue_shared/client_utils/dashboard'
 // TODO move these modules to vue_shared
