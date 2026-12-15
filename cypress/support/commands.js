@@ -211,6 +211,19 @@ Cypress.Commands.add('screenshotOverlay', (selector, name, options) =>
   screenshotStable(name, {selector, keepFixed: true, ...options}))
 
 /*
+ * Element screenshot of something positioned against its target by
+ * floating-ui -- from @gitlab/ui 144, every v-gl-tooltip. Cypress scrolls an
+ * element into view before shooting it, the tooltip then follows its target,
+ * and the crop lands where it used to be. Clip the viewport instead, so
+ * nothing scrolls.
+ */
+Cypress.Commands.add('screenshotFloating', (selector, name, options) =>
+  cy.get(selector).should('be.visible').then($el => {
+    const {x, y, width, height} = $el[0].getBoundingClientRect()
+    cy.screenshot(name, {capture: 'viewport', clip: {x, y, width, height}, overwrite: true, ...options})
+  }))
+
+/*
  * Visit a fixture page built into dist/fixtures/ -- see
  * scripts/src/fixture-pages.js for what lives there and why the release
  * tarball leaves the directory out.
