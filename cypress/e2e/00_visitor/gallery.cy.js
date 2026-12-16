@@ -81,7 +81,7 @@ describe('component gallery', () => {
      * entirely. That was a 0.91% intermittent diff -- the tooltip absent, the
      * page background showing through where it should have been.
      */
-    cy.screenshotFloating('.gl-tooltip', 'gallery/cloud-table-tooltip')
+    cy.screenshotFloating('.gl-tooltip', 'gallery/cloud-table-tooltip', {around: '[data-testid="public-cloud-help"]'})
     cy.get('[data-testid="public-cloud-help"]').trigger('mouseleave')
   })
 

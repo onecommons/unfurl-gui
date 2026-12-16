@@ -216,12 +216,32 @@ Cypress.Commands.add('screenshotOverlay', (selector, name, options) =>
  * element into view before shooting it, the tooltip then follows its target,
  * and the crop lands where it used to be. Clip the viewport instead, so
  * nothing scrolls.
+ *
+ * `around` names the element it floats against; the clip then takes in both,
+ * so the shot shows where the tooltip sits, not just what it says.
  */
-Cypress.Commands.add('screenshotFloating', (selector, name, options) =>
+Cypress.Commands.add('screenshotFloating', (selector, name, {around, ...options} = {}) => {
   cy.get(selector).should('be.visible').then($el => {
-    const {x, y, width, height} = $el[0].getBoundingClientRect()
-    cy.screenshot(name, {capture: 'viewport', clip: {x, y, width, height}, overwrite: true, ...options})
-  }))
+    const doc = $el[0].ownerDocument
+    const target = around && doc.querySelector(around)
+    if (around && !target) throw new Error(`screenshotFloating: nothing matches ${around}`)
+    const rects = [$el[0], target].filter(Boolean).map(el => el.getBoundingClientRect())
+    const x = Math.max(0, Math.min(...rects.map(r => r.left)))
+    const y = Math.max(0, Math.min(...rects.map(r => r.top)))
+    const right = Math.min(doc.defaultView.innerWidth, Math.max(...rects.map(r => r.right)))
+    const bottom = Math.min(doc.defaultView.innerHeight, Math.max(...rects.map(r => r.bottom)))
+    const clip = {x, y, width: right - x, height: bottom - y}
+    let taken
+    cy.screenshot(name, {capture: 'viewport', clip, overwrite: true, ...options,
+      onAfterScreenshot: (_, props) => { taken = props.dimensions }})
+    // A capture shorter than the viewport cuts the clip off silently.
+    cy.then(() => {
+      if (taken && (Math.abs(taken.width - clip.width) > 1 || Math.abs(taken.height - clip.height) > 1)) {
+        throw new Error(`screenshotFloating: ${name} came out ${taken.width}x${taken.height}, not ${Math.round(clip.width)}x${Math.round(clip.height)}`)
+      }
+    })
+  })
+})
 
 /*
  * Visit a fixture page built into dist/fixtures/ -- see

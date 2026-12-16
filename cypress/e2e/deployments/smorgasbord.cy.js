@@ -127,7 +127,7 @@ describe('Smorgasbord blueprint test', () => {
     // this is the shot that would catch losing one
     cy.get('[data-testid="deploy-button-tooltip"]').trigger('mouseenter')
     cy.get('.gl-tooltip', {timeout: 4000}).should('be.visible').and('not.have.text', '')
-    cy.screenshotPage('formily/tooltip-deploy-button')
+    cy.screenshotFloating('.gl-tooltip', 'formily/tooltip-deploy-button', {around: '[data-testid="deploy-button-tooltip"]'})
     cy.get('[data-testid="deploy-button-tooltip"]').trigger('mouseleave')
 
 

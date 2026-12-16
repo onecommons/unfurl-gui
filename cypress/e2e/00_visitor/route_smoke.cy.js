@@ -153,7 +153,7 @@ describe('Route smoke', () => {
             .invoke('text')
             .should('match', /Complete|Incomplete/)
           // and capture how it looks, not just that it exists
-          cy.screenshotPage('route-smoke/tooltip-card-validation')
+          cy.screenshotFloating('.gl-tooltip', 'route-smoke/tooltip-card-validation', {around: '[data-testid="card-validation-icon"]'})
           cy.get('[data-testid="card-validation-icon"]').first().trigger('mouseleave')
         })
 

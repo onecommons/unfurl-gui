@@ -44,6 +44,12 @@ module.exports = (on, config) => {
 
   on('before:browser:launch', (browser, launchOptions) => {
     launchOptions.args.push('--js-flags=--expose-gc')
+    // Headless Chrome's default window is shorter than the 800px viewport once
+    // its own chrome is taken out, and a viewport capture stops where the
+    // window does: 633px here, 577px on an older Chrome.
+    if (browser.family === 'chromium' && browser.isHeadless) {
+      launchOptions.args.push('--window-size=1280,1000')
+    }
     return launchOptions
   });
 
