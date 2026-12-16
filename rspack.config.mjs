@@ -14,8 +14,8 @@ const {PAGES: FIXTURE_PAGES, DIR: FIXTURE_DIR} = require('./scripts/src/fixture-
 const FIXTURE_BUILD = !!process.env.FIXTURE_BUILD
 const PRODUCTION = process.env.NODE_ENV !== 'development'
 
-// unhashed in development: unfurl serve --gui names the dev server's chunks itself
 const HASH = PRODUCTION ? '.[contenthash:8]' : ''
+const DEV_PORT = 8080
 
 const COMPAT = path.join(ROOT, 'src/assets/javascripts/vue3compat')
 
@@ -102,6 +102,10 @@ export default {
     publicPath: FIXTURE_BUILD ? `/${FIXTURE_DIR}/` : '/',
     filename: `js/[name]${HASH}.js`,
     chunkFilename: `js/[name]${HASH}.js`,
+    // fetched from the page's origin, which may be unfurl serve --gui: it
+    // proxies js/ to the dev server, and a file at the root would be a project path
+    hotUpdateChunkFilename: 'js/[id].[fullhash].hot-update.js',
+    hotUpdateMainFilename: 'js/[runtime].[fullhash].hot-update.json',
     clean: true,
   },
   resolve: {
@@ -231,11 +235,20 @@ export default {
     new rspack.IgnorePlugin({resourceRegExp: /^moment$/, contextRegExp: /pikaday/}),
   ],
 
+  // src/gitlab-oc is a symlink and resolve.symlinks is off, so without this an
+  // edit under packages/oc-pages rebuilds nothing
+  watchOptions: {followSymlinks: true},
+  // on by default under rspack serve; its requests go to the page's origin,
+  // which unfurl serve --gui doesn't proxy
+  lazyCompilation: false,
   devServer: {
     // listening everywhere, or skipping the Host check, lets the network or a
     // page using DNS rebinding reach the dev server
     host: 'localhost',
     allowedHosts: ['localhost', '.test'],
+    port: DEV_PORT,
+    // straight to the dev server: unfurl serve --gui can't proxy a websocket
+    client: {webSocketURL: {port: DEV_PORT}},
     // gdk's nginx serves the unfurl server under this path, with the prefix stripped
     proxy: [{
       context: ['/services/unfurl-server'],
