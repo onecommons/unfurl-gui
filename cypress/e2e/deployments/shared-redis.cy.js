@@ -1,5 +1,6 @@
 import {deploymentFixturePath} from '../../support/deployment-fixture'
 import {dashboardPath} from '../../support/dashboard-path'
+import {clickShareMenuItem} from '../../support/shared-volume'
 const FIXTURE = deploymentFixturePath('gcp__nextcloud__fullsh')
 const USERNAME = Cypress.env('OC_IMPERSONATE')
 const BASE_TIMEOUT = Cypress.env('BASE_TIMEOUT')
@@ -35,10 +36,8 @@ describe('Shared redis', () => {
     cy.contains("a", dep1).click()
 
 
-    cy.get('[data-testid="card-self-hosted-redis"]').within(() => {
-      cy.contains("button", "Share").click()
-      cy.contains("button", "Share in current environment").click({force: true})
-    })
+    cy.get('[data-testid="card-self-hosted-redis"]').contains("button", "Share").click()
+    clickShareMenuItem("Share in current environment")
 
     cy.recreateDeployment({
       fixture: FIXTURE,
