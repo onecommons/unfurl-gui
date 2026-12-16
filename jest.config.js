@@ -85,11 +85,11 @@ module.exports = {
   // A map from regular expressions to module names or to arrays of module names that allow to stub out resources with a single module
   moduleNameMapper: {
     // image imports are URLs to webpack and unparseable to jest. svg is here
-    // too: vue-cli inlines it as markup, which jest reads as a stray '<'.
+    // too: jest would read its markup as a stray '<'.
     '\\.(png|jpe?g|gif|webp|svg)(\\?.*)?$': '<rootDir>/jest-file-stub.js',
     // side-effect style imports; webpack extracts them, jest cannot parse them
     '\\.(css|s[ac]ss|less)(\\?.*)?$': '<rootDir>/jest-file-stub.js',
-    // the same @vue/compat redirections vue.config.js sets up for the build
+    // the same @vue/compat redirections rspack.config.mjs sets up for the build
     "^vue$": "<rootDir>/src/assets/javascripts/vue3compat/vue.js",
     "^vuex$": "<rootDir>/src/assets/javascripts/vue3compat/vuex.js",
     "^vuex/dist/logger$": "<rootDir>/src/assets/javascripts/vue3compat/vuex_logger.js",

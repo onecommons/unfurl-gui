@@ -3,7 +3,7 @@
  * renders: autostop, deployment-scheduler, github-auth, import-*,
  * experimental-settings-input and the two public_cloud controls.
  *
- * The page is src/pages/gallery -- see vue.config.js. Each component is
+ * The page is src/pages/gallery -- see scripts/src/fixture-pages.js. Each component is
  * screenshotted on its own so a diff names the component that moved, and each
  * is wrapped in an error boundary so one throwing component does not cost the
  * other eight their screenshots.

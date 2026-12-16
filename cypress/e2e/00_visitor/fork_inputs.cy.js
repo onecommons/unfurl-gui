@@ -5,7 +5,7 @@
  * element-ui holdouts, and no standalone route renders them, so without this
  * page they would be converted with nothing watching.
  *
- * The page is src/pages/fork-inputs -- see vue.config.js. Its own page rather
+ * The page is src/pages/fork-inputs -- see scripts/src/fixture-pages.js. Its own page rather
  * than the gallery's because these need gon.unfurl_gui false, and its GitLab
  * calls are answered by an axios adapter installed in the entry rather than by
  * cy.intercept, because two of them fetch from data() and from an immediate

@@ -5,7 +5,6 @@ const typescript = {onlyRemoveTypeImports: true, allowDeclareFields: true}
 
 const defaultEnv = {
   presets: [
-    "@vue/cli-plugin-babel/preset",
     "@babel/preset-env",
     // by file extension, so .ts files only
     ["@babel/preset-typescript", typescript],

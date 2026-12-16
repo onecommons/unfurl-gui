@@ -18,7 +18,7 @@
     "skipLibCheck": true,
     "types": [],
     "baseUrl": ".",
-    // mirrors the aliases in vue.config.js and jest.config.js; in the fork these
+    // mirrors the aliases in rspack.config.mjs and jest.config.js; in the fork these
     // names point at GitLab's tree, which the declarations in
     // packages/oc-pages/types describe
     "paths": {

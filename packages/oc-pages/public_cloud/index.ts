@@ -600,7 +600,7 @@ const chart = (appendTo: HTMLElement, data: Datum, width: number, height: number
   return result
 }
 
-// gitlab's webpack loads svgs with raw-loader (markup), vue-cli resolves them to a url
+// gitlab's webpack loads svgs with raw-loader (markup), the standalone build resolves them to a url
 const ProviderIcons: Record<string, string> = _.mapValues({
   [lookupCloudProviderAlias('do') as string]: DigitalOceanIcon,
   [lookupCloudProviderAlias('aws') as string]: AwsIcon,

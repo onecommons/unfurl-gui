@@ -6,7 +6,7 @@
  * entirely (`#!if !standalone`), so without a page they would be rewritten
  * with nothing watching.
  *
- * They compile separately from the app (FIXTURE_BUILD=1, see vue.config.js)
+ * They compile separately from the app (FIXTURE_BUILD=1, see rspack.config.mjs)
  * into dist/fixtures/, which the release tarball leaves out. Sharing the app's
  * compilation made them part of its chunk graph instead: gallery/store.js
  * shipped inside chunk-common on every page, and the split it forced cost the
