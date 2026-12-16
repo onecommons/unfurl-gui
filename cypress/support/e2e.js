@@ -90,6 +90,9 @@ before(() => {
     // strict-mode watcher runs synchronously off the proxy set trap, so the
     // code that actually mutated state sits below the cut.
     try { win.Error.stackTraceLimit = 60 } catch (_) {}
+    // The screenshot helpers wait for the icon sprite's entry here; the default
+    // 250 fills on a long spec and drops every later entry.
+    win.performance.setResourceTimingBufferSize(20000)
     // Requests the page sent and has not had answered, for the fail hook:
     // resource timing lists only finished ones, so it cannot tell a reply that
     // never arrived from a request never sent. An XHR's readyState says how far

@@ -165,7 +165,26 @@ Cypress.Commands.add('logout', logout)
  *
  * Pass {selector} to shoot one element instead of the page.
  */
+/*
+ * A capture taken while a web font or the icon sprite is still loading shows
+ * the fallback font -- for table.vue's bare 'Noto Sans', the default serif --
+ * and blank icons, and nothing fails.
+ */
+function waitForAssets() {
+  cy.document({log: false}).then(doc => doc.fonts.ready)
+  cy.document({log: false}).should(doc => {
+    // an entry is named for the first <use> that fetched it, fragment included
+    const loaded = new Set(doc.defaultView.performance.getEntriesByType('resource').map(e => e.name.split('#')[0]))
+    const sprites = new Set([...doc.querySelectorAll('use')]
+      .map(use => use.getAttribute('href') || use.getAttribute('xlink:href') || '')
+      .filter(href => href && !href.startsWith('#'))
+      .map(href => new URL(href.split('#')[0], doc.baseURI).href))
+    expect([...sprites].filter(url => !loaded.has(url)), 'icon sprites still loading').to.be.empty
+  })
+}
+
 function screenshotStable(name, {selector, keepFixed, ...options} = {}) {
+  waitForAssets()
   cy.document().then(doc => {
     const restore = []
     // keepFixed is for when the fixed element IS the subject -- a modal, an
@@ -221,6 +240,7 @@ Cypress.Commands.add('screenshotOverlay', (selector, name, options) =>
  * so the shot shows where the tooltip sits, not just what it says.
  */
 Cypress.Commands.add('screenshotFloating', (selector, name, {around, ...options} = {}) => {
+  waitForAssets()
   cy.get(selector).should('be.visible').then($el => {
     const doc = $el[0].ownerDocument
     const target = around && doc.querySelector(around)
