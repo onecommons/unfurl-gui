@@ -2202,6 +2202,13 @@
   <link rel="stylesheet" href="/assets/tailwind.css">
   <link rel="stylesheet" href="/assets/fonts.css">
   <link rel="stylesheet" href="/assets/highlight-white.css">
+  <style>
+    /* 19.7 applies its responsive-table rules (gl-responsive-table-row,
+       table-section) only inside a container named panel, which GitLab's own
+       layouts put on main#content-body; unfurl's page shell has the element
+       but not the container. */
+    #content-body { container: panel / inline-size; }
+  </style>
   </head>
 
 <body>
