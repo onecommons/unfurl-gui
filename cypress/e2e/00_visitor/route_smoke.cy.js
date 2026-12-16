@@ -12,6 +12,8 @@
  * and a spec that is red on day one never becomes a baseline.
  */
 
+import {lookupCloudProviderAlias} from '../../../packages/oc-pages/vue_shared/util'
+
 const DASHBOARD_DEST = Cypress.env('DASHBOARD_DEST')
 const REPOS_NAMESPACE = Cypress.env('REPOS_NAMESPACE')
 const SMOKE_PROJECT = Cypress.env('SMOKE_PROJECT') || (REPOS_NAMESPACE && `${REPOS_NAMESPACE}/minecraft`)
@@ -117,8 +119,13 @@ describe('Route smoke', () => {
         // by name where it exists: the first is whatever an earlier writer left
         const environment = environments.find(env => env.name === 'home') || environments[0]
         const environmentName = environment.name
-        // not connections: the page lists its providers apart from the cards
-        const resourceNames = Object.keys(environment.instances || {})
+        // the page lists providers apart from its cards, by the same test as
+        // environment.vue's isProvider; other connections, like standalone's
+        // _default_provider, are cards
+        const connections = Object.entries(environment.connections || {})
+          .filter(([name, connection]) => name != 'primary_provider' && !lookupCloudProviderAlias(connection?.type))
+          .map(([name]) => name)
+        const resourceNames = [...Object.keys(environment.instances || {}), ...connections]
         pageErrors.length = 0
         cy.visit(`${base}${DELIMITER}/environments/${environmentName}`)
         cy.get('[data-testid="dashboard-environment-page"]').should('exist')
