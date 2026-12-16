@@ -114,20 +114,21 @@ describe('Route smoke', () => {
           return
         }
 
-        const environmentName = environments[0].name
+        const environment = environments[0]
+        const environmentName = environment.name
+        const resourceNames = [...Object.keys(environment.instances || {}), ...Object.keys(environment.connections || {})]
         pageErrors.length = 0
         cy.visit(`${base}${DELIMITER}/environments/${environmentName}`)
         cy.get('[data-testid="dashboard-environment-page"]').should('exist')
         cy.contains('Environment Name').should('be.visible')
-        // oc_card builds its body lazily, so screenshotting on the page
-        // landmark alone catches the external resource card mid-render.
-        // Guarded, because an environment need not have external resources --
-        // and specs that ran before this one can leave it without any.
-        cy.get('body').then($body => {
-          if ($body.find('[data-testid^="card-"]').length) {
-            cy.get('[data-testid="oc-inputs-form"]', {timeout: 10000}).should('be.visible')
-          }
-        })
+        // The page shows its no-resources state until it has fetched types and
+        // filled in its resources, so wait on what the store says it holds;
+        // a check of the DOM here sees that state and shoots it.
+        for (const name of resourceNames) {
+          cy.get(`[data-testid="card-${name}"]`, {timeout: 20000}).should('be.visible')
+        }
+        // oc_card builds its body lazily
+        if (resourceNames.length) cy.get('[data-testid="oc-inputs-form"]', {timeout: 10000}).should('be.visible')
         cy.screenshotPage('route-smoke/dashboard-environment')
         cy.then(() => expect(pageErrors, 'page errors on dashboard-environment').to.deep.equal([]))
 
@@ -157,10 +158,9 @@ describe('Route smoke', () => {
           cy.get('[data-testid="card-validation-icon"]').first().trigger('mouseleave')
         })
 
-        // "Add a provider connection" is hidden for now (ADD_PROVIDER_ENABLED in
-        // environment.vue), so there is no way into this modal to photograph.
-        // Kept rather than deleted: it is the only coverage of screenshotOverlay,
-        // and the reason that helper exists is worth not losing -- a gl-modal is
+        // Guarded because ADD_PROVIDER_ENABLED in environment.vue can hide the
+        // button. This is the only coverage of screenshotOverlay, and the reason
+        // that helper exists is worth not losing -- a gl-modal is
         // fixed-position, and screenshotStable hides fixed elements so a
         // full-page shot would otherwise repeat the sticky nav.
         // via body.find, not cy.get: cy.get retries and then fails on a missing
@@ -169,6 +169,8 @@ describe('Route smoke', () => {
           if(!$body.find('[data-testid="add-provider"]').length) return
           cy.get('[data-testid="add-provider"]').click()
           cy.get('.modal.show').should('be.visible')
+          // the provider types arrive after the modal opens
+          cy.get('.modal.show [data-testid^="resource-selection-"]', {timeout: 20000}).should('have.length.at.least', 1)
           cy.screenshotOverlay('.modal.show', 'route-smoke/modal-add-provider')
           cy.get('.modal.show .modal-header .close, .modal.show [aria-label="Close"]')
             .first().click({force: true})
