@@ -43,6 +43,7 @@ import {MessageChannel as NodeMessageChannel, MessagePort as NodeMessagePort} fr
 import axios from '~/lib/utils/axios_utils'
 import {DEFAULT_UNFURL_SERVER_URL} from '../storage-keys'
 import {unfurlServerExport, unfurlServerUpdate} from './unfurl-server'
+import {trackWrittenEnvironments} from './written-environments.testutil'
 import {closeAllWatches, setEventErrorReporter, setStaleHandler} from './unfurl-server-events'
 import {fetchLastCommit, getLastCommit, fetchQueueState} from './projects'
 
@@ -98,6 +99,7 @@ const PROJECT = process.env.TEST_PROJECT_PATH || `local:${projectDir}`
 let redisProc
 let serverProc
 let exportsAfterUpdate = 0
+let writtenEnvironments = null
 // what a store would have been handed; see setEventErrorReporter below
 const reported = []
 const stale = []
@@ -246,9 +248,16 @@ describeE2E('a queued write settled by the real stack', () => {
             if (String(config.url).includes('/export')) exportsAfterUpdate += 1
             return config
         })
+
+        // a project this did not create is not thrown away afterwards
+        if (process.env.TEST_PROJECT_PATH) {
+            writtenEnvironments = trackWrittenEnvironments(PROJECT, BRANCH)
+            await writtenEnvironments.start()
+        }
     }, 180000)
 
     afterAll(async () => {
+        await writtenEnvironments?.remove()
         closeAllWatches()
 
         /*

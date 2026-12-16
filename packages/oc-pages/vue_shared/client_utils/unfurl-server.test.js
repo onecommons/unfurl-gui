@@ -59,6 +59,7 @@ import axios from '~/lib/utils/axios_utils'
 import { unfurlServerExport, unfurlServerUpdate, unfurlServerGetTypes, awaitQueuedWrite, refreshLatestCommit, pinParams } from './unfurl-server'
 import { createBranch, fetchLastCommit, getLastCommit, setLastCommit, getProjectCurrentBranch, getProjectDefaultBranch } from './projects'
 import { applyEvent, setStaleHandler } from './unfurl-server-events'
+import { trackWrittenEnvironments } from './written-environments.testutil'
 
 const MODE = process.env.OC_URL
     ? (process.env.GITLAB_TOKEN ? 'cloud' : 'gui')
@@ -137,6 +138,19 @@ beforeEach(async () => {
         await letQueueDrain()
     }
 })
+
+const writtenEnvironments = MODE !== 'mock' && process.env.TEST_PROJECT_PATH
+    ? trackWrittenEnvironments(TEST_PROJECT, TEST_BRANCH)
+    : null
+
+beforeAll(() => writtenEnvironments?.start())
+
+afterAll(async () => {
+    if (!writtenEnvironments) return
+    await letQueueDrain()
+    sessionStorage.clear()
+    await writtenEnvironments.remove()
+}, 120000)
 
 function mockBranchesResponse(commitId = 'commit-A', branch = TEST_BRANCH) {
     // GitLab returns the list of branches; fetchBranches walks it looking for default
