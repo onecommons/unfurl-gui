@@ -114,7 +114,8 @@ describe('Route smoke', () => {
           return
         }
 
-        const environment = environments[0]
+        // by name where it exists: the first is whatever an earlier writer left
+        const environment = environments.find(env => env.name === 'home') || environments[0]
         const environmentName = environment.name
         const resourceNames = [...Object.keys(environment.instances || {}), ...Object.keys(environment.connections || {})]
         pageErrors.length = 0
