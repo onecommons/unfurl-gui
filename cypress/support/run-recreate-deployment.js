@@ -370,7 +370,8 @@ Cypress.Commands.add('recreateDeployment', options => {
             // todo: use test id instead of prev
             cy.get(createDependencyQs)
               .prev()
-              .invoke('attr', 'disabled')
+              // GitLab 19 disables a GlButton with aria-disabled alone
+              .then($button => $button.is(':disabled') || $button.attr('aria-disabled') === 'true')
               .then((disabled) => {
                 // Connect where the fixture connected. A recording that created
                 // its DNS zone or mail server instead still connects to the ones

@@ -28,6 +28,43 @@
 
 const {DIR: FIXTURE_DIR} = require('../../scripts/src/fixture-pages.js')
 import './deployment-row-menu' // used by undeploy
+
+/*
+ * GitLab 19 turns on @gitlab/ui's accessibleDisabledButton: a disabled
+ * GlButton carries aria-disabled="true" instead of the native attribute and
+ * drops the clicks it gets. Cypress waits out only the native one, so on
+ * Unfurl Cloud it clicks a button that is still disabled and the click goes
+ * nowhere, and `be.disabled` can never pass. Standalone renders the native
+ * attribute. Both are handled the same here.
+ */
+const ARIA_DISABLED = '[aria-disabled="true"]'
+
+chai.use(_chai => {
+  for (const [name, disabled] of [['disabled', true], ['enabled', false]]) {
+    _chai.Assertion.overwriteProperty(name, _super => function() {
+      const $el = this._obj
+      if (!Cypress.dom.isJquery($el)) return _super.call(this)
+      const isDisabled = $el.is(':disabled') || $el.is(ARIA_DISABLED)
+      this.assert(
+        isDisabled === disabled,
+        `expected #{this} to be ${name} (natively or by aria-disabled)`,
+        `expected #{this} not to be ${name} (natively or by aria-disabled)`,
+      )
+    })
+  }
+})
+
+Cypress.Commands.overwrite('click', (click, subject, ...args) => {
+  // cy.type clicks through here from inside its own command, where queueing
+  // more commands is an error -- so queue only when there is something to wait for
+  if (!Cypress.dom.isJquery(subject) || !subject.closest(ARIA_DISABLED).length) return click(subject, ...args)
+  const options = args.find(arg => arg && typeof arg === 'object') || {}
+  // as Cypress's own force skips its disabled check
+  if (options.force) return click(subject, ...args)
+  return cy.wrap(subject, {log: false, timeout: options.timeout})
+    .should($el => expect($el.closest(ARIA_DISABLED), 'aria-disabled ancestor of the click target').to.have.length(0))
+    .then($el => click($el, ...args))
+})
 import './undeploy' // should be imported before run-recreate-deployment
 import './run-recreate-deployment'
 import './create-aws-environment'
