@@ -90,6 +90,29 @@ before(() => {
     // strict-mode watcher runs synchronously off the proxy set trap, so the
     // code that actually mutated state sits below the cut.
     try { win.Error.stackTraceLimit = 60 } catch (_) {}
+    // Requests the page sent and has not had answered, for the fail hook:
+    // resource timing lists only finished ones, so it cannot tell a reply that
+    // never arrived from a request never sent. An XHR's readyState says how far
+    // it got: 1 sent, 2 headers in, 3 body arriving.
+    const pending = win.__cyPendingRequests = new Map()
+    const xhrProto = win.XMLHttpRequest.prototype
+    const {open: xhrOpen, send: xhrSend} = xhrProto
+    xhrProto.open = function(method, url, ...rest) {
+      this.__cyRequest = `${method} ${url}`
+      return xhrOpen.call(this, method, url, ...rest)
+    }
+    xhrProto.send = function(...args) {
+      pending.set(this, {request: this.__cyRequest, start: win.performance.now()})
+      this.addEventListener('loadend', () => pending.delete(this))
+      return xhrSend.apply(this, args)
+    }
+    const winFetch = win.fetch
+    win.fetch = function(input, init) {
+      const key = {}
+      const url = typeof input == 'string' ? input : String(input.url || input)
+      pending.set(key, {request: `${(init && init.method) || 'GET'} ${url} (fetch, until headers)`, start: win.performance.now()})
+      return winFetch.call(this, input, init).finally(() => pending.delete(key))
+    }
     console.log(win.gc)
     typeof win.gc == 'function' && win.gc()
     // Pipe browser console output into cypress task logs so we can see why
@@ -266,6 +289,30 @@ before(() => {
           cy.task('log', `[fail store envs] ${JSON.stringify(envs.map(e => e && e.name))}`, {log: false})
           cy.task('log', `[fail envsReady] ${win.$store && win.$store.getters && win.$store.getters.environmentsAreReady}`, {log: false})
         } catch(e) { cy.task('log', `[fail store envs] unreadable: ${e.message}`, {log: false}) }
+        try {
+          const st = win.$store && win.$store.state
+          cy.task('log', `[fail blueprint loaded] ${st && st.project_application_blueprint && st.project_application_blueprint.loaded}`, {log: false})
+          cy.task('log', `[fail store errors] ${JSON.stringify(st && st.errors).slice(0, 400)}`, {log: false})
+          // Resource timing lists only requests that finished: one the page
+          // still waits on is absent, not slow.
+          const finished = win.performance.getEntriesByType('resource')
+            .filter(e => e.initiatorType == 'fetch' || e.initiatorType == 'xmlhttprequest')
+            .slice(-15)
+            .map(e => {
+              const u = new URL(e.name)
+              const query = [...u.searchParams].filter(([k]) => k != 'auth_project')
+                .map(([k, v]) => `${k}=${v}`).join('&').slice(0, 60)
+              return `${Math.round(e.startTime)}-${Math.round(e.responseEnd)}ms ${u.pathname} ${query}`
+            })
+          cy.task('log', `[fail finished requests (last 15)] ${JSON.stringify(finished)}`, {log: false})
+          const now = win.performance.now()
+          const waiting = [...(win.__cyPendingRequests || new Map())].map(([key, {request, start}]) => {
+            const state = key.readyState != null ? ` readyState=${key.readyState}` : ''
+            const shown = String(request).replace(win.location.origin, '').replace(/auth_project=[^&]*&?/, '').slice(0, 140)
+            return `${Math.round(now - start)}ms${state} ${shown}`
+          })
+          cy.task('log', `[fail pending requests] ${JSON.stringify(waiting)}`, {log: false})
+        } catch(e) { cy.task('log', `[fail page state] unreadable: ${e.message}`, {log: false}) }
         cy.task('log', `[fail card-* testids] ${JSON.stringify(card)}`, {log: false})
         cy.task('log', `[fail all testids (80 max)] ${JSON.stringify(testidsAll)}`, {log: false})
         const bodyHtml = win.document.body && win.document.body.innerHTML
