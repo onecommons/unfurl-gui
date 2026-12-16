@@ -451,7 +451,7 @@ async function main() {
 
   // Only when the fork made the dashboard itself; a pushed --dashboard repo is
   // already there, and standalone has no import at all.
-  if(username && !dashboardRepo && !STANDALONE_UNFURL) {
+  if(prepareUserCommand && !dashboardRepo && !STANDALONE_UNFURL) {
     console.log(`Waiting for ${username}/dashboard to finish importing...`)
     await waitForDashboardRepo(username, GENERATED_PASSWORD)
     console.log(`${username}/dashboard is ready`)
