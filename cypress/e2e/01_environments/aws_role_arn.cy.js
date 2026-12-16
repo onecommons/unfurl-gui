@@ -68,7 +68,10 @@ describe('AWS role ARN', () => {
     cy.wait('@saveProvider')
     // scoped to the panel's own alert: the dashboard's error container is a
     // danger alert too, so a bare selector passes on somebody else's error
+    // GitLab 19.7 scrolls a panel, not the window, and Cypress counts what the
+    // panel has scrolled past as hidden
     cy.get('[data-testid="aws-provider-error"]')
+      .scrollIntoView()
       .should('be.visible')
       .and('contain', 'sts:AssumeRole')
     // the user fixes the role in AWS and tries again; nothing was torn down

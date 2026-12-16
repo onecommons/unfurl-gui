@@ -117,7 +117,8 @@ describe('Route smoke', () => {
         // by name where it exists: the first is whatever an earlier writer left
         const environment = environments.find(env => env.name === 'home') || environments[0]
         const environmentName = environment.name
-        const resourceNames = [...Object.keys(environment.instances || {}), ...Object.keys(environment.connections || {})]
+        // not connections: the page lists its providers apart from the cards
+        const resourceNames = Object.keys(environment.instances || {})
         pageErrors.length = 0
         cy.visit(`${base}${DELIMITER}/environments/${environmentName}`)
         cy.get('[data-testid="dashboard-environment-page"]').should('exist')
@@ -125,11 +126,14 @@ describe('Route smoke', () => {
         // The page shows its no-resources state until it has fetched types and
         // filled in its resources, so wait on what the store says it holds;
         // a check of the DOM here sees that state and shoots it.
+        // exist, not visible, here and for the forms: Cypress counts what is
+        // below the fold of GitLab 19.7's scrolling panel as hidden, and
+        // scrolling to it moves the shot
         for (const name of resourceNames) {
-          cy.get(`[data-testid="card-${name}"]`, {timeout: 20000}).should('be.visible')
+          cy.get(`[data-testid="card-${name}"]`, {timeout: 20000}).should('exist')
         }
         // oc_card builds its body lazily
-        if (resourceNames.length) cy.get('[data-testid="oc-inputs-form"]', {timeout: 10000}).should('be.visible')
+        if (resourceNames.length) cy.get('[data-testid="oc-inputs-form"]', {timeout: 10000}).should('exist')
         cy.screenshotPage('route-smoke/dashboard-environment')
         cy.then(() => expect(pageErrors, 'page errors on dashboard-environment').to.deep.equal([]))
 
