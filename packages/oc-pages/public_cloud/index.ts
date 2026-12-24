@@ -649,19 +649,21 @@ function setupSplitter(onResize: () => void) {
 
   const stopDrag = () => {
     document.body.style.userSelect = ''
-    window.removeEventListener('mousemove', onMouseMove)
-    window.removeEventListener('mouseup', stopDrag)
+    window.removeEventListener('pointermove', onPointerMove)
+    window.removeEventListener('pointerup', stopDrag)
+    window.removeEventListener('pointercancel', stopDrag)
   }
 
-  const onMouseMove = (event: MouseEvent) => {
+  const onPointerMove = (event: PointerEvent) => {
     resizeFromClientY(event.clientY)
   }
 
-  splitter.addEventListener('mousedown', event => {
+  splitter.addEventListener('pointerdown', event => {
     event.preventDefault()
     document.body.style.userSelect = 'none'
-    window.addEventListener('mousemove', onMouseMove)
-    window.addEventListener('mouseup', stopDrag)
+    window.addEventListener('pointermove', onPointerMove)
+    window.addEventListener('pointerup', stopDrag)
+    window.addEventListener('pointercancel', stopDrag)
   })
 }
 

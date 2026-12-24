@@ -58,6 +58,13 @@ export default defineComponent({
   position: relative;
 }
 
+@media (max-width: 700px) {
+  .map-controls-inner {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+}
+
 .zoom-buttons { pointer-events: all; }
 .zoom-buttons :deep(i) { font-size: 1.5em; }
 

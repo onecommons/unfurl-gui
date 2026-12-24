@@ -1478,4 +1478,27 @@ export default defineComponent({
     text-align: left;
   }
 }
+
+/* a phone: the card takes the pane's width, and the search goes below the title */
+@media (max-width: 700px) {
+  .cloud-graph-inspector {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+
+  .head-actions {
+    margin-left: auto;
+  }
+
+  .search-form {
+    order: 1;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    max-width: none;
+  }
+
+  .search-input {
+    flex-basis: 100%;
+  }
+}
 </style>

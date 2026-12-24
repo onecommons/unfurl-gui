@@ -35,6 +35,8 @@
 #cloud-splitter {
   height: 14px;
   cursor: row-resize;
+  /* a touch drags it rather than scrolling the page */
+  touch-action: none;
   position: relative;
   z-index: 6;
   background: transparent;
@@ -91,10 +93,33 @@
   #public-cloud-layout {
     min-height: 0;
     height: calc(100vh - 5.5rem);
+    /* 100vh runs under a phone browser's toolbar */
+    height: calc(100dvh - 5.5rem);
+    --cloud-chart-height: 45vh;
+  }
+
+  #public-cloud-chart-pane {
+    min-height: 280px;
+  }
+
+  /* enough to put a finger on */
+  #cloud-splitter {
+    flex-basis: 28px;
+    height: 28px;
+  }
+
+  #cloud-splitter::before {
+    left: 0;
+    right: 0;
+    top: 13px;
+  }
+
+  #cloud-splitter::after {
+    top: 9px;
   }
 
   #cloud-table {
-    padding-left: 1rem;
-    padding-right: 1rem;
+    padding-left: 0;
+    padding-right: 0;
   }
 }
