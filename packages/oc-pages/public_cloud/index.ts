@@ -367,6 +367,7 @@ const chart = (appendTo: HTMLElement, data: Datum, width: number, height: number
   const appIconInner = appIcon.append('xhtml:a')
     .attr('href', typeHref)
     .attr('data-testid', d => `cloud-type-${d.data.name}`)
+    .attr('aria-label', d => d.data.title)
     .style("position", "relative")
     .style('background', 'white')
     .style('border-radius', '50%')
@@ -388,19 +389,19 @@ const chart = (appendTo: HTMLElement, data: Datum, width: number, height: number
   }
   markSelectedType()
 
-  // no-icon fallback
+  // no-icon fallback: an initial, as a name can't be read at this size
   appIconInner
     .filter(d => !d.data.icon)
     .append('xhtml:div')
-    .style('font-size', '4%')
-    .style('text-wrap', 'wrap')
-    .style('word-break', 'break-word')
+    .style('font-size', d => `${d.r}px`)
+    .style('line-height', '1')
+    .style('font-weight', '600')
     .style('display', 'flex')
     .style('align-items', 'center')
     .style('justify-content', 'center')
     .style('text-align', 'center')
     .style('height', '100%')
-    .text(d => d.data.title)
+    .text(d => (d.data.title || d.data.name).trim().charAt(0).toUpperCase())
 
 
   appIconInner

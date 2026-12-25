@@ -168,6 +168,21 @@ it('sizes a provider logo to its circle, inside the chart', async () => {
     }
 })
 
+it('shows the initial of a type with no icon, and keeps its name for the link', async () => {
+    const data = JSON.parse(JSON.stringify(require('./cloudmap-types.fixture.json')))
+    for(const type of Object.values(data.ResourceType)) delete type.icon
+    getData.mockImplementation(() => Promise.resolve(data))
+    const {chart} = pageMarkup()
+    await initPublicCloud()
+    const links = Array.from(chart.querySelectorAll('[data-testid^="cloud-type-"]'))
+    expect(links.length).toBeGreaterThan(0)
+    for(const link of links) {
+        const {title} = link.__data__.data
+        expect(link.textContent).toBe(title[0].toUpperCase())
+        expect(link.getAttribute('aria-label')).toBe(title)
+    }
+})
+
 it('keeps the chart above the strip the controls take on a phone', async () => {
     const {chart, layout} = pageMarkup()
     layout.querySelector('#public-cloud-chart-pane').style.setProperty('--cloud-controls-height', '44px')
