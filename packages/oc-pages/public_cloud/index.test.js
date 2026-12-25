@@ -31,6 +31,7 @@ beforeAll(() => {
     const length = (name, fallback) => function() {
         return {baseVal: {value: Number(this.getAttribute(name)) || fallback}}
     }
+    SVGElement.prototype.getComputedTextLength = () => 0
     Object.defineProperties(SVGSVGElement.prototype, {
         width: {configurable: true, get: length('width', 800)},
         height: {configurable: true, get: length('height', 600)},
@@ -44,6 +45,7 @@ beforeAll(() => {
 afterAll(() => {
     for(const name of ['width', 'height', 'viewBox']) delete SVGSVGElement.prototype[name]
     delete document.scrollingElement
+    delete SVGElement.prototype.getComputedTextLength
 })
 
 function pageMarkup() {
@@ -120,6 +122,57 @@ it('labels categories by their title', async () => {
     const titles = Object.values(fixture.Overview.categories).map(c => c.title)
     const labels = Array.from(chart.querySelectorAll('text')).map(t => t.textContent)
     expect(labels.some(label => titles.includes(label))).toBe(true)
+})
+
+it('shrinks a label wider than its circle instead of squashing its letters', async () => {
+    const fontSizes = async width => {
+        SVGElement.prototype.getComputedTextLength = () => width
+        const {chart} = pageMarkup()
+        await initPublicCloud()
+        const labels = Array.from(chart.querySelectorAll('text'))
+        expect(labels.some(label => label.hasAttribute('textLength'))).toBe(false)
+        return labels.map(label => parseFloat(label.style.fontSize))
+    }
+    try {
+        const natural = await fontSizes(0)
+        const fitted = await fontSizes(10000)
+        expect(fitted.some((size, i) => size < natural[i])).toBe(true)
+        // never below the readable minimum, never enlarged
+        fitted.forEach((size, i) => {
+            expect(size).toBeLessThanOrEqual(natural[i])
+            expect(size).toBeGreaterThanOrEqual(Math.min(9, natural[i]))
+        })
+    } finally {
+        SVGElement.prototype.getComputedTextLength = () => 0
+    }
+})
+
+it('sizes a provider logo to its circle, inside the chart', async () => {
+    // a provider gets a circle once it has two types in a category
+    const data = JSON.parse(JSON.stringify(require('./cloudmap-types.fixture.json')))
+    for(const type of Object.values(data.ResourceType)) {
+        const name = `Second${type.name}`
+        data.ResourceType[name] = {...type, name, extends: [name, ...type.extends.slice(1)]}
+    }
+    getData.mockImplementation(() => Promise.resolve(data))
+    const {chart} = pageMarkup()
+    await initPublicCloud()
+    const logos = Array.from(chart.querySelectorAll('image'))
+    expect(logos.length).toBeGreaterThan(0)
+    for(const logo of logos) {
+        const circle = Array.from(chart.querySelectorAll('circle.cloud')).find(c => c.__data__ == logo.__data__)
+        const size = Number(logo.getAttribute('width'))
+        expect(size).toBeCloseTo(Math.min(14 + Number(circle.getAttribute('r')) * 0.2, 40))
+        expect(Number(logo.getAttribute('x')) + size / 2).toBeCloseTo(Number(circle.getAttribute('cx')))
+        expect(Number(logo.getAttribute('y'))).toBeGreaterThanOrEqual(0)
+    }
+})
+
+it('keeps the chart above the strip the controls take on a phone', async () => {
+    const {chart, layout} = pageMarkup()
+    layout.querySelector('#public-cloud-chart-pane').style.setProperty('--cloud-controls-height', '44px')
+    await initPublicCloud()
+    expect(chart.querySelector('svg').getAttribute('viewBox')).toBe('0 0 800 556')
 })
 
 it('keeps the map controls when it redraws', async () => {

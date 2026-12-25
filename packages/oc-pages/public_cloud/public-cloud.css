@@ -96,6 +96,8 @@
     /* 100vh runs under a phone browser's toolbar */
     height: calc(100dvh - 5.5rem);
     --cloud-chart-height: 45vh;
+    /* the strip map-controls.vue fills; index.ts keeps the chart out of it */
+    --cloud-controls-height: 44px;
   }
 
   #public-cloud-chart-pane {

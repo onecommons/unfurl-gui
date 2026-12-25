@@ -58,16 +58,12 @@ const SELF_HOSTED_LABEL_POSITION: [number, number] = [0, 1.02]
 function labelSize(node: Node) {
   // "+12 more" across the circle's width: about 0.5 of a font size per character
   if(node.data.kind == 'more') return Math.min(node.r * 0.4, MAX_FONT_SIZE) + 'px'
-  const base = BASE_FONT / 4
-  // slowly (pow 1/3) scales up with radius
-  // barely (pow 1/10) scales down with text length
-  const labelText = toLabel(node)
-  const size = base * Math.pow(node.r, 1/3) / Math.pow((labelText || '').length || 1, 1/10)
-  return Math.min(
-    size,
-    MAX_FONT_SIZE
-  ) + 'px'
+  return Math.min(Math.max(6 + node.r * 0.12, MIN_LABEL_FONT_SIZE), MAX_FONT_SIZE) + 'px'
+}
 
+// a provider's logo: grows with its circle, but slower
+function cloudIconSize(node: Node) {
+  return Math.min(14 + node.r * 0.2, 40)
 }
 
 function toLabel({data}: Node): string | false | undefined {
@@ -87,15 +83,15 @@ function toLabel({data}: Node): string | false | undefined {
 const LABEL_POSITIONS: [number, number][] = [
   [0, 0],
   [0, 2/3],
-  [0, 1/2],
-  [0, -5/6],
+  [0, 0.72],
+  [0, -0.78],
   [0, 1],
   [-1/3, 2/3],
 ]
 
 
-const BASE_FONT = 20
-const MAX_FONT_SIZE = 28
+const MAX_FONT_SIZE = 18
+const MIN_LABEL_FONT_SIZE = 9
 const MINIMUM_SCALE = 1
 
 let tooltipVm: {isMousedOver?: boolean}
@@ -214,11 +210,12 @@ const chart = (appendTo: HTMLElement, data: Datum, width: number, height: number
   }
 
   function cloudIconX(node: Node) {
-    return labelX(node) - BASE_FONT
+    return width - node.x - cloudIconSize(node) / 2
   }
 
+  // on the circle's top edge, mostly above it, clear of the types inside
   function cloudIconY(node: Node) {
-    return labelY(node) - BASE_FONT
+    return Math.max(0, height - node.y - node.r - cloudIconSize(node) * 0.65)
   }
 
   function circleWidthAtPos(node: Node) {
@@ -226,17 +223,13 @@ const chart = (appendTo: HTMLElement, data: Datum, width: number, height: number
     return Math.sqrt(Math.pow(node.r, 2) - Math.pow(Math.abs(y) * node.r, 2)) * 2 - (Math.abs(x) * node.r)
   }
 
-  function textWidthForPos(node: Node) {
-    const widthAtPos = circleWidthAtPos(node) * 0.9 // ~10% padding
-    const labelText = toLabel(node)
-    const fontSize = parseFloat(labelSize(node).slice(0, -2))
-
-    if((labelText as string).length  / 2 * fontSize > widthAtPos) { // guess whether we're over width
-      // set textLength to appx. width of the circle
-      return widthAtPos || null // Do not return 0 for firefox
-    }
-    // do not modify text width (i.e. do not stretch)
-    return null
+  // shrinks a label wider than its circle, but not past reading: it may overhang
+  function fitLabel(this: SVGTextElement, node: Node) {
+    const available = circleWidthAtPos(node) * 0.9 // ~10% padding
+    const actual = this.getComputedTextLength()
+    if(!(available > 0 && actual > available)) return
+    const size = parseFloat(labelSize(node))
+    this.style.fontSize = Math.min(size, Math.max(MIN_LABEL_FONT_SIZE, size * available / actual)) + 'px'
   }
 
   function onMouseMove(event: MouseEvent) {
@@ -452,9 +445,9 @@ const chart = (appendTo: HTMLElement, data: Datum, width: number, height: number
     .data(root.descendants().filter(cloudIcon))
     .join('image')
       .attr('href', d => cloudIcon(d) as string)
-      .attr('width', BASE_FONT * 2)
-      .attr('height', BASE_FONT * 2)
-      .attr('x', cloudIconX) // I don't understand this specific amount
+      .attr('width', cloudIconSize)
+      .attr('height', cloudIconSize)
+      .attr('x', cloudIconX)
       .attr('y', cloudIconY)
       .style('filter', cloudIconFilter)
       .style('pointer-events', 'none')
@@ -473,7 +466,7 @@ const chart = (appendTo: HTMLElement, data: Datum, width: number, height: number
       .attr("color", glDark? "white": "black")
       .attr("pointer-events", "none")
       .attr("text-anchor", "middle")
-    .selectAll("text")
+    .selectAll<SVGTextElement, Node>("text")
     .data(root.descendants().filter(showLabel))
     .join("text")
       .style('paint-order', 'stroke')
@@ -483,7 +476,6 @@ const chart = (appendTo: HTMLElement, data: Datum, width: number, height: number
       .style('stroke-linejoin', 'miter')
       .attr('x', labelX) // I don't understand this specific amount
       .attr('y', labelY)
-      .attr('textLength', textWidthForPos)
       .style("font-size", labelSize)
       .text(d => toLabel(d) as string);
 
@@ -587,6 +579,8 @@ const chart = (appendTo: HTMLElement, data: Datum, width: number, height: number
 
   const result = svg.node()!;
   appendTo.insertBefore(result, appendTo.children[0])
+  // text has no measurable width until it's in the page
+  label.each(fitLabel)
 
   if(reserveTop) {
     zoom.translateTo(svg, 0, -reserveTop / 2, [0, 0])
@@ -683,7 +677,9 @@ function mountChart(data: Datum) {
 
   const BASE_PADDING = 0 // some arbitrary top padding
   const bannerReserveSpace = BASE_PADDING
-  chart(container, data, width, height, bannerReserveSpace)
+  // on a phone the controls have a strip of their own below the chart
+  const controlsHeight = parseFloat(getComputedStyle(chartPane).getPropertyValue('--cloud-controls-height')) || 0
+  chart(container, data, width, height - controlsHeight, bannerReserveSpace)
 
   container.style.height = `${height}px`
 

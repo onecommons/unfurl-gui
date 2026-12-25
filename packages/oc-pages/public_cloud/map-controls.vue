@@ -31,8 +31,8 @@ export default defineComponent({
 <template>
   <div id="map-controls" class="map-controls-shell">
     <div class="map-controls-inner gl-flex gl-flex-wrap gl-justify-end gl-ml-7 gl-mr-7" style="pointer-events: none;">
-      <div class="gl-flex gl-flex-col gl-items-end">
-        <div class="gl-flex gl-flex-col zoom-buttons" style="width: 60px;">
+      <div class="map-controls-stack gl-flex gl-flex-col gl-items-end">
+        <div class="map-zoom gl-flex gl-flex-col zoom-buttons">
           <gl-button data-testid="map-center" @click="$emit('center')" size="small" icon="maximize" />
           <gl-button data-testid="map-zoomin" @click="$emit('zoomin')" size="small" icon="plus" class="gl-ml-0" />
           <gl-button data-testid="map-zoomout" @click="$emit('zoomout')" size="small" icon="dash" class="gl-ml-0" />
@@ -58,11 +58,8 @@ export default defineComponent({
   position: relative;
 }
 
-@media (max-width: 700px) {
-  .map-controls-inner {
-    margin-left: 0 !important;
-    margin-right: 0 !important;
-  }
+.map-zoom {
+  width: 60px;
 }
 
 .zoom-buttons { pointer-events: all; }
@@ -82,5 +79,34 @@ export default defineComponent({
   width: 205px;
   height: 40px;
   border-radius: 4px;
+}
+
+/* one row, in the strip the chart leaves (--cloud-controls-height) */
+@media (max-width: 700px) {
+  .map-controls-shell {
+    bottom: 0;
+  }
+  .map-controls-inner {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+  .map-controls-stack {
+    flex-direction: row-reverse !important;
+    align-items: center !important;
+    justify-content: space-between;
+    width: 100%;
+    height: var(--cloud-controls-height, 44px);
+  }
+  .map-zoom {
+    flex-direction: row !important;
+    width: auto;
+  }
+  .zoom-buttons :deep(.gl-button) {
+    width: 44px;
+    height: 40px;
+  }
+  .zoom-buttons :deep(select) {
+    width: 170px;
+  }
 }
 </style>
