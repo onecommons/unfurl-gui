@@ -7,6 +7,7 @@ import { repoToExportParams, fetchTypeRepositories, unfurlServerGetTypes } from 
 import { deepClone as cloneDeep } from 'oc_vue_shared/util'
 import _ from 'lodash'
 import {freeze} from 'oc_vue_shared/client_utils/misc'
+import {GENERIC_FALLBACK} from 'oc_vue_shared/client_utils/resource_types'
 import type {ActionContext, Module} from '@gitlab/vuex-vue3'
 import type {LastCommitResult} from 'oc_vue_shared/client_utils/projects'
 
@@ -174,7 +175,45 @@ function takePrefetched(source: BlueprintSource): Promise<Json | undefined> | un
     return taken?.key == prefetchKey(source) ? taken.root : undefined
 }
 
+// The blueprint's latest commit, looked up by prefetchEditor for the editor's fetchProject
+let lookedUp: {projectPath: string, result: Promise<LastCommitResult | undefined>} | undefined
+
+function lookUpLastCommit(projectPath: string) {
+    const earlier = lookedUp?.projectPath == projectPath ? lookedUp.result : undefined
+    const result = Promise.all([fetchLastCommit(projectPath), earlier]).then(([latest, unused]): LastCommitResult => {
+        const [commit, branch, queueid, changed] = latest
+        // fetchLastCommit reports a new commit once, and nothing has loaded the one an unused lookup reported
+        return [commit, branch, queueid, changed || !!unused?.[3]]
+    }).catch(e => {
+        console.warn('@prefetchEditor: could not look up the last commit', e)
+        return undefined
+    })
+    lookedUp = {projectPath, result}
+}
+
+function takeLookedUp(projectPath: string): Promise<LastCommitResult | undefined> | undefined {
+    const taken = lookedUp
+    lookedUp = undefined
+    return taken?.projectPath == projectPath ? taken.result : undefined
+}
+
 const actions = {
+    /**
+     * Starts what the editor of a new deployment waits for, while its dialog is
+     * still open. The types stay cached for the page, so the editor's own
+     * requests for them join these.
+     */
+    prefetchEditor({getters, rootGetters}: Context, {projectPath, environmentName}: {projectPath: string, environmentName: string}) {
+        lookUpLastCommit(projectPath)
+        // another dashboard's environment, which opens in a new page
+        if(!rootGetters.lookupEnvironment(environmentName)) return
+        const connections = rootGetters.providerTypesForEnvironment(environmentName) as string[]
+        for(const repositories of [rootGetters.environmentTypeRepositories(environmentName), getters.blueprintRepositories]) {
+            // the editor's own request reports the error
+            fetchTypeRepositories(repositories, {connections: connections.length ? connections : [GENERIC_FALLBACK]}).catch(() => {})
+        }
+    },
+
     /**
      * Starts the export the page's first fetchProject will need, while the
      * deployment is still loading. That deployment may name another version of
@@ -220,6 +259,7 @@ const actions = {
         }
 
         const early = takePrefetched({projectPath, blueprintPath, branch})
+        const earlyCommit = takeLookedUp(projectPath)
 
         // When editing, resolve the branch HEAD so the export request runs against
         // a known-fresh commit. On a reload (state.loaded) we can short-circuit
@@ -231,7 +271,7 @@ const actions = {
             try {
                 // if branch == "(MISSING)" (set by deployment.packages above, intended for unfurlServerExport() below)) use default branch instead
                 const editBranch = branch == "(MISSING)" ? "" : branch!;
-                lastCommitResult = await fetchLastCommit(projectPath, editBranch)
+                lastCommitResult = (!branch && await earlyCommit) || await fetchLastCommit(projectPath, editBranch)
                 if (state.loaded) {
                     const [, , queueid, changed] = lastCommitResult
                     if (!queueid && !changed) {

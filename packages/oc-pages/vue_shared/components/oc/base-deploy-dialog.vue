@@ -127,6 +127,12 @@ export default defineComponent({
         }
     },
     watch: {
+        selectedEnvironment(environment: Json | null) {
+            // elsewhere the editor opens in a new page
+            if(environment && this.$router.name == 'overview' && this.instantiateAs == 'deployment-draft') {
+                this.prefetchEditor({projectPath: this._projectPath, environmentName: environment.name})
+            }
+        },
         templateSelected: {
             immediate: true,
             handler (val: Json | null) {
@@ -167,7 +173,7 @@ export default defineComponent({
         }
     },
     methods: {
-        ...mapActions(['updateLastUsedEnvironment']),
+        ...mapActions(['updateLastUsedEnvironment', 'prefetchEditor']),
         async redirectToTemplateEditor() {
             const query = {...this.$route.query, tn: this.$route.query.ts}
             const dashboardPath = this.selectedEnvironment?._dashboard || this.getHomeProjectPath

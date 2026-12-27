@@ -394,6 +394,7 @@ export async function unfurlServerGetTypes({file, branch, projectPath, sendCrede
             })
         } catch(e) {
             if(currentBranch) setProjectCurrentBranch(projectId, undefined)
+            delete unfurlTypesResponsesCache[cacheKey]
             throw e
         }
     })()

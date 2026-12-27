@@ -163,6 +163,11 @@ export default defineComponent({
                 text: this.creatingEnvironment ? __('Back') : __('Cancel')
             };
         },
+        // the one a new deployment is being created in, while the dialog is open
+        editorEnvironment(): string | undefined {
+            if(this.standalone || !this.templateSelected || this.instantiateAs != 'deployment-draft') return undefined
+            return this.selectedEnvironment?.name
+        },
         useUnreleased() {
             if(!this.currentTag) return false
             const selectedVersion = this.standalone ? this.bprev : this.version
@@ -213,6 +218,10 @@ export default defineComponent({
         },
     },
     watch: {
+        editorEnvironment(environmentName) {
+            const {projectPath} = this.$projectGlobal
+            if(environmentName && projectPath) this.prefetchEditor({projectPath, environmentName})
+        },
         querySpec(query, oldQuery) {
             // submitting renames the template, and a navigation here would cancel the editor's
             if(this.standalone || this.submitting) return
@@ -463,6 +472,7 @@ export default defineComponent({
             'populateJobsList',
             'populateTemplateResources',
             'fetchProject',
+            'prefetchEditor',
             'updateLastUsedEnvironment',
             'fetchCloudmap',
             'fetchCommentsIssue'

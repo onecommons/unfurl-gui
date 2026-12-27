@@ -497,3 +497,10 @@ describe('with a developer server override', () => {
             .rejects.toThrow('Unable to reach Unfurl Server')
     })
 })
+
+it('asks for the types again after a failure', async () => {
+    axios.get.mockRejectedValueOnce(new Error('500'))
+    await expect(server.unfurlServerGetTypes({projectPath: 'org/a', branch: 'main'})).rejects.toThrow()
+    axios.get.mockResolvedValue({data: {ResourceType: {T: {name: 'T'}}}, headers: {}})
+    await expect(server.unfurlServerGetTypes({projectPath: 'org/a', branch: 'main'})).resolves.toMatchObject({ResourceType: {T: {name: 'T'}}})
+})

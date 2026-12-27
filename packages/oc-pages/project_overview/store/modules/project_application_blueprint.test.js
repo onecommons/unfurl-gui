@@ -177,6 +177,67 @@ describe('prefetchProject', () => {
     })
 })
 
+describe('prefetchEditor', () => {
+    const LOADED = ['abc', 'main', 0, false]
+    const MOVED = ['def', 'main', 0, true]
+    const store = async () => {
+        unfurlServerExport.mockResolvedValue(exportRoot())
+        const made = makeStore().store
+        // module getters read these from the root, where the environments module puts them
+        const environments = {
+            lookupEnvironment: () => name => name == 'prod' ? {name} : undefined,
+            providerTypesForEnvironment: () => () => ['AWSAccount'],
+            environmentTypeRepositories: () => () => [{url: 'https://x/std.git'}],
+        }
+        made.registerModule('environments', {getters: environments})
+        await made.dispatch('fetchProject', {projectPath: 'org/wp'})
+        unfurlServerExport.mockClear()
+        fetchLastCommit.mockClear()
+        fetchTypeRepositories.mockReset().mockResolvedValue({types: {}})
+        return made
+    }
+    const open = made => made.dispatch('fetchProject', {projectPath: 'org/wp', forEditing: true})
+
+    it('starts the lookups the editor then uses instead of its own', async () => {
+        const made = await store()
+        fetchLastCommit.mockResolvedValue(LOADED)
+        made.dispatch('prefetchEditor', {projectPath: 'org/wp', environmentName: 'prod'})
+        expect(fetchTypeRepositories).toHaveBeenCalledWith([{url: 'https://x/std.git'}], {connections: ['AWSAccount']})
+
+        await open(made)
+        expect(fetchLastCommit).toHaveBeenCalledTimes(1)
+        expect(unfurlServerExport).not.toHaveBeenCalled()
+
+        await open(made)
+        expect(fetchLastCommit).toHaveBeenCalledTimes(2)
+    })
+
+    it('remembers a new commit that an earlier, unused lookup reported', async () => {
+        const made = await store()
+        fetchLastCommit.mockResolvedValueOnce(MOVED).mockResolvedValue(['def', 'main', 0, false])
+        made.dispatch('prefetchEditor', {projectPath: 'org/wp', environmentName: 'prod'})
+        made.dispatch('prefetchEditor', {projectPath: 'org/wp', environmentName: 'prod'})
+        await open(made)
+        expect(unfurlServerExport).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves the editor to ask again when the lookup or the types fail', async () => {
+        const made = await store()
+        fetchTypeRepositories.mockRejectedValue(new Error('500'))
+        fetchLastCommit.mockRejectedValueOnce(new Error('500')).mockResolvedValue(MOVED)
+        made.dispatch('prefetchEditor', {projectPath: 'org/wp', environmentName: 'prod'})
+        await open(made)
+        expect(fetchLastCommit).toHaveBeenCalledTimes(2)
+        expect(unfurlServerExport).toHaveBeenCalledTimes(1)
+    })
+
+    it('fetches no types for an environment of another dashboard', async () => {
+        const made = await store()
+        made.dispatch('prefetchEditor', {projectPath: 'org/wp', environmentName: 'elsewhere'})
+        expect(fetchTypeRepositories).not.toHaveBeenCalled()
+    })
+})
+
 describe('normalizing a blueprint', () => {
     async function loaded() {
         unfurlServerExport.mockResolvedValue(exportRoot())
