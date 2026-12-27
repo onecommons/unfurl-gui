@@ -57,3 +57,6 @@ pnpm-debug.log*
 # checkout as its cwd. Starting it here at all is a trap -- see
 # cypress/README.md -- but the directory should never be committable.
 /repos/
+
+# scripts/src/perf.mjs
+/perf-results/
