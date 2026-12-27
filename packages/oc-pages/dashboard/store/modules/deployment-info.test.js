@@ -45,6 +45,18 @@ describe('DeploymentItem', () => {
         expect(item({deployment: {name: 'a', workflow: 'undeploy'}})).toMatchObject({isUndeployed: true, isRunning: false})
     })
 
+    it('has failed when its last job did, or without one when its deploy left an error', () => {
+        const failed = (deployment, extra) => item({deployment: {name: 'a', ...deployment}, ...extra}).isFailed
+        const local = {pipeline: null, job: null}
+        expect(failed({workflow: 'deploy', status: 3}, local)).toBe(true)
+        expect(failed({workflow: 'deploy', status: 1}, local)).toBe(false)
+        expect(failed({workflow: 'undeploy', status: 3}, local)).toBe(false)
+        expect(failed({}, local)).toBe(false)
+        expect(failed({workflow: 'deploy', status: 3}, {job: {status: 'SUCCESS'}})).toBe(false)
+        expect(failed({workflow: 'deploy', status: 3}, {})).toBe(true)
+        expect(item().isFailed).toBe(false)
+    })
+
     it('formats when it was created', () => {
         const i = item()
         expect(i.createdAt.toISOString()).toBe('2026-01-02T03:04:05.000Z')

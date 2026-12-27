@@ -1,5 +1,5 @@
 import {slugify, deepClone as cloneDeep} from 'oc_vue_shared/util'
-import {environmentVariableDependencies, transformEnvironmentVariables} from 'oc_vue_shared/lib/deployment-template'
+import {deployedRecord, environmentVariableDependencies, transformEnvironmentVariables} from 'oc_vue_shared/lib/deployment-template'
 import {shareEnvironmentVariables} from 'oc_vue_shared/client_utils/environments'
 import {fetchUserAccessToken} from 'oc_vue_shared/client_utils/user'
 import {unfurlServerExport} from 'oc_vue_shared/client_utils/unfurl-server'
@@ -618,7 +618,7 @@ const getters = {
         if(!state.deployments) return []
         const result: Json[] = []
         for(const dict of state.deployments) {
-            const deployment = _.isObject(dict.Deployment) && dict.Resource[(Object.values(dict.Deployment)[0] as Json).primary]? dict.Deployment: dict.DeploymentTemplate
+            const deployment = deployedRecord(dict)? dict.Deployment: dict.DeploymentTemplate
             if(!deployment) continue
             Object.values(deployment as Json).forEach(dep => {
                 result.push({...dep, _environment: dict._environment}) // _environment assigned on fetch in environments store

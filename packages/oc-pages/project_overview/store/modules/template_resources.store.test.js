@@ -99,6 +99,26 @@ describe('populating a deployment template', () => {
         expect(g.getDependenciesMatchingCard('the_db')).toHaveLength(1)
     })
 
+    it('shows a deployment whose blueprint names no main resource', async () => {
+        const store = await loadedStore()
+        const populate = async primary => {
+            const root = {
+                ...exportRoot(),
+                Deployment: {live: {name: 'live', title: 'Live', __typename: 'Deployment', primary, deploymentTemplate: 'aws', workflow: 'deploy', status: 1}},
+                Resource: {
+                    db: {name: 'db', title: 'db', __typename: 'Resource', template: 'the_db', status: 1, attributes: [], dependencies: []},
+                    secret: {name: 'secret', title: 'secret', __typename: 'Resource', template: 'the_db', visibility: 'hidden', attributes: [], dependencies: []},
+                },
+            }
+            await store.dispatch('useProjectState', {projectPath: 'org/wp', root})
+            return store.dispatch('populateDeploymentResources', {deployment: root.Deployment.live, environmentName: 'prod'})
+        }
+        await populate('__primary')
+        expect(store.getters.getCardsInTopology(store.getters.getPrimaryCard.name).map(c => c.name)).toEqual(['db'])
+
+        await expect(populate('gone')).rejects.toThrow("Could not lookup resource 'gone'")
+    })
+
     it('reads requirement matches and validity', async () => {
         const store = await loadedStore()
         const g = store.getters

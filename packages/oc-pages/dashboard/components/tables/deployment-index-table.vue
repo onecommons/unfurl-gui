@@ -75,12 +75,7 @@ const tabFilters: TabFilter[] = [
 
     {
         title: 'Failed',
-        filter(item) {
-            return (
-                item.jobStatusIsUnsuccessful &&
-                !item.isRunning
-            )
-        }
+        filter(item) { return item.isFailed }
     },
     {
         title: 'Destroyed',

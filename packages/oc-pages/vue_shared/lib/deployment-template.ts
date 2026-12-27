@@ -71,3 +71,15 @@ export function transformEnvironmentVariables(deploymentObject: Json, variableNa
         })
     }))
 }
+
+// The name unfurl gives the main resource of a blueprint that doesn't name one.
+// It is never instantiated, so an export never has a Resource for it.
+export const PLACEHOLDER_PRIMARY = '__primary'
+
+/** The Deployment in one deployment's export, or null while it is still a draft. */
+export function deployedRecord(dict: Record<string, any>): Record<string, any> | null {
+    const deployment = Object.values(dict.Deployment || {})[0] as Record<string, any> | undefined
+    if(!deployment) return null
+    if(dict.Resource?.[deployment.primary]) return deployment
+    return deployment.primary == PLACEHOLDER_PRIMARY && deployment.workflow? deployment: null
+}

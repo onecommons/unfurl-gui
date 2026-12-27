@@ -203,6 +203,12 @@ export default class DeploymentItem {
     get isRunning() {
         return this.isDeployed && !this.isUndeployed && this.deployment.status == 1
     }
+    // A local deployment has no job to tell: it has the status its deploy left
+    get isFailed() {
+        if(this.isRunning) return false
+        if(this.jobStatusIsUnsuccessful) return true
+        return !this.pipeline && this.isDeployed && !this.isUndeployed && this.deployment.status == 3
+    }
     get isIncremental() {
         return this.deployPath?.incremental_deploy ?? false
     }

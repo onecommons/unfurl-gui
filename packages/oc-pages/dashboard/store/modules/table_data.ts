@@ -1,6 +1,7 @@
 import {deepFreeze, freeze} from 'oc_vue_shared/client_utils/misc'
 import {fetchProjectInfo, fetchLastCommit, getOrFetchCurrentBranch} from 'oc_vue_shared/client_utils/projects'
 import {fetchEnvironmentDeployment, deploymentErrorReport} from 'oc_vue_shared/client_utils/environments'
+import {deployedRecord} from 'oc_vue_shared/lib/deployment-template'
 import type {DeploymentError} from 'oc_vue_shared/client_utils/environments'
 import {useImportedStateOnBreakpointOrElse} from 'oc_vue_shared/storage-keys'
 
@@ -162,8 +163,9 @@ const actions = {
                     commit('createError', {message: `Load dashboard: Couldn't find project path`, severity: 'minor', context})
                 }
 
-                if(frozenDeploymentDict.Deployment && frozenDeploymentDict.Resource[(Object.values(frozenDeploymentDict.Deployment)[0] as Json).primary]) {
-                    deployment = {...Object.values(frozenDeploymentDict.Deployment)[0] as Json}
+                const deployed = deployedRecord(frozenDeploymentDict)
+                if(deployed) {
+                    deployment = {...deployed}
                     const dt = frozenDeploymentDict.DeploymentTemplate[deployment.deploymentTemplate]
                     // ensure that these properties are always available when set
                     deployment.projectPath = dt?.projectPath

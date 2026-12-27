@@ -7,6 +7,7 @@ import {appendDeploymentTemplateInBlueprint, appendResourceTemplateInDependent, 
 import {constraintTypeFromRequirement} from 'oc_vue_shared/lib/resource-template'
 import { importsAreEqual } from  'oc_vue_shared/client_utils/unfurl-server'
 import type {Repository} from 'oc_vue_shared/client_utils/unfurl-server'
+import {PLACEHOLDER_PRIMARY} from 'oc_vue_shared/lib/deployment-template'
 import {applyInputsSchema, customMerge} from 'oc_vue_shared/lib/node-filter'
 import {GENERIC_FALLBACK, isConfigurable} from 'oc_vue_shared/client_utils/resource_types'
 
@@ -228,25 +229,27 @@ const actions = {
         }
         if(!isDeploymentTemplate) deploymentTemplate = {...deploymentTemplate, ...deployment}
         let resource = isDeploymentTemplate? rootGetters.resolveResourceTemplate(deploymentTemplate.primary) : rootGetters.resolveResource(deploymentTemplate.primary)
-        if(!resource) {
+        const noPrimary = !resource && !isDeploymentTemplate && deploymentTemplate.primary == PLACEHOLDER_PRIMARY
+        if(!resource && !noPrimary) {
             const message = `Could not lookup resource '${deploymentTemplate.primary}'`
             const e = Object.assign(new Error(message), {flash: true})
             throw e
         }
-        if(!isDeploymentTemplate) resource = {...resource, template: getters.dtResolveResourceTemplate(resource.template)}
+        if(resource && !isDeploymentTemplate) resource = {...resource, template: getters.dtResolveResourceTemplate(resource.template)}
 
-        deploymentTemplate.primary = resource.name
+        if(resource) deploymentTemplate.primary = resource.name
         if(!deploymentTemplate.cloud) {
             const environment = rootGetters.lookupEnvironment(environmentName)
             if(environment?.primary_provider?.type) {
                 deploymentTemplate.cloud = environment.primary_provider.type
             }
         }
-        commit('updateLastFetchedFrom', {environmentName})
+        commit('updateLastFetchedFrom', {environmentName, noPrimary})
         commit('setDeploymentTemplate', deploymentTemplate)
-        commit('createTemplateResource', resource)
-
-        await dispatch('createMatchedResources', {resource, isDeploymentTemplate})
+        if(resource) {
+            commit('createTemplateResource', resource)
+            await dispatch('createMatchedResources', {resource, isDeploymentTemplate})
+        }
 
         // createMatchedResources only walks the dependency graph via non-null
         // `match` fields.  Templates/Resources that aren't reachable through
