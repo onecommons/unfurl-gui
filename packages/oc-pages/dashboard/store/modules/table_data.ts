@@ -3,6 +3,7 @@ import {fetchProjectInfo, fetchLastCommit, getOrFetchCurrentBranch} from 'oc_vue
 import {fetchEnvironmentDeployment, deploymentErrorReport} from 'oc_vue_shared/client_utils/environments'
 import {deployedRecord} from 'oc_vue_shared/lib/deployment-template'
 import type {DeploymentError} from 'oc_vue_shared/client_utils/environments'
+import {readDashboardCache, writeDashboardCache} from '../dashboard-cache'
 import {useImportedStateOnBreakpointOrElse} from 'oc_vue_shared/storage-keys'
 
 import type {ActionContext, Module} from '@gitlab/vuex-vue3'
@@ -26,15 +27,55 @@ export interface DashboardItem {
     application?: Json | null
     resource?: Json | null
     type?: string | null
+    // from the last visit, until this one has loaded it
+    cached?: boolean
     context: Omit<DashboardItem, 'id' | 'context'>
 }
 
 interface State {
     loaded: boolean
-    // while the deployments are loaded one at a time
-    progress: {loaded: number, total: number} | null
+    // while the deployments are loaded one at a time; updating the rows of the
+    // last visit if there are any, and without a total until it's known
+    progress: {loaded: number, total?: number, updating: boolean} | null
     counters: Counters
     items: DashboardItem[]
+}
+
+const deploymentKey = ({context}: DashboardItem) => context.deployment ? `${context.environmentName}:${context.deployment.name}` : null
+
+// The loaded rows with those still pending from the last visit, in its order so
+// that rows don't move as each one is replaced
+function mergePending(items: DashboardItem[], pending: DashboardItem[], cached: DashboardItem[]) {
+    if(!pending.length) return items
+    const waiting = new Set(pending.map(item => item.context.environmentName))
+    const ranks = new Map<string | null, number>()
+    cached.forEach((item, i) => {
+        const key = deploymentKey(item)
+        if(!ranks.has(key)) ranks.set(key, i)
+    })
+    const rank = (item: DashboardItem) => ranks.get(deploymentKey(item)) ?? cached.length
+    return [
+        // an environment has a row of its own only while it has no deployments
+        ...items.filter(item => item.context.deployment || !waiting.has(item.context.environmentName)),
+        ...pending
+    ].sort((a, b) => rank(a) - rank(b))
+}
+
+function countItems(items: DashboardItem[]): Counters {
+    const deployments = new Map<string, Json>()
+    const applications = new Set<string>()
+    for(const item of items) {
+        const {deployment, application} = item.context
+        if(!deployment) continue
+        deployments.set(deploymentKey(item)!, deployment)
+        applications.add(application?.name)
+    }
+    return {
+        deployments: [...deployments.values()].filter(d => d.__typename == 'Deployment' && d.status == 1).length,
+        applications: applications.size,
+        environments: new Set(items.map(item => item.context.environmentName)).size,
+        totalDeployments: deployments.size
+    }
 }
 
 const state = (): State => ({
@@ -76,18 +117,30 @@ const actions = {
     // Loads the dashboard in steps, for a server that exports every deployment
     // on each load: the environments, then one deployment at a time, listing
     // each as it arrives. Stops if loadDashboard is called meanwhile, since
-    // that loads them all.
+    // that loads them all. The rows of the last visit are shown meanwhile, each
+    // until its deployment is loaded.
     async loadDashboardInSteps({commit, dispatch, rootGetters}: ActionContext<State, any>) {
         const load = ++loads
         const fullPath = rootGetters.getHomeProjectPath
         commit('setDashboardLoaded', false)
+        const cached = readDashboardCache(fullPath)
+        const updating = cached.length > 0
+        if(updating) {
+            dispatch('populateDeploymentItems', cached)
+            commit('setDashboardItems', cached)
+            commit('setDashboardCounters', countItems(cached))
+            commit('setDeploymentsProgress', {loaded: 0, updating})
+        }
         await dispatch('ocFetchEnvironments', {fullPath, staleOk: true, includeDeployments: false})
         if(load != loads) return
 
         const deploymentPaths = rootGetters.allDeploymentPaths || [] // none if the export failed
         const total = deploymentPaths.length
-        await dispatch('listDashboardItems', {populate: true})
-        commit('setDeploymentsProgress', {loaded: 0, total})
+        const pathOf = ({context: {deployment, environmentName}}: DashboardItem) =>
+            deployment && rootGetters.lookupDeployPath(deployment.name, environmentName)?.name
+        let pending = cached.filter(pathOf)
+        await dispatch('listDashboardItems', {populate: true, pending, cached})
+        commit('setDeploymentsProgress', {loaded: 0, total, updating})
 
         const branch = await getOrFetchCurrentBranch(encodeURIComponent(fullPath))
         const lastCommitResult = await fetchLastCommit(fullPath, branch)
@@ -97,8 +150,9 @@ const actions = {
             if(load != loads) return
             failed.push(...errors)
             if(deployment) commit('addDeployment', deployment)
-            commit('setDeploymentsProgress', {loaded: i + 1, total})
-            await dispatch('listDashboardItems', {populate: true})
+            pending = pending.filter(item => pathOf(item) != deploymentPath)
+            commit('setDeploymentsProgress', {loaded: i + 1, total, updating})
+            await dispatch('listDashboardItems', {populate: true, pending, cached})
         }
         const {message, ...report} = deploymentErrorReport(failed) || {}
         if(message) commit('createError', {message, ...report})
@@ -107,13 +161,8 @@ const actions = {
         dispatch('checkDashboardCommit')
     },
 
-    listDashboardItems({commit, dispatch, rootGetters}: ActionContext<State, any>, {populate}: {populate?: boolean} = {}) {
-        const items: DashboardItem[] = [];
-        let deployments = 0
-        let applications = 0
-        let environmentsCount = 0
-        let totalDeployments = 0
-        const applicationNames: Record<string, boolean> = {}
+    listDashboardItems({commit, dispatch, rootGetters}: ActionContext<State, any>, {populate, pending = [], cached = []}: {populate?: boolean, pending?: DashboardItem[], cached?: DashboardItem[]} = {}) {
+        const loaded: DashboardItem[] = [];
 
         const context: DashboardItem['context'] = {}
         // only a leaf is pushed: called without counters (a resource), or when
@@ -123,7 +172,7 @@ const actions = {
                 const item: DashboardItem = {id, ...context, context: {...context}}
                 freeze(item.context)
                 freeze(item)
-                items.push(item)
+                loaded.push(item)
             }
         }
         let iterationCounter = 0
@@ -147,7 +196,6 @@ const actions = {
             deepFreeze(environment)
             context.deployment = null; context.application = null; context.resource = null; context.type = null;
             const i = ++iterationCounter
-            environmentsCount += 1
             const environmentName = environment.name
             context.environment = environment
             context.environmentName = environmentName
@@ -189,10 +237,6 @@ const actions = {
 
                 deepFreeze(deployment)
 
-                if(deployment.__typename == 'Deployment' && deployment.status == 1) {
-                    deployments++
-                }
-                totalDeployments++
                 const application: Json = {...Object.values(frozenDeploymentDict['ApplicationBlueprint'])[0] as Json}
                 application.projectPath = deployment.projectPath
 
@@ -208,7 +252,6 @@ const actions = {
 
                 deepFreeze(application)
 
-                applicationNames[application.name] = true
                 context.application = application
                 context.deployment = deployment
 
@@ -226,12 +269,14 @@ const actions = {
             }
             pushContext(environmentName, iterationCounter, i)
         }
-        applications = Object.keys(applicationNames).length
+        const items = mergePending(loaded, pending, cached)
 
         // on a page already showing, a row can't be drawn before its deployment item exists
         if(populate) dispatch('populateDeploymentItems', items)
         commit('setDashboardItems', items)
-        commit('setDashboardCounters', {deployments, applications, environments: environmentsCount, totalDeployments})
+        commit('setDashboardCounters', countItems(items))
+        // read by loadDashboardInSteps, which only the local GUI uses
+        if(window.gon?.unfurl_gui && items.length && !items.some(item => item.cached)) writeDashboardCache(rootGetters.getHomeProjectPath, items)
     },
 
     // loadDashboard exports at the commit this tab last saw, without waiting

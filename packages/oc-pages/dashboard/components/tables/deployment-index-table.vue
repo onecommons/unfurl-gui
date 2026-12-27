@@ -450,6 +450,9 @@ export default defineComponent({
             'deploymentItemDirect',
             'deleteDeploymentPreventedBy',
             'undeployPreventedBy',
+            // no actions until it's done: a row can be from the last visit, and
+            // what prevents one can be in a deployment that isn't loaded yet
+            'deploymentsProgress',
             'hasCriticalErrors',
             'mergeRequests',
             'getDashboardItems'
@@ -818,7 +821,7 @@ export default defineComponent({
                     @incRedeploy="onIntentToRedeploy"
                     @scheduleAutostop="onIntentToScheduleAutostop"
                     @edit="onIntentToEdit"
-                    v-if="scope.item._depth == 0"
+                    v-if="scope.item._depth == 0 && !deploymentsProgress"
                     :scope="scope"
                 />
             </template>

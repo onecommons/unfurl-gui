@@ -1,5 +1,6 @@
 import {fetchProjectInfo, fetchLastCommit, getOrFetchCurrentBranch} from 'oc_vue_shared/client_utils/projects'
 import {unfurlServerExport} from 'oc_vue_shared/client_utils/unfurl-server'
+import {readDashboardCache, writeDashboardCache} from '../dashboard-cache'
 import tableData from './table_data'
 
 jest.mock('oc_vue_shared/client_utils/projects', () => ({
@@ -151,6 +152,9 @@ describe('checkDashboardCommit', () => {
 })
 
 describe('loadDashboardInSteps', () => {
+    beforeEach(() => localStorage.clear())
+    afterEach(() => { delete window.gon })
+
     const paths = ['one', 'two', 'three'].map(name => ({name: `environments/prod/${name}`, environment: 'prod'}))
     const exported = name => {
         const {_environment, ...dict} = deploymentDict(name, 'prod')
@@ -185,6 +189,7 @@ describe('loadDashboardInSteps', () => {
                 allDeploymentPaths: paths,
                 lookupEnvironment: () => undefined,
                 lookupLastRecordedPipeline: () => null,
+                lookupDeployPath: name => paths.find(path => path.name.endsWith(`/${name}`)),
             },
         }
         return {state, ctx, steps}
@@ -213,6 +218,44 @@ describe('loadDashboardInSteps', () => {
             message: 'An error occurred while fetching deployments. Unable to display two due to errors.',
         }))
         expect(state).toMatchObject({loaded: true, progress: null})
+    })
+
+    it('shows the rows of the last visit, each until its deployment is loaded', async () => {
+        const row = (name, status) => {
+            const context = {environment: {name: 'prod'}, environmentName: 'prod', deployment: {name, status, __typename: 'Deployment'}, application: {name: 'app'}, resource: null}
+            return {id: `prod.${name}`, ...context, context}
+        }
+        window.gon = {unfurl_gui: true}
+        writeDashboardCache('org/dash', [row('three', 3), row('deleted', 1), row('one', 3), row('two', 3)])
+        const shown = []
+        const {state, ctx} = setup()
+        const snapshot = () => shown.push(state.items.filter(i => i.deployment).map(i => `${i.deployment.name}${i.cached ? '?' : ''}`).join(' '))
+        const {dispatch} = ctx
+        ctx.dispatch = jest.fn(async (name, payload) => {
+            if(name == 'ocFetchEnvironments') {
+                snapshot()
+                expect(state).toMatchObject({loaded: false, progress: {loaded: 0, updating: true}, counters: {deployments: 1, totalDeployments: 4}})
+            }
+            await dispatch(name, payload)
+            if(name == 'listDashboardItems') snapshot()
+        })
+        unfurlServerExport.mockImplementation(async ({deploymentPath}) => {
+            const name = deploymentPath.split('/').pop()
+            if(name == 'two') throw new Error('500')
+            return exported(name)
+        })
+        await actions.loadDashboardInSteps(ctx)
+
+        expect(shown).toEqual([
+            'three? deleted? one? two?',
+            'three? one? two?',
+            'three? one two?',
+            'three? one',
+            'one three',
+        ])
+        expect(state).toMatchObject({loaded: true, progress: null, counters: {deployments: 2, totalDeployments: 2, environments: 2}})
+        // for the next visit
+        expect(readDashboardCache('org/dash').filter(i => i.deployment).map(i => i.deployment.name)).toEqual(['one', 'three'])
     })
 
     it('stops when the whole dashboard is loaded meanwhile, so nothing is listed twice', async () => {

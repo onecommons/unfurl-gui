@@ -162,7 +162,8 @@ export default defineComponent({
         <oc-unfurl-gui-errors />
         <div v-if="deploymentsProgress" class="gl-flex gl-justify-center gl-items-center gl-my-3" role="status" data-testid="deployments-progress">
             <gl-loading-icon class="gl-mr-2" />
-            {{ __('Loading deployments:') }} {{ deploymentsProgress.loaded }} / {{ deploymentsProgress.total }}
+            {{ deploymentsProgress.updating? __('Updating deployments:'): __('Loading deployments:') }}
+            <template v-if="deploymentsProgress.total !== undefined">&nbsp;{{ deploymentsProgress.loaded }} / {{ deploymentsProgress.total }}</template>
         </div>
         <gl-loading-icon v-if="!showPage" label="Loading" size="lg" style="margin-top: 5em;" />
         <router-view v-else-if="!doNotRender"/>

@@ -113,6 +113,7 @@ const actions = {
                     context.deployment = item.context.deployment!
                     context.application = item.context.application!
                     context.deployPath = rootGetters.lookupDeployPath(context.deployment.name, context.environment.name)
+                        || (item.context.cached && {})
 
                     if(!context.deployPath) throw new Error(`Couldn't look up deploy path for ${context.deployment.name} in ${context.environment.name}`)
 
