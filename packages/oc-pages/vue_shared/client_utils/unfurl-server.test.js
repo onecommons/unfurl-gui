@@ -57,7 +57,7 @@ jest.mock('~/lib/utils/axios_utils', () => {
 
 import axios from '~/lib/utils/axios_utils'
 import { unfurlServerExport, unfurlServerUpdate, unfurlServerGetTypes, awaitQueuedWrite, refreshLatestCommit, pinParams } from './unfurl-server'
-import { createBranch, fetchLastCommit, getLastCommit, setLastCommit, getProjectCurrentBranch, getProjectDefaultBranch } from './projects'
+import { createBranch, fetchLastCommit, getLastCommit, setLastCommit, getProjectCurrentBranch, setProjectCurrentBranch, getProjectDefaultBranch } from './projects'
 import { applyEvent, setStaleHandler } from './unfurl-server-events'
 import { trackWrittenEnvironments } from './written-environments.testutil'
 
@@ -1035,6 +1035,38 @@ describeTypesPin('a /types read', () => {
 
         expect(typesUrl()).toContain('latest_commit=seen-before')
         expect(typesUrl()).not.toContain('queueid=')
+    })
+
+    test('uses the branch the server last reported when the repository names none', async () => {
+        const project = typesProject()
+        setProjectCurrentBranch(encodeURIComponent(project), TEST_BRANCH)
+        setLastCommit(project, TEST_BRANCH, {commit: 'seen-before', queueid: 0, when: '2026-12-11T00:00:00.000Z'})
+        mockTypes()
+
+        await unfurlServerGetTypes({projectPath: project, branch: '', file: 'ensemble-template.yaml'})
+
+        expect(typesUrl()).toContain(`branch=${TEST_BRANCH}`)
+        expect(typesUrl()).toContain('latest_commit=seen-before')
+    })
+
+    test("a branch the repository names doesn't become the project's current one", async () => {
+        const project = typesProject()
+        setProjectCurrentBranch(encodeURIComponent(project), 'other')
+        mockTypes()
+
+        await unfurlServerGetTypes({projectPath: project, branch: TEST_BRANCH})
+
+        expect(getProjectCurrentBranch(encodeURIComponent(project))).toBe('other')
+    })
+
+    test('forgets a remembered branch the server refuses', async () => {
+        const project = typesProject()
+        setProjectCurrentBranch(encodeURIComponent(project), 'deleted')
+        axios.get.mockImplementation(() => Promise.reject(new Error('no such branch')))
+
+        await expect(unfurlServerGetTypes({projectPath: project})).rejects.toThrow('no such branch')
+
+        expect(getProjectCurrentBranch(encodeURIComponent(project))).toBeUndefined()
     })
 
     test('names no commit when the tab has none for it', async () => {

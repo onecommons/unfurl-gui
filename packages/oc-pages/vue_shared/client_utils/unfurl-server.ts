@@ -378,13 +378,24 @@ export async function unfurlServerGetTypes({file, branch, projectPath, sendCrede
             }
         })
 
-        // pinned to the commit last seen, so later page loads read it from the
-        // browser cache; no queueid, since dashboard writes don't change types
         const auth = await unfurlServerAuth({projectPath, sendCredentials})
-        return await unfurlServerGet({
-            projectPath, endpoint: '/types', branch,
-            query, ...auth, pin: 'stored',
-        })
+        // as in unfurlServerExport: most repositories name no branch, and a
+        // stored commit can only be looked up by branch
+        const projectId = encodeURIComponent(projectPath)
+        const currentBranch = branch ? undefined : getProjectCurrentBranch(projectId)
+        try {
+            // pinned to the commit last seen, so later page loads read it from the
+            // browser cache; no queueid, since dashboard writes don't change types
+            return await unfurlServerGet({
+                projectPath, endpoint: '/types', branch: branch || currentBranch,
+                query, ...auth, pin: 'stored',
+                // a repository's own branch isn't the project's current one
+                setCurrentBranch: !branch,
+            })
+        } catch(e) {
+            if(currentBranch) setProjectCurrentBranch(projectId, undefined)
+            throw e
+        }
     })()
     unfurlTypesResponsesCache[cacheKey] = result
 
