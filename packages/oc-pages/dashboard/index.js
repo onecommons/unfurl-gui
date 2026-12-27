@@ -9,6 +9,7 @@ import {OcComponents} from 'oc_vue_shared/components/oc/plugin'
 import '../project_overview/assets/global.css' // TODO move this somewhere better
 import {normpath} from 'oc_vue_shared/lib/normalize'
 import {mountReplacing} from 'oc_vue_shared/lib/mount-app'
+import {setProjectDefaultBranch} from 'oc_vue_shared/client_utils/projects'
 
 const router = createRouter(store)
 syncSidebar(router, () => store.dispatch('refreshDashboard'))
@@ -19,6 +20,9 @@ export default (elemId='js-table-component') => {
     window.gon = {...window.gon, ...element.dataset}
     window.gon.home_project = normpath(window.gon.home_project)
     window.gon.working_dir_project = normpath(window.gon.working_dir_project)
+
+    const {projectPath, dashboardBranch} = element.dataset
+    if(dashboardBranch) setProjectDefaultBranch(encodeURIComponent(projectPath), dashboardBranch)
 
     if(window.Cypress || sessionStorage['debug'] || sessionStorage['unfurl-gui:state']) {
         window.$store = store

@@ -7,6 +7,7 @@ import __ from '~/locale';
 import {OcComponents} from 'oc_vue_shared/components/oc/plugin'
 import {normpath} from '../vue_shared/lib/normalize'
 import {mountReplacing} from '../vue_shared/lib/mount-app'
+import {setProjectDefaultBranch} from '../vue_shared/client_utils/projects'
 
 import './assets/global.css';
 
@@ -24,7 +25,11 @@ export default (elemId='js-oc-project-overview') => {
     buttonForkPath,
     buttonForkLink,
     buttonForkCount,
+    dashboardBranch,
   } = element.dataset;
+
+  // of the user's own dashboard; the blueprint's is `ref`
+  if(dashboardBranch) setProjectDefaultBranch(encodeURIComponent(`${window.gon.current_username}/dashboard`), dashboardBranch)
 
   projectPath = normpath(projectPath)
   window.gon.home_project = normpath(window.gon.home_project)
