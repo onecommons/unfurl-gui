@@ -4,7 +4,8 @@ const EMPTY_CATALOG = {ResourceType: {}, Overview: {categories: {}, documentatio
 
 // {ResourceType, Overview} from the cloudmap, and `more`: the circles with
 // types beyond those loaded (cloudmap-catalog.ts getCappedCatalog). A cloudmap
-// with no deployable types draws an empty chart.
+// with no deployable types has none, and `failed` says it couldn't be read:
+// the page shows a message in place of the chart (index.ts).
 export default function getData() {
     if(!getData.promise) {
         // ?bubbles=N: how many bubbles a circle shows before "+K more"
@@ -16,7 +17,7 @@ export default function getData() {
             })
             .catch(e => {
                 console.warn('Could not read the catalog from the cloudmap', e)
-                return EMPTY_CATALOG
+                return {...EMPTY_CATALOG, failed: true}
             })
     }
 

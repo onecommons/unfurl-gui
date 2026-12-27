@@ -88,7 +88,25 @@ it('draws the catalog as nested circles and mounts the page\'s apps', async () =
     // the root, its categories and clouds, and a circle per type
     expect(svg.querySelectorAll('circle').length).toBeGreaterThan(3)
     expect(chart.querySelector('#map-controls').children.length).toBeGreaterThan(0)
+    expect(chart.querySelector('[data-testid="cloud-chart-message"]')).toBeNull()
     // its rows are @gitlab/ui table cells, which the stub does not render
+    expect(document.querySelector('#cloud-table').children.length).toBeGreaterThan(0)
+})
+
+const EMPTY = {ResourceType: {}, Overview: {categories: {}, documentation_url_template: ''}, more: []}
+
+it.each([
+    ['has nothing to draw', EMPTY, 'no deployable types'],
+    ['could not be read', {...EMPTY, failed: true}, 'couldn\'t be loaded'],
+])('says why there is no chart when the cloud map %s', async (_name, data, text) => {
+    getData.mockImplementation(() => Promise.resolve(data))
+    const {chart} = pageMarkup()
+    await initPublicCloud()
+    expect(chart.querySelector('[data-testid="cloud-chart-message"]').textContent).toContain(text)
+    expect(chart.querySelector('svg')).toBeNull()
+    expect(document.querySelector('#cloud-table').textContent).not.toContain('Select a type on the chart')
+    // no chart to zoom, but the records below can still be searched
+    expect(chart.querySelector('#map-controls').children).toHaveLength(0)
     expect(document.querySelector('#cloud-table').children.length).toBeGreaterThan(0)
 })
 

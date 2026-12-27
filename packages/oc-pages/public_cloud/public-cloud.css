@@ -32,6 +32,17 @@
   z-index: 1;
 }
 
+.cloud-chart-message {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 2rem;
+  text-align: center;
+}
+
 #cloud-splitter {
   height: 14px;
   cursor: row-resize;

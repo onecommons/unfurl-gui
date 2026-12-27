@@ -688,6 +688,14 @@ function mountChart(data: Datum) {
 }
 
 
+function showChartMessage(text: string) {
+  const message = document.createElement('p')
+  message.className = 'cloud-chart-message'
+  message.dataset.testid = 'cloud-chart-message'
+  message.textContent = text
+  document.querySelector<HTMLElement>('div#chart')!.appendChild(message)
+}
+
 function dismissWelcomeBanner() {
   welcomeBanner!.style.display = 'none'
 }
@@ -903,12 +911,24 @@ export default async function initPublicCloud() {
         return h(CircleTypes, {...this.circle, key: `${this.circle.category}/${this.circle.cloud}`})
       }
       // a record (#graph=<url>), a search (#search=<text>), or the overview
-      return h(CloudGraphInspector, {reportFoundTypes: setFoundTypes})
+      return h(CloudGraphInspector, {hasChart: formattedData.length > 0, reportFoundTypes: setFoundTypes})
     },
   })
 
   tooltipVm = tooltipApp.mount('#tooltip').$refs.tooltip as typeof tooltipVm
   lowerPaneApp.mount('#cloud-table')
+
+  const scrollingElement = document.scrollingElement as HTMLElement
+  scrollingElement.style.overflow = ''
+
+  if(!formattedData.length) {
+    showChartMessage(rawData.failed ?
+      "The chart couldn't be loaded from the cloud map. Reload the page to try again." :
+      'This cloud map has no deployable types to chart. You can still search its records below.')
+    setupSplitter(() => {})
+    return
+  }
+
   /*
    * Handlers rather than the `$on` these used to be wired with -- Vue 3 has no
    * instance event emitter. They go through wrappers because zoomIn/zoomOut and
@@ -939,7 +959,4 @@ export default async function initPublicCloud() {
   }).observe(document.documentElement, {attributes: true, attributeFilter: ['class']})
   setupSplitter(rerenderChart)
   window.addEventListener('resize', _.debounce(rerenderChart, 500))
-
-  const scrollingElement = document.scrollingElement as HTMLElement
-  scrollingElement.style.overflow = ''
 }

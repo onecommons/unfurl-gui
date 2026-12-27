@@ -221,6 +221,7 @@ export default defineComponent({
       default: queryRecords,
     },
     // told the types a search found, for the chart to mark; [] when it ends
+    hasChart: {type: Boolean, default: true},
     reportFoundTypes: {
       type: Function as PropType<(names: string[]) => void>,
       default: () => {},
@@ -917,7 +918,7 @@ export default defineComponent({
       </div>
 
       <div v-else-if="isOverview" class="overview" data-testid="graph-overview">
-        <p class="overview-hint">Select a type on the chart to see its records.</p>
+        <p v-if="hasChart" class="overview-hint">Select a type on the chart to see its records.</p>
         <p v-if="countLinks.length" class="overview-counts" data-testid="graph-counts">This cloudmap holds
           <span v-for="(link, index) in countLinks" :key="link.section"><a :href="link.href" data-testid="graph-count">{{ link.text }}</a>{{ index == countLinks.length - 1 ? '.' : index == countLinks.length - 2 ? ' and ' : ', ' }}</span>
         </p>
