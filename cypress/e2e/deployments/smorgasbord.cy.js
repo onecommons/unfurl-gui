@@ -1,4 +1,5 @@
 import {ALERT_BODY} from '../../support/alerts'
+import {dashboardPath} from '../../support/dashboard-path'
 const GCP_ENVIRONMENT_NAME = Cypress.env('GCP_ENVIRONMENT_NAME')
 const REPOS_NAMESPACE = Cypress.env('REPOS_NAMESPACE')
 const SMORGASBORD_PROJECT = Cypress.env('SMORGASBORD_PROJECT') || 'onecommons/testing/smorgasbord'
@@ -248,5 +249,14 @@ describe('Smorgasbord blueprint test', () => {
         if (changed.length) throw new Error(`saved and reloaded differ:\n${changed.join('\n')}`)
       })
     })
+
+    // the deployments list opens an environment without loading a page
+    cy.visit(dashboardPath('/-/deployments'))
+    cy.contains('a', env).should('be.visible')
+    cy.window().then(win => { win.sawDeployments = true })
+    cy.contains('a', env).click()
+    cy.location('pathname').should('include', `/-/environments/${env}`)
+    cy.contains('button', 'Add External Resource').should('exist')
+    cy.window().should('have.property', 'sawDeployments', true)
   })
 })

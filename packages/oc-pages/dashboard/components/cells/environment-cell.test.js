@@ -39,3 +39,20 @@ it('shows no provider when the dashboard records none', async () => {
     await flushPromises()
     expect(wrapper.findComponent({name: 'DetectIcon'}).exists()).toBe(false)
 })
+
+it.each([
+    ['opens in the dashboard without a page load', false, {name: 'dashboardEnvironments', params: {name: 'prod'}}, undefined],
+    ['loads the dashboard from another page', true, undefined, expect.stringContaining('/-/environments/prod')],
+])('%s', async (_, noRouter, to, href) => {
+    fetchDashboardProviders.mockResolvedValue({providersByEnvironment: {}})
+    const RouterLink = {name: 'RouterLink', props: ['to'], template: '<a><slot/></a>'}
+    const wrapper = mount(EnvironmentCell, {
+        props: {environment: {name: 'prod'}, noRouter},
+        global: {mocks: {$store}, components: {RouterLink}},
+    })
+    await flushPromises()
+    const link = wrapper.findComponent({name: 'RouterLink'})
+    expect(link.exists() ? link.props('to') : undefined).toEqual(to)
+    expect(wrapper.find('a').attributes('href')).toEqual(href)
+    expect(wrapper.text()).toContain('prod')
+})

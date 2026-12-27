@@ -6,8 +6,9 @@ import {mapGetters, mapMutations} from 'vuex'
 import {DetectIcon} from 'oc_vue_shared/components/oc'
 import {fetchDashboardProviders} from 'oc_vue_shared/client_utils/environments'
 import {projectPathToHomeRoute} from 'oc_vue_shared/client_utils/dashboard'
+import DashboardRouterLink from '../dashboard-router-link.vue'
 export default defineComponent({
-    components: { DetectIcon },
+    components: { DetectIcon, DashboardRouterLink },
     props: {
         // null when a merge request names an environment that does not exist
         environment: Object as PropType<Record<string, any> | null>,
@@ -19,10 +20,10 @@ export default defineComponent({
     computed: {
         ...mapGetters(['getHomeProjectPath']),
         destination() {
-            if((this.$props?.environment?.name ?? 'defaults') == 'defaults') return {href: undefined}
+            if((this.$props?.environment?.name ?? 'defaults') == 'defaults') return undefined
             return this.noRouter ?
-                {href: `${projectPathToHomeRoute(this.getHomeProjectPath)}/-/environments/${this.$props?.environment?.name}`} :
-                this.$router.resolve({name: routes.OC_DASHBOARD_ENVIRONMENTS, params: {name: this.$props?.environment?.name}})
+                `${projectPathToHomeRoute(this.getHomeProjectPath)}/-/environments/${this.$props?.environment?.name}` :
+                {to: {name: routes.OC_DASHBOARD_ENVIRONMENTS, params: {name: this.$props?.environment?.name}}}
         },
         primaryProvider() {
             return this.environment?.primary_provider?.type || this.recordedPrimaryProvider
@@ -60,12 +61,12 @@ export default defineComponent({
 })
 </script>
 <template>
-    <a v-if="environment" :href="destination.href">
+    <dashboard-router-link v-if="environment" :noRouter="noRouter" :href="destination">
         <div class="status-item font-weight-bold">
             <detect-icon :size="20" v-if="primaryProvider" :type="primaryProvider"/>
             <div class="gl-ml-2 environment-name" :title="environment.name">{{environment.name}}</div>
         </div>
-    </a>
+    </dashboard-router-link>
 </template>
 <style scoped>
 .status-item {
