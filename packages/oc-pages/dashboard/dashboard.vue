@@ -5,6 +5,11 @@ import {notFoundError} from 'oc_vue_shared/client_utils/error'
 import {GlLoadingIcon, GlModal} from '@gitlab/ui'
 import {LocalDeploy} from 'oc_vue_shared/components/oc'
 import DashboardDeployDialog from './components/dashboard-deploy-dialog.vue'
+import {OC_DASHBOARD_HOME, OC_DASHBOARD_DEPLOYMENTS_INDEX} from './router/constants'
+
+// the pages that can show some of the deployments while the rest load; the
+// others look up a deployment, or check that an environment has none
+const PARTIAL_PAGES: unknown[] = [OC_DASHBOARD_HOME, OC_DASHBOARD_DEPLOYMENTS_INDEX]
 
 export function pollableDashboardItem(item: {deployment?: unknown, environment?: unknown} | null | undefined) {
     return Boolean(item?.deployment && item?.environment)
@@ -17,6 +22,7 @@ export default defineComponent({
     methods: {
         ...mapActions([
             'loadDashboard',
+            'loadDashboardInSteps',
             'handleResize',
             'populateJobsList',
             'populateDeploymentItems',
@@ -37,10 +43,14 @@ export default defineComponent({
     computed: {
         ...mapGetters([
             'isDashboardLoaded',
+            'deploymentsProgress',
             'getDashboardItems',
             'getHomeProjectPath',
             'getUsername',
         ]),
+        showPage() {
+            return this.isLoaded || Boolean(this.deploymentsProgress && PARTIAL_PAGES.includes(this.$route.name))
+        },
         cloneInstructions: {
             get() {
                 return this.$route.hash == '#clone-instructions'
@@ -72,7 +82,11 @@ export default defineComponent({
 
 
         try {
-            await this.loadDashboard()
+            if(this.standalone && PARTIAL_PAGES.includes(this.$route.name) && !sessionStorage['trigger-deployment']) {
+                await this.loadDashboardInSteps()
+            } else {
+                await this.loadDashboard()
+            }
         } catch(e) {
             if(currentNamespace != this.getUsername) {
                 notFoundError()
@@ -146,7 +160,11 @@ export default defineComponent({
         </gl-modal>
         <oc-experimental-settings-indicator />
         <oc-unfurl-gui-errors />
-        <gl-loading-icon v-if="!isLoaded" label="Loading" size="lg" style="margin-top: 5em;" />
+        <div v-if="deploymentsProgress" class="gl-flex gl-justify-center gl-items-center gl-my-3" role="status" data-testid="deployments-progress">
+            <gl-loading-icon class="gl-mr-2" />
+            {{ __('Loading deployments:') }} {{ deploymentsProgress.loaded }} / {{ deploymentsProgress.total }}
+        </div>
+        <gl-loading-icon v-if="!showPage" label="Loading" size="lg" style="margin-top: 5em;" />
         <router-view v-else-if="!doNotRender"/>
         <dashboard-deploy-dialog v-if="standalone" />
     </div>

@@ -41,22 +41,31 @@ interface ResourceRef {
 }
 
 const state = (): State => ({deployments: [], deploymentHooks: [], shareStates: {}});
-const mutations = {
-    setDeployments(state: State, deployments: DeploymentDict[]) {
-        for(const deployment of deployments) {
-            for(const key of Object.keys(deployment)) {
-                for(const entry of Object.values(deployment[key] || {}) as unknown[]) {
-                    if(typeof entry == 'string') continue
-                    if(!entry) continue
-                    try {
-                        localNormalize(entry, key, deployment)
-                    } catch(e) {
-                        console.error((e as Error).message)
-                    }
-                }
+
+function normalizeEntries(deployment: DeploymentDict) {
+    for(const key of Object.keys(deployment)) {
+        for(const entry of Object.values(deployment[key] || {}) as unknown[]) {
+            if(typeof entry == 'string') continue
+            if(!entry) continue
+            try {
+                localNormalize(entry, key, deployment)
+            } catch(e) {
+                console.error((e as Error).message)
             }
         }
+    }
+}
+
+const mutations = {
+    setDeployments(state: State, deployments: DeploymentDict[]) {
+        deployments.forEach(normalizeEntries)
         state.deployments = deployments;
+    },
+
+    // the ones already there may be frozen by the dashboard
+    addDeployment(state: State, deployment: DeploymentDict) {
+        normalizeEntries(deployment)
+        state.deployments = [...state.deployments, deployment]
     },
 
     onDeploy(state: State, cb: DeploymentHook) {

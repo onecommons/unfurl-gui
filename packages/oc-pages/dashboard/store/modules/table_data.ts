@@ -1,5 +1,7 @@
 import {deepFreeze, freeze} from 'oc_vue_shared/client_utils/misc'
 import {fetchProjectInfo, fetchLastCommit, getOrFetchCurrentBranch} from 'oc_vue_shared/client_utils/projects'
+import {fetchEnvironmentDeployment, deploymentErrorReport} from 'oc_vue_shared/client_utils/environments'
+import type {DeploymentError} from 'oc_vue_shared/client_utils/environments'
 import {useImportedStateOnBreakpointOrElse} from 'oc_vue_shared/storage-keys'
 
 import type {ActionContext, Module} from '@gitlab/vuex-vue3'
@@ -28,12 +30,15 @@ export interface DashboardItem {
 
 interface State {
     loaded: boolean
+    // while the deployments are loaded one at a time
+    progress: {loaded: number, total: number} | null
     counters: Counters
     items: DashboardItem[]
 }
 
 const state = (): State => ({
     loaded: false,
+    progress: null,
     counters: {deployments: 0, applications: 0, environments: 0, totalDeployments: 0},
     items: []
 })
@@ -41,6 +46,9 @@ const state = (): State => ({
 const mutations = {
     setDashboardLoaded(state: State, loaded: boolean) {
         state.loaded = loaded
+    },
+    setDeploymentsProgress(state: State, progress: State['progress']) {
+        state.progress = progress
     },
     setDashboardCounters(state: State, counters: Counters) {
         state.counters = counters
@@ -51,12 +59,54 @@ const mutations = {
 }
 const actions = {
     async loadDashboard({commit, dispatch, rootGetters}: ActionContext<State, any>) {
+        ++loads
         commit('setDashboardLoaded', false)
+        commit('setDeploymentsProgress', null)
 
         await useImportedStateOnBreakpointOrElse('loadDashboard', async() => {
             await dispatch('ocFetchEnvironments', {fullPath: rootGetters.getHomeProjectPath, staleOk: true});
         })
 
+        await dispatch('listDashboardItems')
+        commit('setDashboardLoaded', true)
+        dispatch('checkDashboardCommit')
+    },
+
+    // Loads the dashboard in steps, for a server that exports every deployment
+    // on each load: the environments, then one deployment at a time, listing
+    // each as it arrives. Stops if loadDashboard is called meanwhile, since
+    // that loads them all.
+    async loadDashboardInSteps({commit, dispatch, rootGetters}: ActionContext<State, any>) {
+        const load = ++loads
+        const fullPath = rootGetters.getHomeProjectPath
+        commit('setDashboardLoaded', false)
+        await dispatch('ocFetchEnvironments', {fullPath, staleOk: true, includeDeployments: false})
+        if(load != loads) return
+
+        const deploymentPaths = rootGetters.allDeploymentPaths || [] // none if the export failed
+        const total = deploymentPaths.length
+        await dispatch('listDashboardItems', {populate: true})
+        commit('setDeploymentsProgress', {loaded: 0, total})
+
+        const branch = await getOrFetchCurrentBranch(encodeURIComponent(fullPath))
+        const lastCommitResult = await fetchLastCommit(fullPath, branch)
+        const failed: DeploymentError[] = []
+        for(const [i, {name: deploymentPath}] of deploymentPaths.entries()) {
+            const {deployment, errors} = await fetchEnvironmentDeployment({fullPath, branch, deploymentPath, deploymentPaths, lastCommitResult})
+            if(load != loads) return
+            failed.push(...errors)
+            if(deployment) commit('addDeployment', deployment)
+            commit('setDeploymentsProgress', {loaded: i + 1, total})
+            await dispatch('listDashboardItems', {populate: true})
+        }
+        const {message, ...report} = deploymentErrorReport(failed) || {}
+        if(message) commit('createError', {message, ...report})
+        commit('setDeploymentsProgress', null)
+        commit('setDashboardLoaded', true)
+        dispatch('checkDashboardCommit')
+    },
+
+    listDashboardItems({commit, dispatch, rootGetters}: ActionContext<State, any>, {populate}: {populate?: boolean} = {}) {
         const items: DashboardItem[] = [];
         let deployments = 0
         let applications = 0
@@ -176,10 +226,10 @@ const actions = {
         }
         applications = Object.keys(applicationNames).length
 
+        // on a page already showing, a row can't be drawn before its deployment item exists
+        if(populate) dispatch('populateDeploymentItems', items)
         commit('setDashboardItems', items)
         commit('setDashboardCounters', {deployments, applications, environments: environmentsCount, totalDeployments})
-        commit('setDashboardLoaded', true)
-        dispatch('checkDashboardCommit')
     },
 
     // loadDashboard exports at the commit this tab last saw, without waiting
@@ -216,9 +266,11 @@ const actions = {
 }
 
 let refreshing = false
+let loads = 0
 
 const getters = {
     isDashboardLoaded(state: State) {return state.loaded},
+    deploymentsProgress(state: State) {return state.progress},
     getDashboardItems(state: State) {return state.items},
     runningDeploymentsCount(state: State) {return state.counters.deployments},
     totalDeploymentsCount(state: State, _a: unknown, _b: unknown, rootGetters: any) {return state.counters.totalDeployments + rootGetters.mergeRequests.length},

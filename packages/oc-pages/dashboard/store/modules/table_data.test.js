@@ -1,4 +1,5 @@
 import {fetchProjectInfo, fetchLastCommit, getOrFetchCurrentBranch} from 'oc_vue_shared/client_utils/projects'
+import {unfurlServerExport} from 'oc_vue_shared/client_utils/unfurl-server'
 import tableData from './table_data'
 
 jest.mock('oc_vue_shared/client_utils/projects', () => ({
@@ -6,6 +7,8 @@ jest.mock('oc_vue_shared/client_utils/projects', () => ({
     getOrFetchCurrentBranch: jest.fn(async () => 'main'),
     fetchLastCommit: jest.fn(async () => ['abc', 'main', 0, false]),
 }))
+
+jest.mock('oc_vue_shared/client_utils/unfurl-server', () => ({unfurlServerExport: jest.fn()}))
 
 const {mutations, actions, getters} = tableData
 
@@ -25,7 +28,9 @@ function load(dictionaries, {lastPipeline = () => null, withDefaults = null} = {
     const state = tableData.state()
     const ctx = {
         commit: jest.fn((name, payload) => mutations[name]?.(state, payload)),
-        dispatch: jest.fn(),
+        dispatch: jest.fn(async name => {
+            if(name == 'listDashboardItems') return actions.listDashboardItems(ctx)
+        }),
         rootGetters: {
             getHomeProjectPath: 'org/dash',
             getEnvironments: environments,
@@ -142,5 +147,84 @@ describe('checkDashboardCommit', () => {
         fetchLastCommit.mockResolvedValueOnce(['abc', 'main', 0, false])
         const ctx = await check()
         expect(ctx.dispatch).not.toHaveBeenCalled()
+    })
+})
+
+describe('loadDashboardInSteps', () => {
+    const paths = ['one', 'two', 'three'].map(name => ({name: `environments/prod/${name}`, environment: 'prod'}))
+    const exported = name => {
+        const {_environment, ...dict} = deploymentDict(name, 'prod')
+        return dict
+    }
+
+    function setup() {
+        const state = tableData.state()
+        const dictionaries = []
+        const steps = []
+        let populated
+        const ctx = {
+            state,
+            commit: jest.fn((name, payload) => {
+                if(name == 'addDeployment') dictionaries.push(payload)
+                mutations[name]?.(state, payload)
+            }),
+            dispatch: jest.fn(async (name, payload) => {
+                if(name == 'populateDeploymentItems') populated = payload
+                if(name == 'listDashboardItems') {
+                    await actions.listDashboardItems(ctx, payload)
+                    if(payload?.populate) {
+                        expect(populated).toBe(state.items)
+                        steps.push([names(state), state.progress?.loaded])
+                    }
+                }
+            }),
+            rootGetters: {
+                getHomeProjectPath: 'org/dash',
+                getEnvironments: environments,
+                get getDeploymentDictionaries() {return dictionaries},
+                allDeploymentPaths: paths,
+                lookupEnvironment: () => undefined,
+                lookupLastRecordedPipeline: () => null,
+            },
+        }
+        return {state, ctx, steps}
+    }
+
+    const names = state => state.items.filter(i => i.deployment).map(i => i.deployment.name)
+
+    it('shows the environments, then each deployment as it arrives, and reports the one that failed', async () => {
+        unfurlServerExport.mockImplementation(async ({deploymentPath}) => {
+            const name = deploymentPath.split('/').pop()
+            if(name == 'two') throw new Error('500')
+            return exported(name)
+        })
+        const {state, ctx, steps} = setup()
+        await actions.loadDashboardInSteps(ctx)
+
+        expect(ctx.dispatch).toHaveBeenCalledWith('ocFetchEnvironments', expect.objectContaining({includeDeployments: false}))
+        expect(steps).toEqual([
+            [[], undefined],
+            [['one'], 1],
+            [['one'], 2],
+            [['one', 'three'], 3],
+        ])
+        expect(ctx.commit).toHaveBeenCalledWith('createError', expect.objectContaining({
+            severity: 'major',
+            message: 'An error occurred while fetching deployments. Unable to display two due to errors.',
+        }))
+        expect(state).toMatchObject({loaded: true, progress: null})
+    })
+
+    it('stops when the whole dashboard is loaded meanwhile, so nothing is listed twice', async () => {
+        const {state, ctx} = setup()
+        unfurlServerExport.mockClear().mockImplementation(async ({deploymentPath}) => {
+            if(deploymentPath.endsWith('two')) await actions.loadDashboard(ctx)
+            return exported(deploymentPath.split('/').pop())
+        })
+        await actions.loadDashboardInSteps(ctx)
+
+        expect(unfurlServerExport).toHaveBeenCalledTimes(2)
+        expect(names(state)).toEqual(['one'])
+        expect(state).toMatchObject({loaded: true, progress: null})
     })
 })

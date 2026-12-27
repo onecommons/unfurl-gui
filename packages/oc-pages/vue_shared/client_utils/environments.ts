@@ -42,7 +42,12 @@ export interface LoadError {
     severity: 'critical' | 'major' | 'minor'
 }
 
-interface DeploymentError {
+export interface DeploymentPath {
+    name: string
+    environment: string
+}
+
+export interface DeploymentError {
     deployment: string
     detail: string
     url?: string
@@ -268,6 +273,77 @@ function knownCommit(projectPath: string, branch: string | undefined): LastCommi
     return [stored.commit, branch, stored.queueid]
 }
 
+// Prepares exported deployments for the store, returning what's wrong with those
+// that failed to export or can't be read.
+function normalizeDeployments(deployments: any[], deploymentPaths: DeploymentPath[]): DeploymentError[] {
+    const deploymentErrors: DeploymentError[] = []
+    deployments.forEach(deployment => {
+        if(deployment.error) {
+            deploymentErrors.push({
+                detail: `Error occured while exporting a deployment`,
+                deployment: deployment.deployment,
+                url: deployment.deployment.replace(/^(..\/)*/, window.location.origin + '/'),
+                error: deployment.error
+            })
+            return
+        }
+        try {
+            const [deploymentName, deploymentObject] = Object.entries(deployment.Deployment)[0]
+
+            const environment = deploymentPaths.find(dp => (new RegExp(`(/|^)${deploymentName}$`).test(dp.name)))!.environment
+            deployment._environment = environment || 'defautlts'
+
+            if(deployment.ResourceType) {
+                Object.values(deployment.ResourceType).forEach(rt => localNormalize(rt, 'ResourceType', deployment))
+            }
+
+            localNormalize(deploymentObject, 'Deployment', deployment)
+        } catch(e) {
+            deploymentErrors.push({
+                deployment: (Object.values(deployment.Deployment || {})[0] as {title?: string} | undefined)?.title || 'a deployment',
+                detail: 'Unexpected shape for deployment',
+                error: (e as Error).message,
+            })
+        }
+    })
+    return deploymentErrors
+}
+
+export function deploymentErrorReport(deploymentErrors: DeploymentError[]): LoadError | null {
+    if(!deploymentErrors.length) return null
+    const message = deploymentErrors.length == 1
+        ? 'An error occurred while fetching deployments.'
+        : `${deploymentErrors.length} errors occurred while fetching deployments.`
+    return {
+        message: `${message} Unable to display ${deploymentErrors.map(de => de.deployment.split('/').pop()).join(', ')} due to errors.`,
+        context: deploymentErrors,
+        severity: 'major'
+    }
+}
+
+// Exports one deployment, as fetchEnvironments does for all of them at once. A
+// failure is returned, so that it doesn't stop the caller loading the others.
+export async function fetchEnvironmentDeployment(options: {
+    fullPath: string
+    branch?: string
+    deploymentPath: string
+    deploymentPaths: DeploymentPath[]
+    lastCommitResult?: LastCommitResult | Promise<LastCommitResult>
+}): Promise<{deployment?: any, errors: DeploymentError[]}> {
+    const {fullPath, branch, deploymentPath, deploymentPaths, lastCommitResult} = options
+    let deployment: any
+    try {
+        deployment = await unfurlServerExport({
+            format: 'deployment', projectPath: fullPath, deploymentPath, branch, lastCommitResult,
+        })
+    } catch(e) {
+        const details = (e as {response?: {data?: unknown}}).response?.data
+        deployment = {deployment: deploymentPath, error: details || (e as Error).message}
+    }
+    const errors = normalizeDeployments([deployment], deploymentPaths)
+    return errors.length ? {errors} : {deployment, errors}
+}
+
 export async function fetchEnvironments(options: {
     fullPath: string
     includeDeployments?: boolean
@@ -353,7 +429,7 @@ export async function fetchEnvironments(options: {
         })
     }
 
-    const deploymentPaths = Object.values(data!.DeploymentPath) as {name: string, environment: string}[]
+    const deploymentPaths = Object.values(data!.DeploymentPath) as DeploymentPath[]
 
     const defaults = data!.DeploymentEnvironment.defaults
 
@@ -391,50 +467,9 @@ export async function fetchEnvironments(options: {
             })
         }
 
-        deployments.forEach(deployment => {
-            if(deployment.error) {
-                deploymentErrors.push({
-                    detail: `Error occured while exporting a deployment`,
-                    deployment: deployment.deployment,
-                    url: deployment.deployment.replace(/^(..\/)*/, window.location.origin + '/'),
-                    error: deployment.error
-                })
-                return
-            }
-            try {
-                const [deploymentName, deploymentObject] = Object.entries(deployment.Deployment)[0]
-
-                const environment = deploymentPaths.find(dp => (new RegExp(`(/|^)${deploymentName}$`).test(dp.name)))!.environment
-                deployment._environment = environment || 'defautlts'
-
-                if(deployment.ResourceType) {
-                    Object.values(deployment.ResourceType).forEach(rt => localNormalize(rt, 'ResourceType', deployment))
-                }
-
-                localNormalize(deploymentObject, 'Deployment', deployment)
-            } catch(e) {
-                deploymentErrors.push({
-                    deployment: (Object.values(deployment.Deployment)[0] as {title: string}).title,
-                    detail: 'Unexpected shape for deployment',
-                    error: (e as Error).message,
-                })
-            }
-        })
-        if(deploymentErrors.length > 0) {
-            let message = ''
-            if (deploymentErrors.length == 1) {
-                message = 'An error occurred while fetching deployments.'
-            } else {
-                message = `${deploymentErrors.length} errors occurred while fetching deployments.`
-            }
-
-            message += ` Unable to display ${deploymentErrors.map(de => de.deployment.split('/').pop()).join(', ')} due to errors.`
-            errors.push({
-                message,
-                context: deploymentErrors,
-                severity: 'major'
-            })
-        }
+        deploymentErrors.push(...normalizeDeployments(deployments, deploymentPaths))
+        const report = deploymentErrorReport(deploymentErrors)
+        if(report) errors.push(report)
         result.deployments = deployments
     }
 
