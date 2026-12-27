@@ -105,6 +105,45 @@ describe('patchEnv', () => {
         }
     })
 
+    describe('called while an earlier save is being sent', () => {
+        const sent = () => axios.patch.mock.calls.map(([, {variables_attributes}]) => variables_attributes)
+        const settle = () => new Promise(resolve => setTimeout(resolve, 20))
+        let answers
+        beforeEach(() => {
+            answers = []
+            axios.patch.mockImplementation(() => new Promise((resolve, reject) => answers.push({resolve, reject})))
+        })
+
+        it('sends the later values once the first is done, by the ids it created', async () => {
+            const first = envvars.patchEnv({A: 'a'}, 'prod', 'org/dash', 0)
+            await settle()
+            const second = envvars.patchEnv({A: 'a2', B: 'b'}, 'prod', 'org/dash', 0)
+            await settle()
+            expect(sent()).toHaveLength(1)
+
+            answers[0].resolve({data: {variables: [{id: 9, key: 'A', value: 'a', environment_scope: 'prod'}]}})
+            await first
+            await settle()
+            expect(sent()[1]).toEqual([expect.objectContaining({id: 9, key: 'A', value: 'a2'}), expect.objectContaining({key: 'B', value: 'b'})])
+
+            answers[1].resolve({data: {variables: [], from: 'second'}})
+            await expect(second).resolves.toMatchObject({from: 'second'})
+        })
+
+        it('still sends them when the first fails', async () => {
+            const first = envvars.patchEnv({A: 'a'}, 'prod', 'org/dash', 0)
+            const failed = expect(first).rejects.toThrow('422')
+            await settle()
+            const second = envvars.patchEnv({B: 'b'}, 'prod', 'org/dash', 0)
+            answers[0].reject(new Error('422'))
+            await failed
+            await settle()
+            expect(sent()[1].map(v => v.key)).toEqual(['B'])
+            answers[1].resolve({data: {variables: []}})
+            await second
+        })
+    })
+
     it('rejects a name GitLab would refuse', async () => {
         await expect(envvars.patchEnv({'bad-name': 'x'}, 'prod', 'org/dash', 0)).rejects.toThrow('does not match')
     })
