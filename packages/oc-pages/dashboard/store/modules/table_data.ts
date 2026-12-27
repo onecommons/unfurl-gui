@@ -85,8 +85,11 @@ const actions = {
          */
         const environments: Json[] = [...rootGetters.getEnvironments]
 
-        if(rootGetters.getDeploymentDictionaries.some((dep: Json) => dep._environment == 'defaults')) {
-            environments.push(rootGetters.lookupEnvironment('defaults'))
+        // 'defaults' is never in that list, and neither is an environment whose
+        // export failed: its deployments may have loaded all the same
+        for(const {_environment: name} of rootGetters.getDeploymentDictionaries as Json[]) {
+            if(!name || environments.some(env => env.name == name)) continue
+            environments.push(rootGetters.lookupEnvironment(name) || {name})
         }
 
         for(const environment of environments) {

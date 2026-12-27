@@ -93,6 +93,14 @@ describe('loadDashboard', () => {
         expect(environments).toHaveLength(2)
     })
 
+    // one broken deployment can fail the export of every environment
+    it('lists the deployments of an environment that failed to load', async () => {
+        const failed = {deployment: 'environments/prod/bad', error: 'Internal Error'}
+        const {state} = await load([failed, deploymentDict('app', 'defaults'), deploymentDict('other', 'broken')])
+        expect(state.items.map(i => i.id)).toEqual(['prod', 'staging', 'defaults.app.web', 'broken.other.web'])
+        expect(state.loaded).toBe(true)
+    })
+
     it('looks up a project icon when the blueprint has none', async () => {
         fetchProjectInfo.mockResolvedValue({avatar_url: 'avatar.png'})
         const {state} = await load([deploymentDict('app', 'prod', {ApplicationBlueprint: {bp: {name: 'app-app'}}})])
