@@ -377,9 +377,8 @@ export async function fetchEnvironments(options: {
             branch,
             setCurrentBranch,
             // Pre-fetch the branch HEAD so the export carries a known-fresh
-            // commit. If a local deploy left the working tree dirty,
-            // /branches returns `<sha>-dirty` and the rust+python caches
-            // both bypass so the deployment status reflects the new state.
+            // commit. A local server exports again if a file changed, as a
+            // deploy changes ensemble.yaml, whatever commit this names.
             lastCommitResult: (staleOk && knownCommit(projectPath, branch)) || fetchLastCommit(projectPath, branch),
         })
     } catch(_e) {

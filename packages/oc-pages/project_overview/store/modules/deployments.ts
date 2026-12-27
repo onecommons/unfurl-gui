@@ -518,9 +518,9 @@ const actions = {
 
         try {
             // Pre-fetch the branch HEAD so the export request carries a known-
-            // fresh latest_commit. If a local deploy left the working tree
-            // dirty, /branches returns `<sha>-dirty` and the rust proxy
-            // bypasses its cache so we see the updated deployment status.
+            // fresh latest_commit. A local server exports again if a file
+            // changed, as a deploy changes ensemble.yaml, whatever commit
+            // this names.
             deployment = await unfurlServerExport({
                 format,
                 projectPath,

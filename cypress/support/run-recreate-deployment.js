@@ -486,9 +486,8 @@ Cypress.Commands.add('recreateDeployment', options => {
           })
         })
         // The deploy CLI writes lastJob to ensemble.yaml without committing.
-        // Server-side, /branches now reports `<sha>-dirty` and the rust proxy
-        // bypasses its cache for `-dirty`-suffixed latest_commit values, so a
-        // plain reload picks up the post-deploy state without any cache POST.
+        // The local server exports again when a file changed, so a plain reload
+        // picks up the post-deploy state without any cache POST.
         cy.reload()
         // withStore waits for the environments; the deployment fills in after
         cy.withStore()
