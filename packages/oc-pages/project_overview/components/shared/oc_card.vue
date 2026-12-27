@@ -304,8 +304,8 @@ export default defineComponent({
                                         <div class="gl-ml-2">{{ badgeHeaderText }}</div>
 
                                     </gl-badge>
-                                    <!-- size comes from statusIconProps; Vue 3 lets the later binding win -->
-                                    <status-icon :state="card.state" :status="status" :card="card" display-text v-bind="statusIconProps" />
+                                    <!-- after statusIconProps, whose size is the validation icon's: Vue 3 lets the later binding win -->
+                                    <status-icon :state="card.state" :status="status" :card="card" display-text v-bind="statusIconProps" :size="16" />
                                 </slot>
                             </div>
                         </div>

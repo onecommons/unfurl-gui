@@ -274,7 +274,8 @@ export default defineComponent({
     font-size: 0.9em;
 }
 
-.gl-dark .vjs-tree {
-    filter: invert(1) hue-rotate(180deg) brightness(1.1);
+/* the library's own dark hover: its text is the cell's color, too light for the light one */
+.gl-dark .value-column :deep(.vjs-tree-node:hover) {
+    background-color: #2e4558;
 }
 </style>
