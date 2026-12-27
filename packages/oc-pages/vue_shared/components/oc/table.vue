@@ -29,6 +29,14 @@ function searchMatchingFunction(_cellContent: unknown, searchKey: string) {
   }
 }
 
+// Names the group of rows that a row expands and collapses with: its siblings
+// in the same column.
+function siblingsKey(row: Row): string {
+  const path = [row._key]
+  for(let parent = row._parent; parent; parent = parent._parent) path.push(parent._group, parent._key)
+  return JSON.stringify(path)
+}
+
 function* expandRows(fields: TableField[], children: Row[], _depth = 0, parent: Row | null = null): Generator<Row> {
   if(fields.length == 0) return;
   const field = fields[0]
@@ -50,6 +58,7 @@ function* expandRows(fields: TableField[], children: Row[], _depth = 0, parent: 
         _childrenByGroup: {},
         _totalChildren: 0,
         _key: columnName,
+        _group: key,
         _expanded: _depth == 0,
         _depth,
         _controlNodes: []
@@ -242,6 +251,14 @@ export default defineComponent({
     };
   },
   watch: {
+    // new data makes new rows: keep open what was open, with any new siblings
+    _items(rows: Row[], oldRows: Row[]) {
+      const open = new Set(oldRows.filter(row => row._depth > 0 && row._expanded).map(siblingsKey))
+      if(!open.size) return
+      for(const row of rows) {
+        if(row._depth > 0 && open.has(siblingsKey(row))) row._expanded = true
+      }
+    },
     filter(val) {
       this.matchedResults = this.onFilterChange(val);
       this.debouncedSearch();

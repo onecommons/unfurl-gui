@@ -58,4 +58,24 @@ describe('table rows', () => {
         wrapper.vm.toggleExpanded(0, 1)
         expect(visible.value).toBe(collapsed)
     })
+
+    // the dashboard adds deployments as they load, and refreshes them later
+    test('stay expanded when the data changes, along with new siblings', async () => {
+        const wrapper = shallowMount(TableComponent, {
+            props: {items, fields},
+            global: {plugins: [new Vuex.Store({})]},
+        })
+        const visible = () => wrapper.vm._items.filter(row => wrapper.vm.filterFn(row)).map(row => row.deployment)
+        wrapper.vm.toggleExpanded(0, 1)
+        expect(visible()).toEqual([undefined, 'a', 'b', 'c'])
+
+        const more = [...items, {environment: 'gcp', deployment: 'd', context: {}}, {environment: 'aws', deployment: 'e', context: {}}]
+        await wrapper.setProps({items: more})
+        // aws was not expanded
+        expect(visible()).toEqual([undefined, 'a', 'b', 'd', undefined])
+
+        wrapper.vm.toggleExpanded(0, 1)
+        await wrapper.setProps({items})
+        expect(visible()).toEqual([undefined, 'c'])
+    })
 })
