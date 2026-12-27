@@ -1,6 +1,6 @@
 import {uniq} from 'lodash'
 import {unfurlServerExport} from 'oc_vue_shared/client_utils/unfurl-server'
-import {fetchLastCommit} from 'oc_vue_shared/client_utils/projects'
+import {fetchLastCommit, setProjectCurrentBranch} from 'oc_vue_shared/client_utils/projects'
 import {localNormalize, dependencyVisibility} from 'oc_vue_shared/lib/normalize'
 import {applyInputsSchema, applyRequirementsFilter} from 'oc_vue_shared/lib/node-filter'
 import { repoToExportParams, fetchTypeRepositories, unfurlServerGetTypes } from  'oc_vue_shared/client_utils/unfurl-server'
@@ -141,8 +141,60 @@ const mutations = {
     }
 
 }
+interface BlueprintSource {
+    projectPath: string
+    blueprintPath?: string
+    branch?: string
+}
+
+function exportBlueprint({projectPath, blueprintPath, branch}: BlueprintSource, {rootGetters}: Context, options: {
+    setCurrentBranch: boolean
+    lastCommitResult?: LastCommitResult | Promise<LastCommitResult | undefined>
+}): Promise<Json | undefined> {
+    const {projectPath: viewedProject, projectVisibility} = rootGetters.getGlobalVars || {}
+    return unfurlServerExport({
+        format: 'blueprint',
+        projectPath,
+        deploymentPath: blueprintPath,
+        sendCredentials: !(viewedProject == projectPath && projectVisibility == 'public'),
+        branch,
+        ...options,
+    })
+}
+
+// The export prefetchProject started, until the first fetchProject takes it
+let prefetched: {key: string, root: Promise<Json | undefined>} | undefined
+
+const prefetchKey = ({projectPath, blueprintPath, branch}: BlueprintSource) =>
+    JSON.stringify([projectPath, blueprintPath || null, branch || null])
+
+function takePrefetched(source: BlueprintSource): Promise<Json | undefined> | undefined {
+    const taken = prefetched
+    prefetched = undefined
+    return taken?.key == prefetchKey(source) ? taken.root : undefined
+}
+
 const actions = {
-    async fetchProject({state, commit, dispatch, rootGetters}: Context, params: {
+    /**
+     * Starts the export the page's first fetchProject will need, while the
+     * deployment is still loading. That deployment may name another version of
+     * the blueprint: fetchProject then ignores this one and exports its own.
+     */
+    prefetchProject(context: Context, source: BlueprintSource) {
+        const root = exportBlueprint(source, context, {
+            // recorded by fetchProject, if it uses this
+            setCurrentBranch: false,
+            lastCommitResult: fetchLastCommit(source.projectPath, source.branch).catch(e => {
+                console.warn('@prefetchProject: skipping freshness check after fetchLastCommit error', e)
+                return undefined
+            }),
+        })
+        // fetchProject reports the error, if it uses this
+        root.catch(() => {})
+        prefetched = {key: prefetchKey(source), root}
+    },
+
+    async fetchProject(context: Context, params: {
         projectPath: string
         blueprintPath?: string
         projectGlobal?: unknown
@@ -150,6 +202,7 @@ const actions = {
         branch?: string
         forEditing?: boolean
     }) {
+        const {state, commit, dispatch} = context
         let {projectPath, blueprintPath, projectGlobal, shouldMerge, branch, forEditing} = {shouldMerge: false, ...params}
         const format = 'blueprint'
 
@@ -166,13 +219,15 @@ const actions = {
             } catch(e) {}
         }
 
+        const early = takePrefetched({projectPath, blueprintPath, branch})
+
         // When editing, resolve the branch HEAD so the export request runs against
         // a known-fresh commit. On a reload (state.loaded) we can short-circuit
         // entirely if the HEAD hasn't moved and there's no in-flight queue work —
         // the store is still current. First load has to populate the store
         // regardless, so we only forward the resolved tuple in that case.
         let lastCommitResult: LastCommitResult | undefined
-        if (forEditing) {
+        if (forEditing && !early) {
             try {
                 // if branch == "(MISSING)" (set by deployment.packages above, intended for unfurlServerExport() below)) use default branch instead
                 const editBranch = branch == "(MISSING)" ? "" : branch!;
@@ -193,15 +248,10 @@ const actions = {
 
         let root: Json
         try {
-            root = (await unfurlServerExport({
-                format,
-                projectPath,
-                deploymentPath: blueprintPath,
-                sendCredentials: !(rootGetters.getGlobalVars?.projectPath == projectPath && rootGetters.getGlobalVars?.projectVisibility == 'public'),
-                branch,
-                setCurrentBranch,
-                lastCommitResult,
-            }))!
+            root = (await (early || exportBlueprint({projectPath, blueprintPath, branch}, context, {setCurrentBranch, lastCommitResult})))!
+            if(early && setCurrentBranch && root.branch) {
+                setProjectCurrentBranch(encodeURIComponent(projectPath), root.branch)
+            }
         } catch(_e) {
             // TODO handle this from the caller
             const e = _e as Error & {response?: {data?: unknown}}

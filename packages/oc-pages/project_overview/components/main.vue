@@ -48,6 +48,16 @@ export default defineComponent({
             // a route-pinned branch must not overwrite the project's current_branch
             const setCurrentBranch = !branch
 
+            // Only for drafts: a deployment that has run is locked to a version of
+            // the blueprint, which isn't known until the deployment has loaded
+            if(this.$route.name == routes.OC_PROJECT_VIEW_DRAFT_DEPLOYMENT) {
+                this.$store.dispatch('prefetchProject', {
+                    projectPath: this.$projectGlobal.projectPath,
+                    blueprintPath: this.$route.query.blueprintPath,
+                    branch: this.$route.query.bprev,
+                })
+            }
+
             const fetchEnvironments = this.$store.dispatch('ocFetchEnvironments', {projectPath, branch, setCurrentBranch, includeDeployments, only: !includeDeployments && this.$route.params.environment})
                 .catch(err => {
                     console.error('@main.vue', err)

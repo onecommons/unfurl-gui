@@ -1,6 +1,7 @@
 import Vuex from 'vuex'
+import {flushPromises} from '@vue/test-utils'
 import {unfurlServerExport, fetchTypeRepositories, unfurlServerGetTypes} from 'oc_vue_shared/client_utils/unfurl-server'
-import {fetchLastCommit} from 'oc_vue_shared/client_utils/projects'
+import {fetchLastCommit, setProjectCurrentBranch} from 'oc_vue_shared/client_utils/projects'
 import blueprint from './project_application_blueprint'
 
 jest.mock('oc_vue_shared/client_utils/unfurl-server', () => ({
@@ -9,7 +10,7 @@ jest.mock('oc_vue_shared/client_utils/unfurl-server', () => ({
     unfurlServerGetTypes: jest.fn(),
     repoToExportParams: jest.requireActual('oc_vue_shared/client_utils/unfurl-server').repoToExportParams,
 }))
-jest.mock('oc_vue_shared/client_utils/projects', () => ({fetchLastCommit: jest.fn()}))
+jest.mock('oc_vue_shared/client_utils/projects', () => ({fetchLastCommit: jest.fn(), setProjectCurrentBranch: jest.fn()}))
 
 // the module in a store, with the root mutations it commits recorded
 function makeStore(rootGetters = {}) {
@@ -112,6 +113,67 @@ describe('fetchProject', () => {
         const {store} = makeStore({getGlobalVars: {projectPath: 'org/wp', projectVisibility: 'public'}})
         await store.dispatch('fetchProject', {projectPath: 'org/wp'})
         expect(unfurlServerExport).toHaveBeenCalledWith(expect.objectContaining({sendCredentials: false}))
+    })
+})
+
+describe('prefetchProject', () => {
+    beforeEach(() => {
+        unfurlServerExport.mockReset()
+        setProjectCurrentBranch.mockClear()
+        fetchLastCommit.mockClear()
+    })
+
+    it('starts the export without waiting for the commit, and fetchProject uses it once', async () => {
+        let answer
+        unfurlServerExport.mockReturnValueOnce(new Promise(resolve => { answer = resolve }))
+        const {store, state} = makeStore()
+        store.dispatch('prefetchProject', {projectPath: 'org/wp'})
+        expect(unfurlServerExport).toHaveBeenCalledTimes(1)
+        expect(unfurlServerExport).toHaveBeenCalledWith(expect.objectContaining({
+            format: 'blueprint', projectPath: 'org/wp', sendCredentials: true, setCurrentBranch: false, lastCommitResult: expect.any(Promise),
+        }))
+
+        const fetched = store.dispatch('fetchProject', {projectPath: 'org/wp', forEditing: true})
+        answer({...exportRoot(), branch: 'main'})
+        await fetched
+        expect(state.loaded).toBe(true)
+        expect(unfurlServerExport).toHaveBeenCalledTimes(1)
+        expect(fetchLastCommit).toHaveBeenCalledTimes(1)
+        expect(setProjectCurrentBranch).toHaveBeenCalledWith('org%2Fwp', 'main')
+
+        unfurlServerExport.mockResolvedValue(exportRoot())
+        await store.dispatch('fetchProject', {projectPath: 'org/wp', forEditing: true})
+        expect(unfurlServerExport).toHaveBeenCalledTimes(2)
+    })
+
+    it('is ignored when the deployment names another version', async () => {
+        unfurlServerExport.mockResolvedValue({...exportRoot(), branch: 'main'})
+        const {store} = makeStore()
+        store.dispatch('prefetchProject', {projectPath: 'org/wp'})
+        store.commit('setProjectState', {key: 'Deployment', value: {dep: {packages: {'org/wp': {version: 'v2'}}}}})
+        await store.dispatch('fetchProject', {projectPath: 'org/wp', forEditing: true})
+        expect(unfurlServerExport).toHaveBeenCalledTimes(2)
+        expect(unfurlServerExport).toHaveBeenLastCalledWith(expect.objectContaining({branch: 'v2', setCurrentBranch: true}))
+        expect(setProjectCurrentBranch).not.toHaveBeenCalled()
+    })
+
+    it('does not record a branch the page address pins as current', async () => {
+        unfurlServerExport.mockResolvedValue({...exportRoot(), branch: 'pinned'})
+        const {store} = makeStore()
+        store.dispatch('prefetchProject', {projectPath: 'org/wp', branch: 'pinned'})
+        await store.dispatch('fetchProject', {projectPath: 'org/wp', branch: 'pinned', forEditing: true})
+        expect(unfurlServerExport).toHaveBeenCalledTimes(1)
+        expect(setProjectCurrentBranch).not.toHaveBeenCalled()
+    })
+
+    it('leaves a failed export for fetchProject to report', async () => {
+        unfurlServerExport.mockRejectedValue(new Error('500 error'))
+        const {store, recorded} = makeStore()
+        store.dispatch('prefetchProject', {projectPath: 'org/wp'})
+        await flushPromises()
+        expect(recorded.errors).toEqual([])
+        await store.dispatch('fetchProject', {projectPath: 'org/wp', forEditing: true})
+        expect(recorded.errors).toEqual([expect.objectContaining({message: 'An error occurred while exporting org/wp', severity: 'critical'})])
     })
 })
 

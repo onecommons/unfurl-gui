@@ -1,5 +1,6 @@
 import {shallowMount, flushPromises} from '@vue/test-utils'
 import Main from './main.vue'
+import {OC_PROJECT_VIEW_DRAFT_DEPLOYMENT, OC_PROJECT_VIEW_EDIT_DEPLOYMENT, OC_PROJECT_VIEW_HOME} from '../router/constants'
 
 jest.mock('@gitlab/ui', () => new Proxy({}, {
     get(_target, name) {
@@ -30,4 +31,31 @@ it('takes the namespace and the dashboard from the route', async () => {
     await flushPromises()
     expect($store.commit).toHaveBeenCalledWith('setCurrentNamespace', 'org/team')
     expect($store.commit).toHaveBeenCalledWith('setDashboardName', 'mydash')
+})
+
+// they don't depend on each other, and one after the other they were most of a draft page's wait
+it('starts the blueprint export before a draft\'s environments have loaded', async () => {
+    window.gon = {current_user_id: 1, home_project: 'me/dashboard'}
+    const $store = {
+        getters: new Proxy({getHomeProjectPath: 'me/dashboard'}, {has: () => true, get: (t, k) => t[k]}),
+        dispatch: jest.fn(action => action == 'ocFetchEnvironments' ? new Promise(() => {}) : Promise.resolve()),
+        commit: jest.fn(),
+    }
+    const mount = name => shallowMount(Main, {
+        global: {
+            mocks: {$store, $route: {params: {environment: 'aws', slug: 'draft'}, query: {bprev: 'v2'}, name}, $router: {push: jest.fn()}, $projectGlobal: {projectPath: 'org/wp'}},
+            stubs: {RouterView: true},
+        },
+    })
+    mount(OC_PROJECT_VIEW_DRAFT_DEPLOYMENT)
+    await flushPromises()
+    expect($store.dispatch).toHaveBeenCalledWith('prefetchProject', {projectPath: 'org/wp', blueprintPath: undefined, branch: 'v2'})
+
+    for(const name of [OC_PROJECT_VIEW_EDIT_DEPLOYMENT, OC_PROJECT_VIEW_HOME]) {
+        $store.dispatch.mockClear()
+        mount(name)
+        await flushPromises()
+        expect($store.dispatch).toHaveBeenCalledWith('ocFetchEnvironments', expect.anything())
+        expect($store.dispatch).not.toHaveBeenCalledWith('prefetchProject', expect.anything())
+    }
 })
