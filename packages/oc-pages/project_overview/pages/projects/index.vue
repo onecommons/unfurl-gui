@@ -19,6 +19,7 @@ import { blueprintDefaultBranch } from 'oc_vue_shared/mixins/default-branch'
 import { lookupCloudProviderShortName, queryParamVar } from 'oc_vue_shared/util'
 import { createDeploymentTemplate } from '../../store/modules/deployment_template_updates'
 import * as routes from '../../router/constants'
+import { openEditor } from '../../router/open-editor'
 
 const standalone = window.gon.unfurl_gui
 
@@ -72,6 +73,7 @@ export default defineComponent({
             modalNextStatus: true,
             showBannerIntro: true,
             submitting: false,
+            left: false,
             currentTag: null as Tag | null,
             version: null as string | null | undefined,
             mainBranchCommitId: null as string | null | undefined,
@@ -212,7 +214,8 @@ export default defineComponent({
     },
     watch: {
         querySpec(query, oldQuery) {
-            if(this.standalone) return
+            // submitting renames the template, and a navigation here would cancel the editor's
+            if(this.standalone || this.submitting) return
             if(_.isEqual(query, oldQuery)) return
 
             const path = this.$route.path
@@ -274,7 +277,8 @@ export default defineComponent({
         });
     },
     beforeUnmount() {
-        (function() {
+        this.left = true
+        ;(function() {
             bus.$off('deployTemplate')
             bus.$off('editTemplate')
         })()
@@ -294,7 +298,7 @@ export default defineComponent({
         const jobsListPromise = this.populateJobsList().catch(e => console.error('failed to lookup jobs: ', e.message))
 
         await this.loadPrimaryDeploymentBlueprint()
-        if(this.hasCriticalErrors) return
+        if(this.hasCriticalErrors || this.left) return
         this.fetchCloudmap()
 
         if(this.environmentsAreReady && this.yourDeployments.length && !this.triedPopulatingDeploymentItems) {
@@ -309,6 +313,9 @@ export default defineComponent({
         ;(this.blueprintDefaultBranchPromise as Promise<string> | null)?.then(defaultBranch => {
             fetchBranches(encodeURIComponent(this.$projectGlobal.projectPath)).then(branches => this.mainBranchCommitId = branches.find(b => b.name == defaultBranch)?.commit?.id)
         })
+
+        // Coming back from the editor, the page can be used while it loads
+        if(this.templateSelected) return
 
         this.selectedEnvironment = this.lookupEnvironment(this.queryValue('env') || sessionStorage['instantiate_env'])
         this.newEnvironmentProvider = this.queryValue('provider') || sessionStorage['instantiate_provider']
@@ -337,20 +344,18 @@ export default defineComponent({
             if(!this.templateSelected) throw new Error('no template selected')
             return this.templateSelected
         },
-        redirectToTemplateEditor(page = routes.OC_PROJECT_VIEW_CREATE_TEMPLATE) {
-            const query = this.$route.query || {}
-            if(Object.keys(query).length != 0) this.$router.replace({ query: {} })
+        async redirectToTemplateEditor(page = routes.OC_PROJECT_VIEW_CREATE_TEMPLATE) {
+            const query = {...this.$route.query}
             // Raw: this is a route param, and $router.resolve encodes it. Encoding
             // here too yields root%252Fdashboard, which matches no route.
             const dashboard = this.selectedEnvironment?._dashboard || this.getHomeProjectPath
-            // TODO re-enable this when we're able to update the current namespace
-            // https://github.com/onecommons/gitlab-oc/issues/867
-            // this.$router.push({ query, name: page, params: { dashboard, environment: this.templateSelected.environment, slug: this.templateSelected.name }})
             const template = this.requireTemplate()
-            window.location.href = this.$router.resolve({ query, name: page, params: { dashboard, environment: template.environment, slug: template.name } }).href
+            await openEditor({ query, name: page, params: { dashboard, environment: template.environment, slug: template.name } }, dashboard, this)
         },
         clearModalTemplate(e?: Event) {
             if(this.submitting && !this.standalone) return
+            // the modal can hide once the editor is open, and the editor needs these
+            if(this.$route.name != routes.OC_PROJECT_VIEW_HOME) return
             e?.preventDefault()
             this.templateForkedName = null
             this.templateSelected = null
@@ -393,14 +398,14 @@ export default defineComponent({
                         username: this.getUsername
                     })
 
-                    this.redirectToTemplateEditor(routes.OC_PROJECT_VIEW_DRAFT_DEPLOYMENT)
+                    await this.redirectToTemplateEditor(routes.OC_PROJECT_VIEW_DRAFT_DEPLOYMENT)
                 } else {
                     // prepareTemplateNew filled these in
                     const {primary, primaryName, primaryType, name, title, slug, description} = this.requireTemplate()
                     this.pushPreparedMutation(createDeploymentTemplate({blueprintName: this.getApplicationBlueprint.name, primary, primaryName, primaryType, name, title, slug, description}))
 
                     await this.commitPreparedMutations()
-                    this.redirectToTemplateEditor()
+                    await this.redirectToTemplateEditor()
                 }
 
                 this.submitting = false
@@ -411,7 +416,7 @@ export default defineComponent({
             const projectPath = this.$projectGlobal.projectPath
             if(!projectPath) throw new Error('projectGlobal.projectPath is not defined')
             await this.fetchProject({ projectPath, blueprintPath: this.$route.query.blueprintPath })
-            if(this.hasCriticalErrors) return
+            if(this.hasCriticalErrors || this.left) return
             const templateSlug = this.getPrimaryDeploymentBlueprint
             if(!templateSlug) return
             return await this.populateTemplateResources({

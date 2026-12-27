@@ -41,19 +41,57 @@ describe('Smorgasbord blueprint test', () => {
   it('Can fill out the deployment', () => {
     cy.visit(projectPath)
 
-    cy.get('[data-testid="deploy-template-gcp"]').click()
+    function openNewDeployment(title) {
+      cy.get('[data-testid="deploy-template-gcp"]').click()
 
-    cy.get('[data-testid="deployment-name-input"]')
-      .invoke('val', '')
-      .type(deploymentTitle)
+      cy.get('[data-testid="deployment-name-input"]')
+        .invoke('val', '')
+        .type(title)
 
-    // Next stays disabled until an environment is picked; the fork's dialog
-    // does not preselect one either
-    cy.get('[data-testid="deployment-environment-select"]').click()
-    cy.get(`[data-testid="deployment-environment-selection-${env}"]`).click({force: true})
+      // Next stays disabled until an environment is picked; the fork's dialog
+      // does not preselect one either
+      cy.get('[data-testid="deployment-environment-select"]').click()
+      cy.get(`[data-testid="deployment-environment-selection-${env}"]`).click({force: true})
 
-    cy.contains('button', 'Next').click()
+      cy.window().then(win => { win.openedDialog = true })
+      cy.contains('button', 'Next').click()
 
+      // a page still loading behind the dialog must not put its own name back
+      cy.location('pathname').should('match', new RegExp(`/deployment-drafts/.*/${title.toLowerCase().replaceAll(' ', '-')}$`))
+      cy.get('[data-testid="card-the_app"]').should('exist')
+      // a page load would have dropped this, and hidden a dialog that didn't clean up
+      cy.window().should('have.property', 'openedDialog', true)
+      cy.get('body').should('not.have.class', 'modal-open').and('not.have.css', 'overflow', 'hidden')
+      cy.get('.modal-backdrop').should('not.exist')
+    }
+
+    // nothing to lose yet, so Back mustn't ask
+    const confirmed = cy.stub().returns(true)
+    cy.on('window:confirm', confirmed)
+    function expectBlueprintPage({asked}) {
+      cy.get('[data-testid="project-home-page"]').should('exist').then(() => {
+        expect(confirmed.callCount, 'warnings about unsaved changes').to.equal(asked)
+      })
+      cy.window().should('have.property', 'openedDialog', true)
+      cy.get('[data-testid="deployment-name-input"]').should('not.exist')
+    }
+
+    // Under other names first: what an abandoned deployment leaves in the page
+    // would break saving the last one. Not waiting for the blueprint page to
+    // finish loading in between is part of the test.
+    openNewDeployment(`Abandoned ${suffix}`)
+    cy.go('back')
+    expectBlueprintPage({asked: 0})
+    openNewDeployment(`Left ${suffix}`)
+    cy.wait(1500) // the form stages its starting values a moment after it appears
+    cy.get('h1.template-title').click()
+    expectBlueprintPage({asked: 0})
+    openNewDeployment(`Edited ${suffix}`)
+    cy.getInputOrTextarea('[data-testid="oc-input-the_app-text"]').type('unsaved')
+    cy.wait(500)
+    cy.get('h1.template-title').click()
+    expectBlueprintPage({asked: 1})
+    openNewDeployment(deploymentTitle)
 
     // nested properties carry their parent path in the testid, so the
     // object popover's fields are addressable without scoping by the

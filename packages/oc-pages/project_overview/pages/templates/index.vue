@@ -20,6 +20,7 @@ import {fetchUserHasWritePermissions, setMergeRequestReadyStatus, createMergeReq
 import {normpath} from 'oc_vue_shared/lib/normalize'
 import {blueprintDefaultBranch, homeProjectDefaultBranch} from 'oc_vue_shared/mixins/default-branch'
 import * as routes from '../../router/constants'
+import { returnToBlueprint } from '../../router/open-editor'
 import type {NavigationGuardNext, RouteLocationNormalized} from '@gitlab/vue-router-vue3'
 
 interface Modal {show(): void, hide(): void}
@@ -57,6 +58,7 @@ export default defineComponent({
       deleteNodeData: {} as Json,
       componentKey: 0,
       startedTriggeringDeployment: false,
+      touched: false,
       dataWritten: false,
       requirementTemp: {} as Json,
       resourceName: '',
@@ -125,7 +127,13 @@ export default defineComponent({
       'environmentTypeRepositories',
       'infallibleGetCardTitle',
       'getDeploymentDictionaries',
+      'getDeploymentDictionary',
     ]),
+
+    // loading a new deployment stages changes of its own, so staged changes alone don't mean there is work to lose
+    wouldLoseChanges(): boolean {
+      return (this.touched && !this.safeToNavigateAway) || (this.startedTriggeringDeployment && !this.dataWritten)
+    },
 
     defaultEditBranch() {
       return this.$route.name == routes.OC_PROJECT_VIEW_CREATE_TEMPLATE?
@@ -409,7 +417,7 @@ export default defineComponent({
     // NOTE this doesn't work without https
     window.addEventListener('beforeunload', this.unloadHandler);
     this.setRouterHook((to: RouteLocationNormalized, from: RouteLocationNormalized, next: NavigationGuardNext) => {
-      if(!this.safeToNavigateAway || (this.startedTriggeringDeployment && !this.dataWritten)) {
+      if(this.wouldLoseChanges) {
         const result = confirm(__('You have unsaved changes.  Press OK to continue'));
         if(!result) { next(false); return; } // never call next twice
       }
@@ -485,7 +493,7 @@ export default defineComponent({
     },
 
     unloadHandler(e: BeforeUnloadEvent): void {
-      if(!(this.safeToNavigateAway && !(this.startedTriggeringDeployment && !this.dataWritten))){
+      if(this.wouldLoseChanges) {
         // NOTE most users will not see this message because browsers can override it
         e.returnValue = "You have unsaved changes.";
       }
@@ -522,6 +530,8 @@ export default defineComponent({
     },
 
     async fetchItems(): Promise<void> {
+      // from an editor opened earlier in this page
+      this.resetStagedChanges()
       try {
         // NOTE not sure if we should keep using this this.project.globalVars or this.$projectGlobal
         // we are currently populating the image in this.project.globalVars in a mutation
@@ -590,6 +600,8 @@ export default defineComponent({
 
         for(const dict of this.getDeploymentDictionaries) {
           if(dict._environment != environmentName) continue
+          // ts names the blueprint's template, which another deployment may share a name with
+          if(this.$route.query.ts && dict != this.getDeploymentDictionary(this.routeParam('slug'), environmentName)) continue
 
           let dt: Json | undefined
           try {dt = Object.values<Json>(dict.DeploymentTemplate)[0]} catch(e) {}
@@ -986,10 +998,7 @@ export default defineComponent({
         if(window.location.pathname + decodeURIComponent(window.location.search) == editingTarget) {
             window.location.href = editingDraftFrom
         } else {
-            // TODO re-enable this when we're able to update the current namespace
-            // https://github.com/onecommons/gitlab-oc/issues/867
-            // this.$router.push({name: 'projectHome'})
-            window.location.href = this.$router.resolve({name: 'projectHome'}).href
+            returnToBlueprint(this)
         }
     }
 
@@ -1003,8 +1012,8 @@ export default defineComponent({
       <!-- Header of templates -->
       <oc-template-header />
 
-      <!-- Content -->
-      <div class="row-fluid gl-mt-6 gl-mb-6">
+      <!-- Content. Not the title or the buttons: the click that leaves is no edit -->
+      <div class="row-fluid gl-mt-6 gl-mb-6" @click.capture="touched = true" @input.capture="touched = true">
         <div>
 
         </div>

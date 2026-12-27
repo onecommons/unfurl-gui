@@ -59,8 +59,9 @@ export default defineComponent({
     return {
       form: null as Form | null,
       mainInputs: [] as Json[],
-      saveTriggers: {} as Record<string, (field: Json, value: unknown, disregardUncommitted?: boolean) => void>,
+      saveTriggers: {} as Record<string, (deploymentName: unknown, field: Json, value: unknown, disregardUncommitted?: boolean) => void>,
       currentTabTitle: null as string | null,
+      closed: false,
     }
   },
 
@@ -383,11 +384,16 @@ export default defineComponent({
     },
 
     triggerSave(field: Json, value: unknown, disregardUncommitted?: boolean) {
+      // mounted() can finish after the editor has been left, and would save the starting values to nothing
+      if(this.closed) return
       const propertyName = field.name
       // debounce each property of a form separately in for autocomplete
       let triggerFn
       if(!(triggerFn = this.saveTriggers[propertyName])) {
-        this.saveTriggers[propertyName] = triggerFn = _.debounce((field: Json, value: unknown, disregardUncommitted=false) => {
+        this.saveTriggers[propertyName] = triggerFn = _.debounce((deploymentName: unknown, field: Json, value: unknown, disregardUncommitted=false) => {
+          // the editor has been left, perhaps for another deployment with a template of the same name
+          if(this.$route.params.slug != deploymentName) return
+
           let schemaDefinition: Json | undefined
           try {
             schemaDefinition = this.schema.properties[field.name] ?? undefined
@@ -434,13 +440,13 @@ export default defineComponent({
             propertyValue = {...propertyValue, ...values}
           }
 
-          this.updateProperty({deploymentName: this.$route.params.slug, templateName: this.card.name, propertyName, propertyValue, propertyPath})
+          this.updateProperty({deploymentName, templateName: this.card.name, propertyName, propertyValue, propertyPath})
           if(disregardUncommitted && !this.card._uncommitted) this.clientDisregardUncommitted()
 
         }, 200)
       }
 
-      triggerFn(field, value, disregardUncommitted)
+      triggerFn(this.$route.params.slug, field, value, disregardUncommitted)
     },
 
     cloneInner(next: Json, value: any) {
@@ -531,6 +537,9 @@ export default defineComponent({
       this.$emit('setInputLength', len)
       return result
     }
+  },
+  beforeUnmount() {
+    this.closed = true
   },
   async mounted() {
     const {createForm, onFieldInputValueChange} = await import("@formily/core")

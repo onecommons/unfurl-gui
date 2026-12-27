@@ -17,6 +17,9 @@ type Named = Json | string | null | undefined
 type Getters = Record<string, any>
 // what createNodeResource builds and hands to the create helpers
 type Card = Json & {name: string, type: any}
+// which call of populateTemplateResources the store's resources belong to
+let latestPopulation = 0
+
 const nameOf = (x: Named) => (x as Json)?.name || (x as string)
 
 interface LastFetchedFrom {
@@ -372,6 +375,7 @@ const actions = {
 
     // used by deploy and blueprint editing
     async populateTemplateResources({getters, rootGetters, commit, dispatch}: Context, {projectPath, blueprintBranch, templateSlug, renameDeploymentTemplate, renamePrimary, syncState, environmentName}: Json) {
+        const population = ++latestPopulation
         commit('resetTemplateResourceState')
         commit('setContext', environmentName? 'template': 'blueprint')
         if(!templateSlug) return false;
@@ -434,6 +438,8 @@ const actions = {
 
         await dispatch('createMatchedResources', {resource: primary, isDeploymentTemplate: true});
         await dispatch('fetchTypesForParams', {params: {}})
+        // another page has filled the store since, with resources of its own
+        if(population != latestPopulation) return false
         await Promise.all(Object.values(state.resourceTemplates).map(rt => dispatch('recursiveInstantiate', rt)))
         return true;
     },

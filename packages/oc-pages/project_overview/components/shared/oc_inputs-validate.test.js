@@ -49,3 +49,30 @@ it('selects a nested tab by its index', () => {
     OcInputs.methods.selectTab.call(self, 0)
     expect(self.currentTabTitle).toBeNull()
 })
+
+// Leaving the editor no longer reloads the page, so a pending save outlives the form.
+// Its import can also finish after that, when there is no deployment to compare with.
+it('saves nothing from a form that finishes mounting after it closed', () => {
+    const self = {closed: true, $route: {params: {}}, saveTriggers: {}, updateProperty: jest.fn()}
+    jest.useFakeTimers()
+    OcInputs.methods.triggerSave.call(self, {name: 'title'}, 'Blog')
+    jest.runAllTimers()
+    jest.useRealTimers()
+    expect(self.updateProperty).not.toHaveBeenCalled()
+})
+
+it.each([['my-app', 1], ['another-app', 0], [undefined, 0]])('saves a delayed change only while its deployment is open (%s)', (slug, saves) => {
+    jest.useFakeTimers()
+    const self = {
+        $route: {params: {slug: 'my-app'}},
+        saveTriggers: {}, schema: {properties: {title: {}}}, propertyPath: [], card: {name: 'the_app'},
+        updateProperty: jest.fn(),
+    }
+
+    OcInputs.methods.triggerSave.call(self, {name: 'title'}, 'Blog')
+    self.$route.params.slug = slug
+    jest.runAllTimers()
+    jest.useRealTimers()
+
+    expect(self.updateProperty).toHaveBeenCalledTimes(saves)
+})

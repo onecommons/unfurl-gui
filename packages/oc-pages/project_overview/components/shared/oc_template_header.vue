@@ -5,6 +5,7 @@ import {DetectIcon} from 'oc_vue_shared/components/oc'
 import {mapGetters} from 'vuex'
 import {ProjectIcon} from 'oc_vue_shared/components/oc'
 import {projectPathToHomeRoute} from 'oc_vue_shared/client_utils/dashboard'
+import {returnToBlueprint} from '../../router/open-editor'
 
 export default defineComponent({
     name: 'OcTemplateHeader',
@@ -33,10 +34,7 @@ export default defineComponent({
     },
     methods: {
       returnHome() {
-        // TODO re-enable this when we're able to update the current namespace 
-        // https://github.com/onecommons/gitlab-oc/issues/867
-        // this.$router.push({name: 'projectHome'})
-        window.location.href = this.$router.resolve({name: 'projectHome'}).href
+        returnToBlueprint(this)
       }
     }
 })

@@ -13,6 +13,7 @@ import { fetchCurrentTag, fetchBranches } from 'oc_vue_shared/client_utils/proje
 import { queryParamVar } from 'oc_vue_shared/util'
 import {homeProjectDefaultBranch} from 'oc_vue_shared/mixins/default-branch'
 import * as overview_routes from '../../../project_overview/router/constants'
+import { openEditor } from '../../../project_overview/router/open-editor'
 
 const standalone = window.gon.unfurl_gui
 
@@ -167,14 +168,10 @@ export default defineComponent({
     },
     methods: {
         ...mapActions(['updateLastUsedEnvironment']),
-        redirectToTemplateEditor() {
-            const query = this.$route.query || {}
-            query.tn = query.ts
-            if (Object.keys(query).length != 0) this.$router.replace({ query: {} })
-            const dashboard = encodeURIComponent(this.selectedEnvironment?._dashboard || this.getHomeProjectPath)
-            // TODO re-enable this when we're able to update the current namespace
-            // https://github.com/onecommons/gitlab-oc/issues/867
-            // this.$router.push({ query, name: page, params: { dashboard, environment: this.templateSelected.environment, slug: this.templateSelected.name}});
+        async redirectToTemplateEditor() {
+            const query = {...this.$route.query, tn: this.$route.query.ts}
+            const dashboardPath = this.selectedEnvironment?._dashboard || this.getHomeProjectPath
+            const dashboard = encodeURIComponent(dashboardPath)
             const page = this.instantiateAs == 'deployment-draft'?
                 overview_routes.OC_PROJECT_VIEW_DRAFT_DEPLOYMENT:
                 overview_routes.OC_PROJECT_VIEW_CREATE_TEMPLATE
@@ -195,15 +192,15 @@ export default defineComponent({
             })
 
             // template mode needs no environment; the draft route does, and requires one before this runs
-            const route = { query, name: page, params: { dashboard, environment: this.selectedEnvironment?.name, name: slugify(this.fn), slug: slugify(this.fn) } }
+            const route = { query, name: page, params: { dashboard, environment: this.selectedEnvironment?.name, slug: slugify(this.fn)! } }
             if(this.$router.name == 'overview') {
-                window.location.href = this.$router.resolve(route).href
+                await openEditor(route, dashboardPath, this)
             } else {
+                this.$router.replace({ query: {} })
                 // hack to leverage router
                 sessionStorage['unfurl-gui:route'] = JSON.stringify(route)
                 window.location.href = `/${this._projectPath}`
             }
-
         },
         createNewEnvironment() {
             this.creatingEnvironment = true
