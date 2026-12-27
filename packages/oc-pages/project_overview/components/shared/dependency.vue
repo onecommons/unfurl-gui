@@ -58,6 +58,7 @@ export default defineComponent({
             return (
                 this.$route.name != 'templatePage' && (
                     this.$router.name != 'dashboard' ||
+                    this.$route.name == 'deploymentDraftPage' ||
                     this.validConnections.length > 0
                 )
 

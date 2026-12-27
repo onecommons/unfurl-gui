@@ -15,7 +15,7 @@ import TemplateButtons from '../../../project_overview/components/template/templ
 import OcTab from 'oc_vue_shared/components/oc/oc-tab.vue'
 import { cloudProviderFriendlyName, slugify, generateCardId, CLOUD_PROVIDER_TYPES, lookupCloudProviderAlias } from '../../util'
 import { deleteDeploymentTemplate } from '../../../project_overview/store/modules/deployment_template_updates'
-import {bus} from 'oc_vue_shared/bus'
+import {listenWhileMounted} from 'oc_vue_shared/bus'
 import {projectPathToHomeRoute} from 'oc_vue_shared/client_utils/dashboard'
 
 console.assert(OcTab as any)
@@ -346,12 +346,12 @@ export default defineComponent({
     },
     created() {
 
-        bus.$on('moveToElement', (obj: any) => {
+        listenWhileMounted(this, 'moveToElement', (obj: any) => {
             const { elId } = obj;
             this.scrollDown(elId, 500);
         });
 
-        bus.$on('placeTempRequirement', (obj) => {
+        listenWhileMounted(this, 'placeTempRequirement', (obj) => {
             // See launchModal — force-mount deferred modals first.
             this.modalsReady = true;
             this.$nextTick(() => {
@@ -363,7 +363,7 @@ export default defineComponent({
             });
         });
 
-        bus.$on('launchModalToConnect', (obj) => {
+        listenWhileMounted(this, 'launchModalToConnect', (obj) => {
             this.connectNodeResourceData = obj as Json;
             this.launchModal('oc-connect-resource', 250);
         });

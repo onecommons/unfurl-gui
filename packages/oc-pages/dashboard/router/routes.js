@@ -14,32 +14,32 @@ export default [
   },
   {
     name: constants.OC_DASHBOARD_ENVIRONMENTS,
-    path: '$DELIMITER/environments/:name',
+    path: '/-/environments/:name',
     component: Environment
   },
   {
     name: constants.OC_DASHBOARD_DEPLOYMENTS,
-    path: '$DELIMITER/deployments/:environment/:name',
+    path: '/-/deployments/:environment/:name',
     component: Deployment
   },
   {
     name: constants.OC_DASHBOARD_APPLICATIONS,
-    path: '$DELIMITER/applications/:name',
+    path: '/-/applications/:name',
     component: Hello
   },
   {
     name: constants.OC_DASHBOARD_DEPLOYMENTS_INDEX,
-    path: '$DELIMITER/deployments',
+    path: '/-/deployments',
     component: DeploymentsIndex
   },
   {
     name: constants.OC_DASHBOARD_APPLICATIONS_INDEX,
-    path: '$DELIMITER/applications',
+    path: '/-/applications',
     component: Hello
   },
   {
     name: constants.OC_DASHBOARD_ENVIRONMENTS_INDEX,
-    path: '$DELIMITER/environments',
+    path: '/-/environments',
     component: EnvironmentsIndex
   },
 

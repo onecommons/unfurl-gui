@@ -14,11 +14,11 @@ function routerBase(router: Router) {
     return router.options.history.base.replace(/\/$/, '')
 }
 
-// the router-relative path for an absolute one, or null if it is outside the base
-function inBase(router: Router, pathname: string) {
+// the router-relative path for an absolute one, or null if it is outside the dashboard
+function inDashboard(router: Router, pathname: string) {
     const base = routerBase(router)
-    if (pathname == base) return '/'
-    return pathname.startsWith(`${base}/`) ? pathname.slice(base.length) : null
+    if (!isUnder(pathname, router.dashboardBase ?? base)) return null
+    return pathname.slice(base.length) || '/'
 }
 
 function isUnder(pathname: string, linkPath: string) {
@@ -39,7 +39,7 @@ function sidebarClickHandler(router: Router, onNavigate: () => unknown) {
         if (e.defaultPrevented || e.button != 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
         const a = (e.target as Element | null)?.closest?.<HTMLAnchorElement>(SIDEBAR_LINKS)
         if (!a || (a.target && a.target != '_self') || a.origin != location.origin || a.hash) return
-        const path = inBase(router, a.pathname)
+        const path = inDashboard(router, a.pathname)
         if (path === null) return
         const resolved = router.resolve(path + a.search)
         // the catch-all route has no name: leave those links to the server
@@ -57,5 +57,9 @@ function sidebarClickHandler(router: Router, onNavigate: () => unknown) {
  */
 export function syncSidebar(router: Router, onNavigate: () => unknown = () => {}) {
     document.addEventListener('click', sidebarClickHandler(router, onNavigate), {capture: true})
-    router.afterEach(to => markActiveSidebarLink(routerBase(router) + to.path))
+    router.afterEach(to => {
+        const pathname = routerBase(router) + to.path
+        // the editor has no link of its own: leave the one it was opened from marked
+        if (inDashboard(router, pathname) !== null) markActiveSidebarLink(pathname)
+    })
 }

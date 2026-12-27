@@ -14,6 +14,7 @@ import { queryParamVar } from 'oc_vue_shared/util'
 import {homeProjectDefaultBranch} from 'oc_vue_shared/mixins/default-branch'
 import * as overview_routes from '../../../project_overview/router/constants'
 import { openEditor } from '../../../project_overview/router/open-editor'
+import { openEditorInDashboard } from '../../../dashboard/router/open-editor'
 
 const standalone = window.gon.unfurl_gui
 
@@ -202,10 +203,12 @@ export default defineComponent({
             if(this.$router.name == 'overview') {
                 await openEditor(route, dashboardPath, this)
             } else {
-                this.$router.replace({ query: {} })
-                // hack to leverage router
-                sessionStorage['unfurl-gui:route'] = JSON.stringify(route)
-                window.location.href = `/${this._projectPath}`
+                await this.$router.replace({ query: {} })
+                // what opens the dashboard's dialog
+                const editorQuery = _.omit(query, 'blueprintProject')
+                const inDashboard = { ...route, query: editorQuery, params: { ...route.params, project: this._projectPath!.split('/') } }
+                if(await openEditorInDashboard(inDashboard, this)) return
+                window.location.href = this.$router.resolve(inDashboard).href
             }
         },
         createNewEnvironment() {

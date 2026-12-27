@@ -67,8 +67,7 @@ export default defineComponent({
     async mounted() {
         this.initUserSettings({username: this.getUsername})
 
-        // the vue3compat router moves `base` into the history; options.base stays unset
-        const pathComponents = this.$router.options.history.base.split('/').filter(s => s);
+        const pathComponents = this.$router.dashboardBase!.split('/').filter(s => s);
         const currentNamespace = pathComponents.slice(0, -1).join('/')
 
         if(!window.gon.home_project) {

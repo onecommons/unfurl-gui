@@ -13,7 +13,7 @@ import OcInputs from '../../components/shared/oc_inputs.vue'
 import OcListResource from '../../components/shared/oc_list_resource.vue';
 import OcTemplateHeader from '../../components/shared/oc_template_header.vue';
 import TemplateButtons from '../../components/template/template_buttons.vue';
-import { bus } from 'oc_vue_shared/bus';
+import { listenWhileMounted } from 'oc_vue_shared/bus';
 import { slugify, generateCardId } from 'oc_vue_shared/util'
 import { deleteDeploymentTemplate } from '../../store/modules/deployment_template_updates'
 import {fetchUserHasWritePermissions, setMergeRequestReadyStatus, createMergeRequest, listMergeRequests} from 'oc_vue_shared/client_utils/projects'
@@ -378,12 +378,12 @@ export default defineComponent({
   },
 
   created() {
-    bus.$on('moveToElement', (obj: any) => {
+    listenWhileMounted(this, 'moveToElement', (obj: any) => {
       const { elId } = obj;
       this.scrollDown(elId, 500);
     });
 
-    bus.$on('placeTempRequirement', async (obj: any) => {
+    listenWhileMounted(this, 'placeTempRequirement', async (obj: any) => {
       const environmentName = this.$route.params.environment
       const environment = this.lookupEnvironment(environmentName)
 
@@ -398,12 +398,12 @@ export default defineComponent({
       ref.show();
     });
 
-    bus.$on('launchModalToConnect', (obj) => {
+    listenWhileMounted(this, 'launchModalToConnect', (obj) => {
       this.connectNodeResourceData = obj as Json;
       this.launchModal('oc-connect-resource', 250);
     });
 
-    bus.$on('deleteNode', (obj: any) => {
+    listenWhileMounted(this, 'deleteNode', (obj: any) => {
       this.deleteNodeData = obj;
       this.nodeAction = obj.action? obj.action : __('Delete');
 
@@ -996,6 +996,11 @@ export default defineComponent({
         //delete sessionStorage['editing-draft-from']
 
         if(window.location.pathname + decodeURIComponent(window.location.search) == editingTarget) {
+            const {origin, pathname, search, hash} = new URL(editingDraftFrom)
+            if(this.$router.name == 'dashboard' && origin == window.location.origin) {
+                this.$router.push(pathname + search + hash)
+                return
+            }
             window.location.href = editingDraftFrom
         } else {
             returnToBlueprint(this)

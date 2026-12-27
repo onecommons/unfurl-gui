@@ -13,7 +13,7 @@ jest.mock('@gitlab/ui', () => new Proxy({}, {
 }))
 
 // an unmatched requirement on an editable card is the only branch that renders Connect
-function mountDependency({routerName, validConnections, readonly = false, actions = {}, context = 'template'}) {
+function mountDependency({routerName, validConnections, readonly = false, actions = {}, context = 'template', routeName = 'deploymentDraftPage'}) {
     const store = new Vuex.Store({
         actions,
         getters: {
@@ -36,7 +36,7 @@ function mountDependency({routerName, validConnections, readonly = false, action
         },
         global: {
             plugins: [store],
-            mocks: {__: s => s, $route: {name: 'deploymentDraftPage'}, $router: {name: routerName}},
+            mocks: {__: s => s, $route: {name: routeName}, $router: {name: routerName}},
         },
     })
 }
@@ -50,8 +50,11 @@ describe.each(['dashboard', 'overview'])('with no connections to look up, in the
 })
 
 it('hides Connect in the dashboard when nothing can be connected', () => {
-    expect(mountDependency({routerName: 'dashboard', validConnections: []}).vm.canConnectServices).toBe(false)
-    expect(mountDependency({routerName: 'dashboard', validConnections: [{name: 'the_db'}]}).vm.canConnectServices).toBe(true)
+    const page = {routerName: 'dashboard', routeName: 'dashboardEnvironments'}
+    expect(mountDependency({...page, validConnections: []}).vm.canConnectServices).toBe(false)
+    expect(mountDependency({...page, validConnections: [{name: 'the_db'}]}).vm.canConnectServices).toBe(true)
+    // the editor offers the cloudmap's services too
+    expect(mountDependency({routerName: 'dashboard', validConnections: []}).vm.canConnectServices).toBe(true)
 })
 
 it("asks for the cloudmap's services of a requirement Connect can show for", () => {

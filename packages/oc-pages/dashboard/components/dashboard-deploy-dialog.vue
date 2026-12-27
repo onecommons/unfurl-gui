@@ -9,6 +9,7 @@ import { unfurlServerExport} from 'oc_vue_shared/client_utils/unfurl-server'
 import type {ExportResponse} from 'oc_vue_shared/client_utils/unfurl-server'
 import OcListResource from '../../project_overview/components/shared/oc_list_resource.vue'
 import { BaseDeployDialog } from 'oc_vue_shared/components/oc'
+import { OC_PROJECT_VIEW_DRAFT_DEPLOYMENT } from '../../project_overview/router/constants'
 const NEW_DEPLOYMENT_HASH = '#new-deployment'
 // the query parameters the template step sets
 const TEMPLATE_STEP_PARAMS = ['blueprintProject', 'ts', 'fn', 'bprev', 'env', 'provider']
@@ -120,6 +121,8 @@ export default defineComponent({
         // within the loop.
         reset(e?: Event){
             e?.preventDefault()
+            // the editor, which the dialog opened, has the same parameters
+            if(this.$route.name == OC_PROJECT_VIEW_DRAFT_DEPLOYMENT) return
             const query = this.queryWithoutTemplateStep()
             this.baseDialogComplete = false
             if(this.$route.hash == '' && _.isEqual(query, this.$route.query)) return

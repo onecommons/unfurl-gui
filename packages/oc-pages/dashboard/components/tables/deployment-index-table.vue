@@ -16,6 +16,7 @@ import type {PropType} from 'vue'
 import type {TableField} from 'oc_vue_shared/components/oc/table.vue'
 import _ from 'lodash'
 import * as routes from '../../router/constants'
+import {openEditorInDashboard} from '../../router/open-editor'
 import MergeRequestsTable from './merge-requests-table.vue'
 
 const standalone = window.gon.unfurl_gui
@@ -383,10 +384,15 @@ export default defineComponent({
             this.target = {deployment, environment}
         },
 
-        onIntentToEdit(deployment: Json, environment: Json) {
+        async onIntentToEdit(deployment: Json, environment: Json) {
             this.target = {deployment, environment}
             const deploymentItem = this.deploymentItemDirect({environment, deployment})
             if(deploymentItem?.isDraft) {
+                if(this.$router.name == 'dashboard' && await openEditorInDashboard(sessionStorage['editing-target'], this)) {
+                    // the router encodes the address its own way, and Cancel compares it
+                    sessionStorage['editing-target'] = window.location.pathname + decodeURIComponent(window.location.search)
+                    return
+                }
                 window.location.href = sessionStorage['editing-target']
             } else {
                 this.intent = 'edit'
@@ -437,6 +443,12 @@ export default defineComponent({
         },
     },
     computed: {
+        // No actions until it's done: a row can be from the last visit, and
+        // what prevents one can be in a deployment that isn't loaded yet.
+        // Not mapped: the blueprint's page shows this table without this getter.
+        deploymentsProgress(): unknown {
+            return this.$store.getters.deploymentsProgress
+        },
         ...mapGetters([
             'pipelinesPath',
             'UNFURL_MOCK_DEPLOY',
@@ -450,9 +462,6 @@ export default defineComponent({
             'deploymentItemDirect',
             'deleteDeploymentPreventedBy',
             'undeployPreventedBy',
-            // no actions until it's done: a row can be from the last visit, and
-            // what prevents one can be in a deployment that isn't loaded yet
-            'deploymentsProgress',
             'hasCriticalErrors',
             'mergeRequests',
             'getDashboardItems'

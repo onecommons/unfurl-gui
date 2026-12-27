@@ -247,7 +247,7 @@ export default defineComponent({
                 }
                 const createdRoute = `/-/environments/${createdName}`
                 if(this.$router?.name == 'dashboard') {
-                    this.$router.push(createdRoute)
+                    this.$router.push(`${this.$router.dashboardBase}${createdRoute}`)
                 } else {
                     window.location.href = `${projectPathToHomeRoute(this.getHomeProjectPath)}${createdRoute}`
                 }
@@ -318,7 +318,7 @@ export default defineComponent({
                 // mounted in project_overview, which cannot route into an app that
                 // isn't mounted, so that case still needs a full navigation.
                 if(this.$router?.name == 'dashboard') {
-                    this.$router.push(environmentRoute)
+                    this.$router.push(`${this.$router.dashboardBase}${environmentRoute}`)
                 } else {
                     window.location.href = `${projectPathToHomeRoute(this.getHomeProjectPath)}${environmentRoute}`
                 }

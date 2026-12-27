@@ -37,19 +37,6 @@ export default function createRouter(base, store) {
         routes,
     });
 
-    if(window.gon.unfurl_gui) {
-        router.isReady().then(() => {
-            // hack to share router
-            if(sessionStorage['unfurl-gui:route']) {
-                const route = JSON.parse(sessionStorage['unfurl-gui:route'])
-
-                router.replace(route)
-                delete sessionStorage['unfurl-gui:route']
-            }
-
-        })
-    }
-
     router.og = {
         push: router.push.bind(router),
         replace: router.replace.bind(router),
