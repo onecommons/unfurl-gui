@@ -32,7 +32,7 @@ export default defineComponent({
             default: () => window.gon.projectId
         },
         instruction: {
-            default: 'Run these shell commands to deploy this on your local machine:',
+            default: 'Run these shell commands on your local machine:',
             type: String
         }
 
@@ -120,7 +120,7 @@ export default defineComponent({
             const deploymentItem = this.deploymentItemDirect({deployment, environment})
 
             const extraArgs = deploymentItem?.pipeline?.variables?.EXTRA_WORKFLOW_ARGS || ''
-            const subcommand = this.teardown? 'undeploy': 'deploy'
+            const subcommand = this.teardown? 'teardown': 'deploy'
             const pushFlag = (standalone && !window.gon.gitlab_url)? '': '--push '
             return `unfurl ${subcommand}${extraArgs && ' ' + extraArgs} --commit ${pushFlag}${deploymentName}`
         },
@@ -202,7 +202,7 @@ export default defineComponent({
                 (Or if you have, run <code>git pull</code> to get latest.)
             </p>
             <p v-if="!noDeploy">
-                Deploy the blueprint:
+                {{teardown? 'Tear down the deployment:': 'Deploy the blueprint:'}}
                 <code-clipboard class="gl-mt-2">{{cdInstruction}}{{localDeployInvocation}}</code-clipboard>
             </p>
             <p>Learn more at <a href="https://github.com/onecommons/unfurl" target="_blank">https://github.com/onecommons/unfurl</a>.</p>

@@ -284,6 +284,8 @@ export default defineComponent({
                     if(! this.hasCriticalErrors) await this.refreshDashboard()
                     return
                 case 'undeploy':
+                    // the dialog showed the command to run
+                    if(standalone) return
                     if(deploymentItem.isAutostopCancelable) {
                         await deploymentItem.cancelAutostop()
                     }
