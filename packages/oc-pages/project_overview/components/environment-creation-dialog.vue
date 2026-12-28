@@ -13,7 +13,7 @@ import {mapGetters, mapActions, mapMutations} from 'vuex'
 import {lookupKey} from 'oc_vue_shared/storage-keys'
 
 
-const LOCAL_DEV = 'Generic'
+const LOCAL_DEV = 'Self-Hosted'
 
 type Json = Record<string, any>
 // an existing provider, offered by availableProviders

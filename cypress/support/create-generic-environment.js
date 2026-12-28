@@ -13,7 +13,7 @@ const DASHBOARD_DEST = Cypress.env('DASHBOARD_DEST')
 const createEnvironmentButton = () => cy.contains('button', 'Create New Environment', {timeout: BASE_TIMEOUT * 2})
 const ENVIRONMENT_NAME_INPUT = '[data-testid="environment-name-input"]'
 const CLOUD_PROVIDER_DROPDOWN = '[data-testid="cloud-provider-dropdown"]'
-const ENV_OPTION_GENERIC = `[data-testid="env-option-Generic"]`
+const ENV_OPTION_GENERIC = `[data-testid="env-option-Self-Hosted"]`
 
 // TODO abstract this into a function that just takes a selection and move it into another module
 Cypress.Commands.add('genericCompleteEnvironmentDialog', options => {
