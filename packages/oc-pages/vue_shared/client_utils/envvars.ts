@@ -10,6 +10,8 @@ export interface EnvironmentVariable {
     environment_scope: string
     variable_type?: string
     masked?: boolean
+    /** a secret, though GitLab can't mask it: only unfurl's server reads this, GitLab drops it */
+    sensitive?: boolean
     protected?: boolean
     _destroy?: boolean
     [key: string]: unknown
@@ -93,6 +95,9 @@ async function sendPatch(env: EnvPatch, environmentScope: string, fullPath: stri
                 environment_scope: environmentScope,
                 variable_type: 'env_var',
                 masked:  typeof secret_value == 'string' && (secret_value.length >= 8 && !secret_value.includes('\n')),
+                // GitLab masks only a single line of 8 or more characters, so `masked` can't tell unfurl's
+                // server which values to keep out of the unfurl.yaml that git tracks
+                sensitive: data.masked ?? true,
                 protected: false,
                 ...data
             })
@@ -118,7 +123,15 @@ async function sendPatch(env: EnvPatch, environmentScope: string, fullPath: stri
             }
         }
         if(envPatch.length > 0) {
-            const response = await axios.patch(endpoint, {variables_attributes: envPatch})
+            let response
+            try {
+                response = await axios.patch(endpoint, {variables_attributes: envPatch})
+            } catch(e) {
+                // unfurl's server says why it refused, such as no private file to keep a secret in
+                const message = (e as {response?: {data?: {message?: unknown}}}).response?.data?.message
+                if(typeof message == 'string' && e instanceof Error) e.message = message
+                throw e
+            }
             result = response?.data
             variablesByPath[fullPath] = result.variables
         }

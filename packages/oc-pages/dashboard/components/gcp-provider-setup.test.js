@@ -109,10 +109,11 @@ describe('gcp-provider-setup', () => {
             const [variables, environmentScope, projectPath] = patchEnv.mock.calls[0]
             expect(environmentScope).toBe(ENVIRONMENT_NAME)
             expect(projectPath).toBe(HOME_PROJECT_PATH)
-            expect(variables.GOOGLE_APPLICATION_CREDENTIALS).toMatchObject({variable_type: 'file'})
+            expect(variables.GOOGLE_APPLICATION_CREDENTIALS).toMatchObject({variable_type: 'file', masked: false, sensitive: true})
             expect(JSON.parse(variables.GOOGLE_APPLICATION_CREDENTIALS.value)).toEqual({project_id: 'my-project-1234'})
             expect(variables.CLOUDSDK_CORE_PROJECT.value).toBe('my-project-1234')
             expect(variables.CLOUDSDK_COMPUTE_ZONE.value).toBe(ZONE)
+            expect(variables.CLOUDSDK_COMPUTE_ZONE.sensitive).toBeUndefined()
             expect(wrapper.emitted('saved')).toEqual([['gcp']])
         })
     })

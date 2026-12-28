@@ -78,6 +78,29 @@ describe('patchEnv', () => {
         expect(b.masked).toBe(false)
     })
 
+    it("marks a secret GitLab can't mask as sensitive, but not a value sent as unmasked", async () => {
+        await envvars.patchEnv({
+            PEM: 'multi\nline value', SHORT: 'abc',
+            FILE: {value: '{}', masked: false, sensitive: true},
+            ZONE: {value: 'us-central1-a', masked: false},
+            TOKEN: {value: '12345678', masked: true},
+        }, 'prod', 'org/dash', 0)
+        const sent = axios.patch.mock.calls[0][1].variables_attributes
+        expect(sent.map(({key, masked, sensitive}) => [key, masked, sensitive])).toEqual([
+            ['PEM', false, true], ['SHORT', false, true], ['FILE', false, true], ['ZONE', false, false], ['TOKEN', true, true],
+        ])
+    })
+
+    it("fails with the server's reason when it gives one", async () => {
+        const refuse = data => axios.patch.mockRejectedValueOnce(
+            Object.assign(new Error('Request failed with status code 400'), {response: {status: 400, data}})
+        )
+        refuse({code: 'BAD_REQUEST', message: "Can't save it"})
+        await expect(envvars.patchEnv({A: 'v'}, 'prod', 'org/dash', 0)).rejects.toThrow("Can't save it")
+        refuse(['Variables value is invalid'])
+        await expect(envvars.patchEnv({A: 'v'}, 'prod', 'org/dash', 0)).rejects.toThrow('status code 400')
+    })
+
     it('takes an object value, and skips empty ones', async () => {
         await envvars.patchEnv({A: {value: 'v', protected: true}, B: '', C: 0}, 'prod', 'org/dash', 0)
         const attributes = axios.patch.mock.calls[0][1].variables_attributes

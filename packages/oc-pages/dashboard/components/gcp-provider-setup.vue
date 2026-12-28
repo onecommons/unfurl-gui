@@ -204,6 +204,7 @@ export default defineComponent({
                     value: JSON.stringify(this.fileContents),
                     variable_type: 'file',
                     masked: false,
+                    sensitive: true,
                     protected: true,
                 }
                 patch.CLOUDSDK_CORE_PROJECT = {value: this.keyProjectId, masked: false, protected: true}
