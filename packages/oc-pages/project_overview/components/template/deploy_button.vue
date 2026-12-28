@@ -122,7 +122,6 @@ export default defineComponent({
                         :title="!deployTooltip? deployButtonText: null"
                         type="button"
                         :icon="deployButtonIcon"
-                        class="deploy-action"
                         :disabled="deployStatus == 'disabled' && !markedReady"
                         @click.prevent="localDeployOnly? triggerLocalDeploy(): triggerDeploy()"
                     >
