@@ -25,6 +25,7 @@ async function openedDeployment({slug, query}) {
         project: {globalVars: {projectPath: 'org/app'}},
         $route: {name: 'deploymentDraftPage', params: {environment: 'prod', slug}, query},
         routeParam: () => slug,
+        lookupDeployPath: () => undefined,
         userCanEdit: true, commitBranch: 'main', defaultEditBranch: 'main',
         getDeploymentDictionaries: deployments.getters.getDeploymentDictionaries(state),
         getDeploymentDictionary: deployments.getters.getDeploymentDictionary(state),

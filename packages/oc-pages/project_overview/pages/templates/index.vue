@@ -80,7 +80,9 @@ export default defineComponent({
       // '' until something is picked; the connect button is disabled until then
       selectedServiceToConnect: '' as '' | Json,
       jobsData: null,
-      mergeRequest: null as Json | null
+      mergeRequest: null as Json | null,
+      // where the deployment being edited was when the editor opened; null for a new one
+      openedDeployPath: null as string | null
     };
   },
 
@@ -112,6 +114,7 @@ export default defineComponent({
       'lookupConfigurableTypes',
       'lookupEnvironment',
       'lookupDeployPath',
+      'hasDeployPathKey',
       'getParentDependency',
       'getPrimary',
       'environmentsAreReady',
@@ -532,6 +535,11 @@ export default defineComponent({
     async fetchItems(): Promise<void> {
       // from an editor opened earlier in this page
       this.resetStagedChanges()
+      // ts is only in a new deployment's url, whose name one from another blueprint may have
+      const environment = this.$route.params.environment as string | undefined
+      this.openedDeployPath = environment && !this.$route.query.ts
+        ? this.lookupDeployPath(this.routeParam('slug'), environment)?.name ?? null
+        : null
       try {
         // NOTE not sure if we should keep using this this.project.globalVars or this.$projectGlobal
         // we are currently populating the image in this.project.globalVars in a mutation
@@ -650,7 +658,21 @@ export default defineComponent({
       }
     },
     debouncedTriggerSave: _.debounce(function(this: {triggerSave(type?: string, redirect?: boolean): unknown}, type?: string, redirect?: boolean) {this.triggerSave(type, redirect)}, 250),
+    leaveForDeployments(): void {
+      window.location.href = `${projectPathToHomeRoute(this.getHomeProjectPath)}/-/deployments`
+    },
+
     async triggerSave(type?: string, redirect=true): Promise<boolean | undefined> {
+      // the dashboard's list can refresh while the editor is open, and saving to a path not in it creates a deployment
+      if(this.openedDeployPath && !this.hasDeployPathKey(this.openedDeployPath)) {
+        const message = `${this.routeParam('slug')} was deleted after you opened it. Your changes were not saved.`
+        this.createError({message, context: {deployPath: this.openedDeployPath}, severity: 'critical'}) // stops a deploy, too
+        sessionStorage['oc_flash'] = JSON.stringify({message, type: FLASH_TYPES.WARNING})
+        this.clearPreparedMutations()
+        this.dataWritten = true // no warning about unsaved changes
+        this.leaveForDeployments()
+        return false
+      }
       try {
         if(!this.$route.params.environment) {
           // we're editing a blueprint directly - TODO find a better way to determine this

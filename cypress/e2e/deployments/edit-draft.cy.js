@@ -97,6 +97,24 @@ describe('Editing a draft from the dashboard', () => {
     editDraft(first)
     cy.getInputOrTextarea(DISK_SIZE).should('have.value', '32')
   })
+  it("doesn't recreate a draft deleted while its editor was open", () => {
+    cy.on('window:confirm', () => { throw new Error('asked about unsaved changes') })
+    cy.intercept('POST', '**/create_ensemble*').as('create')
+    visitDrafts()
+    editDraft(first)
+    setDiskSize('43')
+    // what the dashboard's own refresh does once another tab has deleted it
+    cy.withStore().then(store => {
+      const paths = store.getters.allDeploymentPaths
+      const left = paths.filter(({name}) => !name.endsWith(`/${slugOf(first)}`))
+      expect(left).to.have.length(paths.length - 1)
+      store.commit('setDeploymentPaths', left.map(path => ({...path})))
+    })
+    cy.contains('button', 'Save as Draft').click()
+    cy.location('pathname').should('equal', dashboardPath('/-/deployments'))
+    cy.contains(`${slugOf(first)} was deleted after you opened it`).should('be.visible')
+    cy.get('@create.all').should('have.length', 0)
+  })
   it('opens the editor from the dashboard dialog and from a deployment page', () => {
     const third = `Cy edit third ${suffix}`
     cy.on('window:confirm', () => true)
