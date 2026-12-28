@@ -28,7 +28,9 @@ cloudmap=${UFSV_CLOUDMAP:-$scheme://$cloudmap_host/onecommons/cloudmap/-/raw/mai
 fixture=testing-shared/fixtures/cloudmap.yaml
 case "$cloudmap" in
   http://*|https://*)
-    if ! curl -fsS -m 120 -o "$UNFURL_SERVER_CWD/cloudmap.real.yaml" "$cloudmap"; then
+    # unfurl.cloud answers a second request within a few seconds with 429 and a Retry-After, which --retry waits for;
+    # over HTTP/2, curl 8.7 doesn't see that as an HTTP error, and hangs if made to retry
+    if ! curl -fsS -m 120 --http1.1 --retry 8 --retry-max-time 120 -o "$UNFURL_SERVER_CWD/cloudmap.real.yaml" "$cloudmap"; then
       echo "couldn't fetch the cloudmap from $cloudmap: set UFSV_CLOUDMAP=fixture to test offline" >&2
       exit 1
     fi
