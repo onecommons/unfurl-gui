@@ -3,6 +3,7 @@ import {defineComponent} from 'vue'
 import type {PropType} from 'vue'
 import {GlDropdown, GlDropdownItem, GlDropdownDivider} from '@gitlab/ui'
 import {ErrorSmall, DetectIcon} from 'oc_vue_shared/components/oc'
+import {lookupCloudProviderAlias} from 'oc_vue_shared/util'
 import {mapGetters, mapActions} from 'vuex'
 
 const DEPLOY_INTO_ENV_MIN_ACCESS = 30
@@ -47,12 +48,18 @@ export default defineComponent({
         matchingEnvironments() {
             return this.getMatchingEnvironments(this.provider).filter((env: Record<string, any>) => env._dashboard == this.getHomeProjectPath)
         },
-        externalEnvironments() {
+        externalEnvironments(): Record<string, any>[] {
+            const provider = lookupCloudProviderAlias(this.provider)
+            // nothing is recorded in GitLab for a generic environment
+            const matches = (recorded: string[] | null) => provider?
+                !!recorded?.some(type => lookupCloudProviderAlias(type) == provider):
+                !recorded?.some(Boolean)
+
             return (this.additionalDashboardProviders || [])
-                .map(                    (dash: Record<string, any>) => Object.entries(dash.providersByEnvironment as Record<string, any>)
-                        .filter(([env, providers]) => providers && providers.includes(this.provider))
-                        .map(([env, _]) => ({name: env, _dashboard: dash.fullPath, type: dash.primaryProviderFor(env)}))
-                ).flat()
+                .flatMap((dash: Record<string, any>) => Object.entries(dash.providersByEnvironment as Record<string, string[] | null>)
+                    .filter(([_name, recorded]) => matches(recorded))
+                    .map(([name]) => ({name, _dashboard: dash.fullPath, type: dash.primaryProviderFor(name)}))
+                )
         },
         env() {
             let result
