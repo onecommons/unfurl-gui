@@ -26,4 +26,31 @@ describe('oc_inputs fixture', () => {
     cy.screenshotPage('formily/fixture')
     cy.then(() => { cy.task('log', `[fixture] page errors: ${JSON.stringify(pageErrors.slice(0,8))}`) })
   })
+
+  it('shows on a checkbox the value it has, and saves what it shows', () => {
+    cy.visitBuiltPage('form-fixture.html', '?booleans')
+    cy.get('[data-testid="oc-inputs-form"]', {timeout: 20000}).should('exist')
+
+    const box = name => cy.get(`[data-testid="oc-input-fixture-${name}"]`)
+      .then($el => $el.is(':checkbox') ? $el : $el.find(':checkbox'))
+    const shows = (name, ticked) => box(name).should(ticked ? 'be.checked' : 'not.be.checked')
+    const startsTicked = {
+      unset: false, unsetEnv: false, savedEnv: false, savedFalse: false,
+      savedTrue: true, defaultFalse: false, defaultTrue: true
+    }
+
+    Object.entries(startsTicked).forEach(([name, ticked]) => shows(name, ticked))
+    shows('constTrue', true)
+    box('constTrue').should('be.disabled')
+    cy.window().its('$store.state.saved').should('deep.equal', {})
+
+    // three clicks: the first can look right while the value is stuck
+    Object.entries(startsTicked).forEach(([name, ticked]) => {
+      for (const expected of [!ticked, ticked, !ticked]) {
+        box(name).click({force: true})
+        shows(name, expected)
+        cy.window().its('$store.state.saved').should('have.property', name, expected)
+      }
+    })
+  })
 })

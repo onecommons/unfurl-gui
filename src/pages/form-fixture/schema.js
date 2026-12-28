@@ -7,7 +7,7 @@
  * directive literally in a comment -- webpack-preprocessor-loader parses it
  * and then fails looking for the closing directive.)
  */
-export const inputsSchema = {
+const widgetsSchema = {
   type: 'object',
   properties: {
     text:        { type: 'string', title: 'text' },                       // Input
@@ -34,9 +34,42 @@ export const inputsSchema = {
   }
 }
 
+/*
+ * `?booleans` swaps these in: one checkbox per state its field can start in.
+ * They are kept off the default page so its screenshots don't change.
+ */
+const insecure = { type: 'boolean', user_settable: true, default: { get_env: 'KUBE_INSECURE' } }
+
+const booleansSchema = {
+  type: 'object',
+  properties: {
+    unset:        { type: 'boolean', title: 'unset' },
+    unsetEnv:     { ...insecure, title: 'unsetEnv' },
+    savedEnv:     { ...insecure, title: 'savedEnv' },
+    savedFalse:   { type: 'boolean', title: 'savedFalse', default: true },
+    savedTrue:    { type: 'boolean', title: 'savedTrue' },
+    defaultFalse: { type: 'boolean', title: 'defaultFalse', default: false },
+    defaultTrue:  { type: 'boolean', title: 'defaultTrue', default: true },
+    constTrue:    { type: 'boolean', title: 'constTrue', const: true }
+  }
+}
+
+const savedBooleans = {
+  savedEnv: { get_env: 'KUBE_INSECURE' },
+  savedFalse: false,
+  savedTrue: true,
+  constTrue: true // const only makes a field read-only, its value is saved
+}
+
+const booleans = new URLSearchParams(window.location.search).has('booleans')
+
+export const inputsSchema = booleans ? booleansSchema : widgetsSchema
+
 export const card = {
   name: 'fixture',
   title: 'Fixture',
   type: 'FixtureType',
-  properties: Object.keys(inputsSchema.properties).map(name => ({ name, value: null }))
+  properties: booleans
+    ? Object.entries(savedBooleans).map(([name, value]) => ({ name, value }))
+    : Object.keys(inputsSchema.properties).map(name => ({ name, value: null }))
 }
