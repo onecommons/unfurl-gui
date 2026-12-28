@@ -46,6 +46,8 @@ const booleansSchema = {
     unset:        { type: 'boolean', title: 'unset' },
     unsetEnv:     { ...insecure, title: 'unsetEnv' },
     savedEnv:     { ...insecure, title: 'savedEnv' },
+    envFalse:     { ...insecure, title: 'envFalse', default: { get_env: 'FIXTURE_FALSE' } },
+    envYes:       { ...insecure, title: 'envYes', default: { get_env: 'FIXTURE_YES' } },
     savedFalse:   { type: 'boolean', title: 'savedFalse', default: true },
     savedTrue:    { type: 'boolean', title: 'savedTrue' },
     defaultFalse: { type: 'boolean', title: 'defaultFalse', default: false },

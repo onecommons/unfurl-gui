@@ -9,6 +9,9 @@ import { GlFormCheckbox } from '@gitlab/ui'
 import { PreviewText } from './preview-text'
 import {connect, defineAdapter} from './shared'
 
+// text comes from an environment variable; unfurl reads the same words as true
+const isTrue = value => typeof value == 'string'? /^\s*(true|yes|on|1|y|t)\s*$/i.test(value): Boolean(value)
+
 const FieldCheckbox = defineAdapter({
     inheritAttrs: false,
     setup(props, {attrs, slots}) {
@@ -17,8 +20,7 @@ const FieldCheckbox = defineAdapter({
             return h(GlFormCheckbox, {
                 ...rest,
                 disabled: rest.disabled || readOnly,
-                // an unset get_env default arrives as ''
-                checked: Boolean(value),
+                checked: isTrue(value),
                 value: true,
                 uncheckedValue: false,
                 onInput: onChange

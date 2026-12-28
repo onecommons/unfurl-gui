@@ -35,7 +35,7 @@ describe('oc_inputs fixture', () => {
       .then($el => $el.is(':checkbox') ? $el : $el.find(':checkbox'))
     const shows = (name, ticked) => box(name).should(ticked ? 'be.checked' : 'not.be.checked')
     const startsTicked = {
-      unset: false, unsetEnv: false, savedEnv: false, savedFalse: false,
+      unset: false, unsetEnv: false, savedEnv: false, envFalse: false, envYes: true, savedFalse: false,
       savedTrue: true, defaultFalse: false, defaultTrue: true
     }
 
