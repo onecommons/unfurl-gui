@@ -53,4 +53,24 @@ describe('oc_inputs fixture', () => {
       }
     })
   })
+
+  it('hides a secret of several lines until asked, and keeps its line breaks', () => {
+    cy.visitBuiltPage('form-fixture.html', '?secret')
+    const key = () => cy.get('textarea[data-testid="oc-input-fixture-key"]', {timeout: 20000})
+    const masking = expected => key().should($el => {
+      expect(getComputedStyle($el[0]).webkitTextSecurity).to.equal(expected)
+    })
+
+    key().should('have.value', 'line one\nline two').and('have.attr', 'spellcheck', 'false')
+      .and('have.attr', 'data-input-type', 'textarea')
+    masking('disc')
+    cy.get('[data-testid="oc-input-fixture-key-item"]').screenshot('formily/secret-textarea-hidden')
+    cy.get('button[aria-label="Show"]').click()
+    masking('none')
+    cy.get('button[aria-label="Hide"]').click()
+    masking('disc')
+
+    key().clear().type('new one{enter}new two')
+    cy.window().its('$store.state.saved').should('have.property', 'key', 'new one\nnew two')
+  })
 })

@@ -16,7 +16,7 @@ export default new Vuex.Store({
     resourceTemplateInputsSchema: () => () => inputsSchema,
     resolveResourceTemplateType: () => () => ({ name: 'FixtureType' }),
     cardInputsAreValid: () => () => true,
-    lookupEnvironmentVariable: () => name => ({ FIXTURE_FALSE: 'false', FIXTURE_YES: 'Yes' })[name] ?? null,
+    lookupEnvironmentVariable: () => name => ({ FIXTURE_FALSE: 'false', FIXTURE_YES: 'Yes', FIXTURE_KEY: 'line one\nline two' })[name] ?? null,
     userCanEdit: () => true
   },
   mutations: {

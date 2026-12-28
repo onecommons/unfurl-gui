@@ -63,15 +63,27 @@ const savedBooleans = {
   constTrue: true // const only makes a field read-only, its value is saved
 }
 
-const booleans = new URLSearchParams(window.location.search).has('booleans')
+// `?secret` swaps in a secret of several lines, such as an ssh key, already saved
+const secretSchema = {
+  type: 'object',
+  properties: {
+    key: { type: 'string', title: 'key', sensitive: true, input_type: 'textarea' }
+  }
+}
 
-export const inputsSchema = booleans ? booleansSchema : widgetsSchema
+const savedSecret = { key: { get_env: 'FIXTURE_KEY' } }
+
+const search = new URLSearchParams(window.location.search)
+const [schema, saved] = search.has('booleans') ? [booleansSchema, savedBooleans]
+  : search.has('secret') ? [secretSchema, savedSecret] : [widgetsSchema, null]
+
+export const inputsSchema = schema
 
 export const card = {
   name: 'fixture',
   title: 'Fixture',
   type: 'FixtureType',
-  properties: booleans
-    ? Object.entries(savedBooleans).map(([name, value]) => ({ name, value }))
+  properties: saved
+    ? Object.entries(saved).map(([name, value]) => ({ name, value }))
     : Object.keys(inputsSchema.properties).map(name => ({ name, value: null }))
 }

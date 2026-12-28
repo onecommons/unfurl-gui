@@ -1,6 +1,6 @@
 <script lang="ts">
 import {defineComponent} from 'vue'
-import {GlFormInput, GlIcon} from '@gitlab/ui'
+import {GlFormInput, GlFormTextarea, GlIcon} from '@gitlab/ui'
 
 export default defineComponent({
     name: 'FakePassword',
@@ -13,7 +13,7 @@ export default defineComponent({
     // focus and blur, the two formily drives validation timing from
     compatConfig: {INSTANCE_LISTENERS: false},
     components: {
-        GlFormInput, GlIcon
+        GlFormInput, GlFormTextarea, GlIcon
     },
     props: {
         value: String
@@ -24,13 +24,17 @@ export default defineComponent({
         }
     },
     computed: {
+        multiline() {
+            return this.$attrs.type == 'textarea'
+        },
         // onInput is bound explicitly below; leaving it here too would fire
         // formily's handler twice per keystroke
         controlAttrs() {
-            const {onInput, ...rest} = this.$attrs
+            const {onInput, type, ...rest} = this.$attrs
             // a secret the browser should neither offer nor fill: autofill also
-            // repaints the field in its own colours, unreadable in dark mode
-            return {autocomplete: 'off', ...rest}
+            // repaints the field in its own colours, unreadable in dark mode.
+            // Some browsers' spell checkers send the text to a server
+            return {autocomplete: 'off', spellcheck: 'false', ...rest}
         }
     },
     methods: {
@@ -43,8 +47,9 @@ export default defineComponent({
 <template>
     <!-- gl-form-input has no suffix slot, so the toggle is laid over the field
          rather than sitting inside it as element's suffix did -->
-    <div class="fake-password" :class="{hidingPassword}">
-        <gl-form-input v-bind="controlAttrs" :value="value" @input="input" type="text"/>
+    <div class="fake-password" :class="{hidingPassword, multiline}">
+        <gl-form-textarea v-if="multiline" v-bind="controlAttrs" :value="value" :rows="4" :no-resize="false" @input="input"/>
+        <gl-form-input v-else v-bind="controlAttrs" :value="value" @input="input" type="text"/>
         <button
             type="button"
             class="fake-password-toggle"
@@ -66,7 +71,8 @@ export default defineComponent({
      * -webkit-text-security predates browserslist's Firefox floor -- see the
      * note there.
      */
-    .hidingPassword input {
+    .hidingPassword input,
+    .hidingPassword textarea {
         letter-spacing: 0.5px;
         -webkit-text-security: disc;
         text-security: disc;
@@ -100,7 +106,14 @@ export default defineComponent({
         cursor: pointer;
     }
 
-    .fake-password input {
+    .fake-password input,
+    .fake-password textarea {
         padding-right: 30px;
+    }
+
+    /* beside the first line, clear of the resize grip */
+    .fake-password.multiline > .fake-password-toggle {
+        top: 4px;
+        transform: none;
     }
 </style>

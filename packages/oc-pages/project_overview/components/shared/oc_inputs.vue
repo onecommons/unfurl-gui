@@ -373,7 +373,8 @@ export default defineComponent({
         // library's own classes
         currentValue['x-component-props']['data-input-type'] = componentType
 
-        currentValue['x-component'] = ComponentMap[componentType]
+        // a sensitive textarea is masked too; its `type` prop makes the field multi-line
+        currentValue['x-component'] = ComponentMap[currentValue.sensitive && componentType == 'textarea' ? 'password' : componentType]
         return currentValue;
       });
     },
