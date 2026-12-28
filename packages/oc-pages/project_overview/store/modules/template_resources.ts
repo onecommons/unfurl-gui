@@ -93,6 +93,17 @@ const baseState = (): Omit<State, 'lastFetchedFrom' | 'context'> => ({
 
 const timeouts: Record<string, ReturnType<typeof setTimeout>> = {}
 
+// Pages share this store, so a debounced change can come due after another page
+// has filled it, perhaps with a resource of the same name.
+function stillEditing(state: State, templateName: string): () => boolean {
+    const page = () => {
+        const {projectPath, templateSlug, environmentName} = state.lastFetchedFrom ?? {}
+        return [state.context, projectPath, templateSlug, environmentName]
+    }
+    const scheduledOn = page()
+    return () => templateName in state.resourceTemplates && _.isEqual(page(), scheduledOn)
+}
+
 const state = baseState() as State;
 
 const mutations = {
@@ -1015,7 +1026,9 @@ const actions = {
         }
 
         if(debounce) {
+            const isCurrent = stillEditing(state, templateName)
             const handle = setTimeout(() => {
+                if(!isCurrent()) return
                 dispatch(
                     'updateProperty',
                     {...options, debounce: false}
@@ -1085,10 +1098,12 @@ const actions = {
         }
         timeouts[_key] = handle
     },
-    updateCardInputValidStatus({commit, dispatch}: Context, {card, status, debounce}: Json) {
+    updateCardInputValidStatus({state, commit, dispatch}: Context, {card, status, debounce}: Json) {
         if(debounce) {
             const key = `card:${card.name}`
+            const isCurrent = stillEditing(state, card.name)
             const handle = setTimeout(() => {
+                if(!isCurrent()) return
                 dispatch(
                     'updateCardInputValidStatus',
                     {card, status}

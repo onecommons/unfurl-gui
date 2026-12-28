@@ -438,6 +438,52 @@ describe('editing properties', () => {
         }
     })
 
+    describe('when the page changes before a debounced save runs', () => {
+        const edit = (store, slug, templateName) => {
+            store.dispatch('updateProperty', {deploymentName: slug, templateName, propertyName: 'size', propertyValue: 'late', debounce: 100})
+            store.dispatch('updateCardInputValidStatus', {card: {name: templateName}, status: 'missing', debounce: 100})
+        }
+        beforeEach(() => jest.useFakeTimers())
+        afterEach(() => jest.useRealTimers())
+
+        it('drops the save if its resource is gone', async () => {
+            const store = await loadedStore()
+            const errors = []
+            edit(store, 'aws', 'the_db')
+            const unsubscribe = store.subscribeAction({error: (action, state, e) => errors.push(e.message)})
+            store.commit('resetTemplateResourceState')
+            await jest.advanceTimersByTimeAsync(150)
+            unsubscribe()
+            expect(errors).toEqual([])
+            expect(store.state.updates.preparedMutations).toHaveLength(0)
+            expect(store.state.templates.inputValidationStatus).toEqual({})
+        })
+
+        it('drops the save if another page has a resource of the same name', async () => {
+            const store = await loadedStore()
+            const {the_db} = store.state.templates.resourceTemplates
+            edit(store, 'aws', 'the_db')
+            store.commit('resetTemplateResourceState')
+            store.commit('updateLastFetchedFrom', {environmentName: 'prod', noPrimary: true})
+            store.commit('setContext', 'environment')
+            store.commit('createTemplateResource', the_db)
+            await jest.advanceTimersByTimeAsync(150)
+            expect(store.getters.lookupCardPropertyValue('the_db', 'size')).toBe('small')
+            expect(store.state.updates.preparedMutations).toHaveLength(0)
+            expect(store.state.templates.inputValidationStatus).toEqual({})
+        })
+
+        it('keeps the save if the same page reloads its resources', async () => {
+            const store = await loadedStore()
+            const {the_db} = store.state.templates.resourceTemplates
+            edit(store, 'aws', 'the_db')
+            store.commit('resetTemplateResourceState')
+            store.commit('createTemplateResource', the_db)
+            await jest.advanceTimersByTimeAsync(150)
+            expect(store.getters.lookupCardPropertyValue('the_db', 'size')).toBe('late')
+        })
+    })
+
     it('tracks input validity per card', async () => {
         const store = await loadedStore()
         const g = store.getters
