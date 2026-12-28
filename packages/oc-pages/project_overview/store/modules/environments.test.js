@@ -358,6 +358,30 @@ describe('deleteDeployment', () => {
 
         expect(order).toEqual(['saved, waited for commit', 'deleteFiles'])
     })
+
+    // a refused delete leaves the deployment in place, and it still needs its variables
+    it('keeps the variables when the delete is not committed', async () => {
+        const ctx = context({
+            ...environmentsStore.state(),
+            variablesByEnvironment: {'*': {}, prod: {my_app__PW: 'x'}},
+        }, {getHomeProjectPath: 'org/dash', lookupDeployPath: () => ({name: 'environments/prod/my-app'})}, {commitPreparedMutations: () => { throw new Error('409') }})
+
+        await expect(actions.deleteDeployment(ctx, {deploymentName: 'my-app', environmentName: 'prod'})).rejects.toThrow('409')
+
+        expect(patchEnv).not.toHaveBeenCalled()
+        expect(deleteFiles).not.toHaveBeenCalled()
+    })
+
+    it('deletes a deployment from an environment without variables', async () => {
+        const ctx = context({
+            ...environmentsStore.state(),
+            variablesByEnvironment: {'*': {}},
+        }, {getHomeProjectPath: 'org/dash', lookupDeployPath: () => ({name: 'environments/prod/my-app'})}, {commitPreparedMutations: () => {}})
+
+        await actions.deleteDeployment(ctx, {deploymentName: 'my-app', environmentName: 'prod'})
+
+        expect(deleteFiles).toHaveBeenCalled()
+    })
 })
 
 describe('loading environments', () => {

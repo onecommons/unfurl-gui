@@ -504,13 +504,11 @@ const actions = {
         commit('setUpdateObjectProjectPath', rootGetters.getHomeProjectPath, {root: true})
 
         const envvarsUpdate: Record<string, {_destroy: boolean}> = {}
-        Object.keys(state.variablesByEnvironment[environmentName]).forEach(envvar => {
+        Object.keys(state.variablesByEnvironment[environmentName] ?? {}).forEach(envvar => {
             if(envvar.startsWith(`${deploymentName.replace(/-/g, '_')}__`)) {
                 envvarsUpdate[envvar] = {_destroy: true}
             }
         })
-
-        await patchEnv(envvarsUpdate, environmentName, rootGetters.getHomeProjectPath)
 
         commit('pushPreparedMutation', () => {
             return [{
@@ -522,6 +520,9 @@ const actions = {
         // committed before GitLab moves the branch: the queued unfurl.yaml write would otherwise commit on the old
         // head and never land, leaving the deployment listed with no ensemble
         await dispatch('commitPreparedMutations', {waitForCommit: true}, {root: true})
+
+        // only now: if the delete is refused, the deployment still needs them
+        await patchEnv(envvarsUpdate, environmentName, rootGetters.getHomeProjectPath)
 
         // TODO remove after switch to delete_ensemble
         await deleteFiles(
