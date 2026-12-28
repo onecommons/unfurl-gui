@@ -67,9 +67,10 @@ describe('saving an environment', () => {
         declareAvailableProviders.mockRejectedValue(new Error('403 Forbidden'))
         const ctx = context()
 
-        await expect(sendUpdateSubrequests(ctx)).resolves.toBeUndefined()
+        await sendUpdateSubrequests(ctx)
 
         expect(unfurlServerUpdate).toHaveBeenCalled()
+        expect(ctx.commit).not.toHaveBeenCalledWith('setCommitFailed', true)
         expect(ctx.commit).toHaveBeenCalledWith('createError', expect.objectContaining({
             message: expect.stringContaining('403 Forbidden'),
             severity: 'major',

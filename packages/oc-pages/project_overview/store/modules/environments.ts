@@ -502,6 +502,7 @@ const actions = {
         commit('useBaseState', {}, {root: true})
         commit('setUpdateType', 'delete-deployment', {root: true})
         commit('setUpdateObjectProjectPath', rootGetters.getHomeProjectPath, {root: true})
+        commit('setCommitMessage', `Delete deployment ${deploymentName}`, {root: true})
 
         const envvarsUpdate: Record<string, {_destroy: boolean}> = {}
         Object.keys(state.variablesByEnvironment[environmentName] ?? {}).forEach(envvar => {
@@ -517,14 +518,40 @@ const actions = {
                 target: deployPath.name
             }]
         })
-        // committed before GitLab moves the branch: the queued unfurl.yaml write would otherwise commit on the old
-        // head and never land, leaving the deployment listed with no ensemble
-        await dispatch('commitPreparedMutations', {waitForCommit: true}, {root: true})
+        const startedAt = new Date(Date.now()).toISOString()
+        let result: {method?: string, response?: {deleted_ensembles?: {kept_reason: string}[]}} | undefined
+        try {
+            // an older server's fallback needs this committed before deleteFiles moves the branch: the queued
+            // unfurl.yaml write would otherwise never land, leaving the deployment listed with no ensemble
+            result = await dispatch('commitPreparedMutations', {waitForCommit: true}, {root: true})
+        } catch(_e) {
+            const e = _e as Error & {response?: {status?: number}, discarded?: boolean}
+            // still staged, it would be sent again with the next deployment deleted
+            commit('resetStagedChanges', null, {root: true})
+            // a write refused at once is already reported, and one refused in the queue may be (unfurl-server-events)
+            if(!rootGetters.errors?.some((error: {time: string}) => error.time >= startedAt)) {
+                const refused = e.discarded || e.response?.status == 409
+                commit('createError', {
+                    message: refused
+                        ? `${deploymentName} was not deleted: ${e.message}. Reload the page before trying again`
+                        : `Could not confirm that ${deploymentName} was deleted: ${e.message}. Reload the page to check`,
+                    context: e,
+                    severity: 'critical'
+                }, {root: true})
+            }
+            throw e
+        }
 
         // only now: if the delete is refused, the deployment still needs them
         await patchEnv(envvarsUpdate, environmentName, rootGetters.getHomeProjectPath)
 
-        // TODO remove after switch to delete_ensemble
+        const keptReason = result?.response?.deleted_ensembles?.find(deleted => deleted.kept_reason)?.kept_reason
+        if(keptReason) {
+            commit('createError', {message: `${deploymentName} was deleted, but its files were kept: ${keptReason}`, severity: 'minor'}, {root: true})
+        }
+
+        // only a server without /delete_ensemble leaves the files
+        if(result?.method != 'delete_deployment') return
         await deleteFiles(
             encodeURIComponent(rootGetters.getHomeProjectPath),
             [deployPath.name + '/ensemble.yaml'],

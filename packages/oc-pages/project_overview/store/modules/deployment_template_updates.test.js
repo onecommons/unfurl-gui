@@ -425,12 +425,35 @@ describe('sendUpdateSubrequests', () => {
 
     it.each([
         [UPDATE_TYPE.blueprint, 'update_ensemble', {deployment_path: 'ensemble-template.yaml'}],
-        [UPDATE_TYPE.deleteDeployment, 'delete_deployment', {}],
+        [UPDATE_TYPE.deleteDeployment, 'delete_ensemble', {}],
         [UPDATE_TYPE.deleteEnvironment, 'delete_environment', {}],
     ])('sends %s as %s', async (updateType, method, variables) => {
         const ctx = context({updateType, path: null}, {lookupVariableByEnvironment: () => null})
         await actions.sendUpdateSubrequests(ctx)
         expect(unfurlServerUpdate.mock.calls[0][0]).toMatchObject({method, variables})
+    })
+
+    it.each([404, 405])('falls back to delete_deployment on a server that answers %s', async (status) => {
+        unfurlServerUpdate.mockReset().mockRejectedValueOnce(Object.assign(new Error('no route'), {response: {status}})).mockResolvedValueOnce({commit: 'c2'})
+        const ctx = context({updateType: UPDATE_TYPE.deleteDeployment, path: null})
+
+        const result = await actions.sendUpdateSubrequests(ctx)
+
+        const [first, second] = unfurlServerUpdate.mock.calls.map(([update]) => update)
+        expect(second).toEqual({...first, method: 'delete_deployment'})
+        expect(result).toEqual({method: 'delete_deployment', response: {commit: 'c2'}})
+        expect(ctx.commit).not.toHaveBeenCalledWith('setCommitFailed', true)
+    })
+
+    it.each([400, 409, 500])('doesn\'t resend a delete the server refuses with %s', async (status) => {
+        unfurlServerUpdate.mockReset().mockRejectedValue(Object.assign(new Error('refused'), {response: {status}}))
+        const ctx = context({updateType: UPDATE_TYPE.deleteDeployment, path: null})
+
+        await actions.sendUpdateSubrequests(ctx)
+
+        expect(unfurlServerUpdate).toHaveBeenCalledTimes(1)
+        expect(ctx.commit).toHaveBeenCalledWith('setCommitFailed', true)
+        expect(ctx.commit).toHaveBeenCalledWith('createError', expect.objectContaining({severity: 'critical'}), {root: true})
     })
 
     it('leaves an untouched provider\'s empty directives out of an environment', async () => {

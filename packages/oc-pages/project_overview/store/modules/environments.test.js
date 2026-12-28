@@ -331,56 +331,77 @@ describe('environmentTriggerPipeline', () => {
 })
 
 describe('deleteDeployment', () => {
-    it('destroys the deployment\'s variables, its deploy path and its ensemble', async () => {
+    const deletion = (commitPreparedMutations, {variables = {my_app__PW: 'x', other__PW: 'y'}, errors = []} = {}) => {
         const ctx = context({
             ...environmentsStore.state(),
-            variablesByEnvironment: {'*': {UNFURL_PROJECT_TOKEN: 'tok'}, prod: {my_app__PW: 'x', other__PW: 'y'}},
-        }, {getHomeProjectPath: 'org/dash', lookupDeployPath: () => ({name: 'environments/prod/my-app'})}, {commitPreparedMutations: () => {}})
+            variablesByEnvironment: {'*': {UNFURL_PROJECT_TOKEN: 'tok'}, ...(variables && {prod: variables})},
+        }, {getHomeProjectPath: 'org/dash', lookupDeployPath: () => ({name: 'environments/prod/my-app'}), errors}, {commitPreparedMutations})
+        return {ctx, run: () => actions.deleteDeployment(ctx, {deploymentName: 'my-app', environmentName: 'prod'})}
+    }
+    beforeEach(() => { patchEnv.mockReset(); deleteFiles.mockReset() })
 
-        await actions.deleteDeployment(ctx, {deploymentName: 'my-app', environmentName: 'prod'})
+    it('destroys the deployment\'s deploy path and variables, and leaves its files to the server', async () => {
+        const {ctx, run} = deletion(() => ({method: 'delete_ensemble', response: {queueid: 1}}))
+        await run()
 
         expect(patchEnv).toHaveBeenCalledWith({my_app__PW: {_destroy: true}}, 'prod', 'org/dash')
         expect(committed(ctx, 'pushPreparedMutation')[0]()).toEqual([{typename: 'DeploymentPath', patch: null, target: 'environments/prod/my-app'}])
-        expect(deleteFiles).toHaveBeenCalledWith('org%2Fdash', ['environments/prod/my-app/ensemble.yaml'], {commitMessage: 'Delete deployment records for my-app', accessToken: 'tok'})
+        expect(committed(ctx, 'setCommitMessage')).toEqual(['Delete deployment my-app'])
+        expect(deleteFiles).not.toHaveBeenCalled()
+        expect(committed(ctx, 'createError')).toEqual([])
     })
 
     // the unfurl.yaml write is only queued when commitPreparedMutations returns; deleting the ensemble through
     // GitLab first moves the branch under it, and the write never lands (seen on staging, 2026-12-10)
-    it('deletes the ensemble only after the deploy path change has committed', async () => {
+    it('deletes the ensemble itself, after the commit, on a server without delete_ensemble', async () => {
         const order = []
         deleteFiles.mockImplementation(async () => { order.push('deleteFiles') })
-        const ctx = context({
-            ...environmentsStore.state(),
-            variablesByEnvironment: {'*': {UNFURL_PROJECT_TOKEN: 'tok'}, prod: {}},
-        }, {getHomeProjectPath: 'org/dash', lookupDeployPath: () => ({name: 'environments/prod/my-app'})}, {commitPreparedMutations: (o) => { order.push(o?.waitForCommit ? 'saved, waited for commit' : 'saved') }})
-
-        await actions.deleteDeployment(ctx, {deploymentName: 'my-app', environmentName: 'prod'})
+        await deletion((o) => {
+            order.push(o?.waitForCommit ? 'saved, waited for commit' : 'saved')
+            return {method: 'delete_deployment', response: {}}
+        }).run()
 
         expect(order).toEqual(['saved, waited for commit', 'deleteFiles'])
+        expect(deleteFiles).toHaveBeenCalledWith('org%2Fdash', ['environments/prod/my-app/ensemble.yaml'], {commitMessage: 'Delete deployment records for my-app', accessToken: 'tok'})
     })
 
     // a refused delete leaves the deployment in place, and it still needs its variables
-    it('keeps the variables when the delete is not committed', async () => {
-        const ctx = context({
-            ...environmentsStore.state(),
-            variablesByEnvironment: {'*': {}, prod: {my_app__PW: 'x'}},
-        }, {getHomeProjectPath: 'org/dash', lookupDeployPath: () => ({name: 'environments/prod/my-app'})}, {commitPreparedMutations: () => { throw new Error('409') }})
-
-        await expect(actions.deleteDeployment(ctx, {deploymentName: 'my-app', environmentName: 'prod'})).rejects.toThrow('409')
+    it('keeps the variables, unstages the delete and says so when the queue refuses it', async () => {
+        const {ctx, run} = deletion(() => { throw Object.assign(new Error('a job ran'), {response: {status: 409}}) })
+        await expect(run()).rejects.toThrow('a job ran')
 
         expect(patchEnv).not.toHaveBeenCalled()
         expect(deleteFiles).not.toHaveBeenCalled()
+        expect(ctx.commit).toHaveBeenCalledWith('resetStagedChanges', null, {root: true})
+        expect(committed(ctx, 'createError')).toEqual([expect.objectContaining({
+            message: 'my-app was not deleted: a job ran. Reload the page before trying again', severity: 'critical',
+        })])
+    })
+
+    it('doesn\'t claim a delete it couldn\'t confirm was refused', async () => {
+        const {ctx, run} = deletion(() => { throw Object.assign(new Error('busy'), {response: {status: 503}}) })
+        await expect(run()).rejects.toThrow('busy')
+        expect(committed(ctx, 'createError')[0].message).toMatch(/^Could not confirm that my-app was deleted/)
+    })
+
+    it('reports a refusal once', async () => {
+        const errors = [{time: '2000-01-01T00:00:00.000Z'}]
+        const {ctx, run} = deletion(() => {
+            errors.push({time: new Date(Date.now()).toISOString()})
+            throw new Error('409')
+        }, {errors})
+        await expect(run()).rejects.toThrow('409')
+        expect(committed(ctx, 'createError')).toEqual([])
+    })
+
+    it('says why the server kept the files', async () => {
+        const {ctx, run} = deletion(() => ({method: 'delete_ensemble', response: {commit: 'c2', deleted_ensembles: [{kept_reason: 'it is in its own repository'}]}}))
+        await run()
+        expect(committed(ctx, 'createError')).toEqual([{message: 'my-app was deleted, but its files were kept: it is in its own repository', severity: 'minor'}])
     })
 
     it('deletes a deployment from an environment without variables', async () => {
-        const ctx = context({
-            ...environmentsStore.state(),
-            variablesByEnvironment: {'*': {}},
-        }, {getHomeProjectPath: 'org/dash', lookupDeployPath: () => ({name: 'environments/prod/my-app'})}, {commitPreparedMutations: () => {}})
-
-        await actions.deleteDeployment(ctx, {deploymentName: 'my-app', environmentName: 'prod'})
-
-        expect(deleteFiles).toHaveBeenCalled()
+        await expect(deletion(() => ({method: 'delete_ensemble'}), {variables: null}).run()).resolves.toBeUndefined()
     })
 })
 

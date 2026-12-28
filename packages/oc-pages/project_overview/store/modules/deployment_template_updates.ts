@@ -1210,7 +1210,7 @@ const actions = {
             if(!path) {
                 path = 'unfurl.yaml'
             }
-            method = 'delete_deployment'
+            method = 'delete_ensemble'
         } else if(state.updateType == UPDATE_TYPE.deleteEnvironment) {
             if(!path) {
                 path = 'unfurl.yaml'
@@ -1303,6 +1303,11 @@ const actions = {
             ) {
                 return unfurlServerUpdate(update)
             }
+            // a server older than /delete_ensemble; the caller deletes the files itself
+            if(method == 'delete_ensemble' && [404, 405].includes(e.response?.status as number)) {
+                method = 'delete_deployment'
+                return unfurlServerUpdate({...update, method})
+            }
             throw e
         }).catch((e: Error & {response?: {status?: number, data?: unknown}}) => {
             // a 409 is a write on a stale base (another tab, or a save made
@@ -1339,7 +1344,8 @@ const actions = {
             )
         })
 
-        await Promise.all([post, sync])
+        const [response] = await Promise.all([post, sync])
+        return {method, response}
     },
 
     /**

@@ -1,6 +1,6 @@
 import {deploymentFixturePath} from '../../support/deployment-fixture'
+import {dashboardPath} from '../../support/dashboard-path'
 
-const DASHBOARD_DEST = Cypress.env('DASHBOARD_DEST')
 const BASE_TIMEOUT = Cypress.env('BASE_TIMEOUT')
 const fixture = deploymentFixturePath('aws__minecraft__minecraft')
 
@@ -22,7 +22,7 @@ describe('Deployments table actions', () => {
   // something it wants to warn about; address it by class rather than text.
   const confirmModal = () => cy.get('button.js-modal-action-primary:visible').click()
 
-  const visitDrafts = () => cy.visit(`/${DASHBOARD_DEST}/-/deployments?show=drafts`)
+  const visitDrafts = () => cy.visit(dashboardPath('/-/deployments?show=drafts'))
 
   it('renames a deployment', () => {
     const title = deploymentName('Rename test before')
